@@ -2,10 +2,10 @@
 export const order = [
   'quickstart',
   'packages',
-  'conditions',
   'dependencies',
   'indexes',
   'building',
+  'conditions',
   'metaprograms',
   'task',
   'toolchains',

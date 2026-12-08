@@ -8,95 +8,163 @@ import Stub from '@spn/docs/components/Stub.astro'
 
 <Offline />
 
-## Choosing a toolchain
+`spn` treats your toolchain as a proper input to your build, just as much as your source code. Its aims are:
+- Work, out of the box, with the stock toolchains that come with your distro or OS
+- Make it easy to express what arbitrary custom toolchains can do
+- Provide mechanisms for fetching toolchains pinned, verified tarballs
+
 
 <Stub />
 
-- With no choice made, `spn` takes the first toolchain that can build the target with the requested sanitizers.
-- The builtin order is `zig`, `msvc`, `clang`, `llvm`, `gcc`, `wasi-sdk`.
-- `--toolchain NAME` or `toolchain` in a profile forces one.
-- A profile's `toolchain` can be a list gated by `os` and `arch`.
-- A project's `[[toolchain]]` wins over a user config one of the same name, and either replaces a builtin of that name.
-
-## System toolchains
-
-<Stub />
-
-- `clang`, `llvm`, `gcc`, and `msvc` are builtin names for compilers already on the machine.
-- `clang` and `gcc` are found on `PATH`.
-- `llvm` is `clang` with `lld` and `llvm-ar`.
-- `clang` and `gcc` build only for the machine they run on; `llvm` also targets the MSVC ABI.
-- [`host_deps`](/docs/dependencies#system-dependencies) need one of these, building for the host.
-- Their default sanitizer support is in [Availability](/docs/building#availability).
 
 ## Zig
 
-<Stub />
+`spn` bundles the excellent Zig toolchain. The folks at Zig have done the tedious work of putting together sources, headers, and stubs for *quite a few* platforms, and when we say "the Zig toolchain", we mean the tarball that contains these sources, a Zig compiler, various bits of Zig code which implement smaller pieces of the puzzle, and, most importantly, a build of Clang which is preconfigured to use all of it.
 
-- `zig` is the default toolchain, at a pinned version.
-- `spn` downloads it into its toolchain directory on the first build and checks its checksum, so no compiler has to be installed.
-- It targets Linux (`gnu` and `musl`), Windows (`gnu` and `msvc`), macOS, WASI, and freestanding.
-- Metaprograms are always compiled with it, so a build with a metaprogram downloads it even under `--toolchain gcc`.
-- A build with another toolchain and no metaprogram doesn't fetch it.
-- An offline machine needs a filled `SPN_TOOLCHAIN_DIR`, or a `SPN_MIRROR` it can reach.
+`spn` downloads it on the first build and verifies its checksum if no toolchain is specified, which means you don't even need a compiler installed to use it!
 
-## Probing
+## Defining a toolchain
 
 <Stub />
 
-- `spn` never runs a compiler to find out what it supports.
-- What a toolchain can target, and with which sanitizers, comes from its declaration.
-- The builtin system toolchains carry default declarations, which can't match every install.
-- If yours differs, redeclare it under the same name.
+- A `[[toolchain]]` goes in the project manifest or the user config, and the project's wins.
+- Every field is in [the manifest reference](/docs/manifest#toolchain_decl).
 
-## Custom toolchains
+## System toolchains
 
-### [[toolchain]]
+A *system toolchain* is just our shorthand for such a `[[toolchain]]` entry that, instead of pointing at a path inside an extracter tarball, points at e.g. "whatever `gcc` resolves to on this machine". Specifically, `clang`, `llvm`, `gcc`, and `msvc` are builtin names for compilers already on the machine[^1].
+
+System toolchains are designed to represent a reasonable subset of what you can expect to find on any given distro, and since most stock toolchains are either (a) fundamentally limited to one compilation target, or (b) capable of cross compiling, but only if given the appropriate sources, these system toolchain entries do not assume cross compilation.
+
+Fear not! "Enabling" cross compilation with whatever toolchain you happen to have just means telling `spn` what it is that you actually happen to have. Writing a few lines of TOML, in other words. And, of course, those of us over in Zigland will be getting hand fed grapes and fanned with giant palm fronds and if you'd care to join us.
+
+### A compiler on your PATH
 
 <Stub />
 
-- Declare one in the project manifest or the user config.
-- `name`, `driver`, `compiler`, and `archiver` are required.
+- A bare program name is looked up on `PATH`; an absolute path works too.
 - `driver` is the command line the compiler speaks: `gcc`, `clang`, `msvc`, or `zig`.
-- `cxx`, `linker`, and `link_args` are optional.
-- Reusing a builtin name replaces the builtin.
+- `host` lists the machines the toolchain runs on, and `target` what it builds for; without `target`, only the host.
 
 ```toml
 [[toolchain]]
-name = "aarch64-gnu"
+name = "mingw"
 driver = "gcc"
-compiler = "aarch64-linux-gnu-gcc"
-archiver = "aarch64-linux-gnu-ar"
-target = [{ arch = "aarch64", os = "linux", abi = "gnu" }]
+compiler = "x86_64-w64-mingw32-gcc"
+archiver = "x86_64-w64-mingw32-ar"
+cxx = "x86_64-w64-mingw32-g++"
+host = { x86_64-linux = {}, aarch64-linux = {} }
+target = [{ arch = "x86_64", os = "windows", abi = "gnu" }]
 ```
 
-### Hosted artifacts
+### A downloaded toolchain
 
 <Stub />
 
-- `host` maps a host like `x86_64-linux` to an archive's `url` and `sha256`, and `spn` downloads and verifies it.
-- `compiler`, `archiver`, and `cxx` are then paths inside the archive.
-- An empty entry (`x86_64-linux = {}`) says the toolchain runs on that host and is already installed.
-- `mirrors` is the URL of a list of mirrors.
+- `[toolchain.host]` maps each host to an archive's `url` and `sha256`; `spn` downloads it once and verifies it.
+- The program paths are then relative to the root of the archive.
 
-### Target support
+```toml
+[[toolchain]]
+name = "arm-gnu"
+version = "14.2.rel1"
+driver = "gcc"
+compiler = "bin/aarch64-none-linux-gnu-gcc"
+archiver = "bin/aarch64-none-linux-gnu-ar"
+cxx = "bin/aarch64-none-linux-gnu-g++"
+target = [{ arch = "aarch64", os = "linux", abi = "gnu" }]
+
+[toolchain.host]
+x86_64-linux = { url = "https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/arm-gnu-toolchain-14.2.rel1-x86_64-aarch64-none-linux-gnu.tar.xz", sha256 = "47aeefc02b0ee39f6d4d1812110952975542d365872a7474b5306924bca4faa1" }
+aarch64-linux = { url = "https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/arm-gnu-toolchain-14.2.rel1-aarch64-aarch64-none-linux-gnu.tar.xz", sha256 = "299c56db1644c135670afabbf801b97a42e5ef6069d73157ab869458cbda2096" }
+```
+
+### Sysroots and SDKs
 
 <Stub />
 
-- `target` lists what the toolchain can build for; without it, only the host.
-- A row is `{ arch, os, abi }`, or the string `"host"`.
-- `sdk` is the path to the sysroot or SDK for that row.
-- `sanitizers` lists the sanitizers the toolchain has for that row; anything unlisted is refused.
-- `spelling` is the triple to pass the compiler when it isn't `spn`'s.
+- `sdk` on a target row is the sysroot or SDK to build that target against.
+- `"host"` keeps the toolchain's own host target beside the rows you list.
+
+A system `clang` cross compiling to ARM Linux against a sysroot:
+
+```toml
+[[toolchain]]
+name = "clang-sysroot"
+driver = "clang"
+compiler = "clang"
+archiver = "llvm-ar"
+linker = "lld"
+link_args = ["-fuse-ld=lld"]
+host = { x86_64-linux = {} }
+target = ["host", { arch = "aarch64", os = "linux", abi = "gnu", sdk = "/sysroot/arm64" }]
+```
+
+The MSVC ABI from Linux, against an [xwin](https://github.com/Jake-Shadle/xwin) SDK:
+
+```toml
+[[toolchain]]
+name = "clang-xwin"
+driver = "clang"
+compiler = "clang"
+archiver = "llvm-ar"
+cxx = "clang++"
+linker = "lld"
+link_args = ["-fuse-ld=lld"]
+host = { x86_64-linux = {} }
+target = [{ arch = "x86_64", os = "windows", abi = "msvc", sdk = "/opt/xwin" }]
+```
+
+macOS from Linux, against a macOS SDK:
+
+```toml
+[[toolchain]]
+name = "osxcross"
+driver = "clang"
+compiler = "clang"
+archiver = "llvm-ar"
+linker = "lld"
+link_args = ["-fuse-ld=lld"]
+host = { x86_64-linux = {}, aarch64-linux = {} }
+target = [{ arch = "aarch64", os = "macos", abi = "apple", sdk = "/opt/MacOSX15.sdk" }]
+```
+
+### Sanitizers
+
+<Stub />
+
+- `spn` never probes a compiler for what it supports; that comes from the declaration.
+- The builtin system toolchains carry defaults, which can't match every install. If yours differs, declare it under the same name with its actual capabilities.
+- `sanitizers` on a target row lists what the toolchain has for that target; anything unlisted is refused.
+
+```toml
+[[toolchain]]
+name = "clang"
+driver = "clang"
+compiler = "clang"
+archiver = "ar"
+cxx = "clang++"
+target = [{ arch = "x86_64", os = "linux", abi = "gnu", sanitizers = ["address", "undefined"] }]
+```
 
 ## MSVC
 
+Look, there's more important things to finish in these docs, but I just wanted to point out that not only does `spn` not need a Developer Command Prompt, it *provides* one for you. It detects your Visual Studio and Windows SDK installations and provides a handy `spn msvc` command which you can use like this:
+
+```powershell
+spn msvc --format powershell | Invoke-Expression
+```
+
+Or, if you prefer:
+
+```sh
+spn msvc -- whatever.exe
+```
+
+You can also pass `--toolset`, `--sdk`, and `--arch` to specify the specific shell you want. Right now, it only adds what's needed to the path for compiling and linking, but I have a branch ready to go which gives you the rest!
+
 <Stub />
 
-- On Windows, the default build is `zig` with the MinGW ABI, and needs no Visual Studio.
-- `--abi msvc` builds for the MSVC ABI, and `--toolchain msvc` uses `cl.exe`.
-- The MSVC ABI needs Visual Studio's libraries and the Windows SDK.
-- `spn` finds them itself; no Developer Command Prompt is needed.
-- `msvc = { toolset = "v143", sdk = "10.0.22621" }` in a profile picks versions.
-- `spn msvc` prints the MSVC environment, or runs a command in it.
-- From another host, the SDK has to be declared with `sdk` on a [target row](/docs/toolchains#target-support).
+- From another host, declare the SDK on a [target row](/docs/toolchains#sysroots-and-sdks).
+
+[^1]: `llvm` is `clang` with `lld` and `llvm-ar`.
