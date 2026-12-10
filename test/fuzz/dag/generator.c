@@ -1,16 +1,24 @@
 #include "fuzz.h"
 #include "fuzz.gen.h"
 
-sp_str_t fz_artifact_path(sp_mem_t mem, fz_universe_t* u, u64 artifact) {
-  switch (u->artifacts[artifact].kind) {
-    case FZ_ARTIFACT_SOURCE: return sp_fmt(mem, "src/f{}", sp_fmt_uint(artifact)).value;
-    case FZ_ARTIFACT_OUTPUT: return sp_fmt(mem, "out/f{}", sp_fmt_uint(artifact)).value;
-    case FZ_ARTIFACT_VALUE:  break;
+sp_str_t fz_content(sp_mem_t mem, u64 content) {
+  return sp_fmt(mem, "c{}", sp_fmt_uint(content)).value;
+}
+
+sp_str_t fz_output_name(sp_mem_t mem, u64 artifact) {
+  return sp_fmt(mem, "f{}", sp_fmt_uint(artifact)).value;
+}
+
+sp_str_t fz_artifact_path(sp_mem_t mem, const fz_universe_t* u, u64 artifact) {
+  switch (u->graph.artifacts[artifact].kind) {
+    case SP_DAG_MODEL_SOURCE: return sp_fmt(mem, "src/f{}", sp_fmt_uint(artifact)).value;
+    case SP_DAG_MODEL_OUTPUT: return sp_fmt(mem, "out/f{}", sp_fmt_uint(artifact)).value;
+    case SP_DAG_MODEL_VALUE:  break;
   }
   sp_unreachable_return(sp_str_lit(""));
 }
 
-sp_str_t fz_artifact_sim_path(sp_mem_t mem, fz_universe_t* u, u64 artifact) {
+sp_str_t fz_artifact_sim_path(sp_mem_t mem, const fz_universe_t* u, u64 artifact) {
   return sp_fmt(mem, "/{}", sp_fmt_str(fz_artifact_path(mem, u, artifact))).value;
 }
 
@@ -73,30 +81,29 @@ fz_profile_t fz_gen_profile(sp_fuzz_prng_t* prng, fz_limits_t limits) {
   return profile;
 }
 
-static u64 pick_content(sp_fuzz_prng_t* prng, fz_profile_t* profile) {
+static u64 pick_content(sp_fuzz_prng_t* prng, const fz_profile_t* profile) {
   return sp_fuzz_below(prng, profile->content_count);
 }
 
-static sp_da(u64) topo(sp_mem_t mem, fz_universe_t* u) {
-  u64 actions = sp_da_size(u->actions);
+static sp_da(u64) topo(sp_mem_t mem, const sp_dag_model_graph_t* graph) {
+  u64 actions = sp_da_size(graph->actions);
   u64* degree = sp_alloc_n(mem, u64, actions ? actions : 1);
-  sp_mem_zero(degree, actions * sizeof(u64));
   sp_da(u64)* dependents = sp_alloc_n(mem, sp_da(u64), actions ? actions : 1);
   sp_for(at, actions) {
     sp_da_init(mem, dependents[at]);
   }
 
-  sp_da_for(u->actions, at) {
-    fz_action_t* action = &u->actions[at];
+  sp_da_for(graph->actions, at) {
+    const sp_dag_model_action_t* action = &graph->actions[at];
     sp_da_for(action->consumes, ct) {
-      s64 producer = u->artifacts[action->consumes[ct]].producer;
+      s64 producer = graph->artifacts[action->consumes[ct]].producer;
       if (producer >= 0) {
         sp_da_push(dependents[producer], at);
         degree[at]++;
       }
     }
     sp_da_for(action->orders, ot) {
-      s64 producer = u->artifacts[action->orders[ot]].producer;
+      s64 producer = graph->artifacts[action->orders[ot]].producer;
       if (producer >= 0) {
         sp_da_push(dependents[producer], at);
         degree[at]++;
@@ -105,7 +112,7 @@ static sp_da(u64) topo(sp_mem_t mem, fz_universe_t* u) {
   }
 
   sp_da(u64) order = sp_da_new(mem, u64);
-  sp_da_for(u->actions, at) {
+  sp_da_for(graph->actions, at) {
     if (!degree[at]) {
       sp_da_push(order, at);
     }
@@ -124,27 +131,23 @@ static sp_da(u64) topo(sp_mem_t mem, fz_universe_t* u) {
 fz_universe_t fz_gen_universe(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_profile_t profile) {
   fz_universe_t u = sp_zero;
   u.profile = profile;
-  sp_da_init(mem, u.artifacts);
-  sp_da_init(mem, u.actions);
+  u.graph.phantoms = profile.limits.phantoms;
+  sp_da_init(mem, u.graph.artifacts);
+  sp_da_init(mem, u.graph.actions);
+  sp_da_init(mem, u.contents);
   sp_da_init(mem, u.outputs);
 
   sp_for(it, profile.value_count) {
-    sp_da_push(u.artifacts, ((fz_artifact_t) {
-      .kind = FZ_ARTIFACT_VALUE,
-      .content = pick_content(prng, &profile),
-      .producer = -1,
-    }));
+    sp_da_push(u.graph.artifacts, ((sp_dag_model_artifact_t) { .kind = SP_DAG_MODEL_VALUE, .producer = -1 }));
+    sp_da_push(u.contents, pick_content(prng, &profile));
   }
   sp_for(it, profile.source_count) {
-    sp_da_push(u.artifacts, ((fz_artifact_t) {
-      .kind = FZ_ARTIFACT_SOURCE,
-      .content = pick_content(prng, &profile),
-      .producer = -1,
-    }));
+    sp_da_push(u.graph.artifacts, ((sp_dag_model_artifact_t) { .kind = SP_DAG_MODEL_SOURCE, .producer = -1 }));
+    sp_da_push(u.contents, pick_content(prng, &profile));
   }
 
   sp_for(it, profile.action_count) {
-    fz_action_t action = {
+    sp_dag_model_action_t action = {
       .discover = profile.discover_pct && sp_fuzz_chance(prng, profile.discover_pct, 16),
       .identity = sp_fuzz_below(prng, profile.identity_count),
     };
@@ -153,7 +156,7 @@ fz_universe_t fz_gen_universe(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_profile_t p
     sp_da_init(mem, action.produces);
     sp_da_init(mem, action.obs);
 
-    u64 have = sp_da_size(u.artifacts);
+    u64 have = sp_da_size(u.graph.artifacts);
     if (profile.big) {
       u64 degree = sp_fuzz_below(prng, profile.out_degree + 1);
       sp_for(dt, degree) {
@@ -177,45 +180,43 @@ fz_universe_t fz_gen_universe(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_profile_t p
 
     u64 produced = 1 + sp_fuzz_below(prng, profile.produce_count);
     sp_for(j, produced) {
-      u64 artifact = sp_da_size(u.artifacts);
-      sp_da_push(u.artifacts, ((fz_artifact_t) {
-        .kind = FZ_ARTIFACT_OUTPUT,
-        .producer = (s64)it,
-      }));
+      u64 artifact = sp_da_size(u.graph.artifacts);
+      sp_da_push(u.graph.artifacts, ((sp_dag_model_artifact_t) { .kind = SP_DAG_MODEL_OUTPUT, .producer = (s64)it }));
+      sp_da_push(u.contents, 0);
       sp_da_push(action.produces, artifact);
       sp_da_push(u.outputs, artifact);
     }
 
-    sp_da_push(u.actions, action);
+    sp_da_push(u.graph.actions, action);
   }
 
-  sp_da_for(u.actions, it) {
+  sp_da_for(u.graph.actions, it) {
     if (!sp_fuzz_chance(prng, profile.back_density, 8)) {
       continue;
     }
-    u64 j = sp_fuzz_range(prng, it, sp_da_size(u.actions) - 1);
-    fz_action_t* later = &u.actions[j];
+    u64 j = sp_fuzz_range(prng, it, sp_da_size(u.graph.actions) - 1);
+    sp_dag_model_action_t* later = &u.graph.actions[j];
     u64 n = sp_fuzz_below(prng, sp_da_size(later->produces));
-    sp_da_push(u.actions[it].consumes, later->produces[n]);
+    sp_da_push(u.graph.actions[it].consumes, later->produces[n]);
   }
 
-  sp_da_for(u.actions, it) {
-    fz_action_t* action = &u.actions[it];
+  sp_da_for(u.graph.actions, it) {
+    sp_dag_model_action_t* action = &u.graph.actions[it];
     if (!action->discover) {
       continue;
     }
 
     u64 count = sp_fuzz_below(prng, profile.obs_count + 1);
     sp_for(ot, count) {
-      fz_obs_t obs = sp_zero;
+      sp_dag_model_obs_t obs = sp_zero;
       if (sp_fuzz_chance(prng, profile.absent_pct, 16)) {
         obs.probe = true;
         obs.phantom = sp_fuzz_below(prng, profile.limits.phantoms);
       }
       else if (it && sp_fuzz_chance(prng, profile.obs_output_pct, 16)) {
-        // @rip sched: any other action's output could be observed here, with no edge to its producer
-        fz_action_t* owner = &u.actions[sp_fuzz_below(prng, it)];
+        sp_dag_model_action_t* owner = &u.graph.actions[sp_fuzz_below(prng, it)];
         obs.artifact = owner->produces[sp_fuzz_below(prng, sp_da_size(owner->produces))];
+        sp_da_push(action->orders, obs.artifact);
       }
       else {
         obs.artifact = profile.value_count + sp_fuzz_below(prng, profile.source_count);
@@ -223,43 +224,38 @@ fz_universe_t fz_gen_universe(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_profile_t p
       sp_da_push(action->obs, obs);
     }
     if (!sp_da_empty(action->obs) && sp_da_size(action->obs) < profile.limits.obs && sp_fuzz_chance(prng, 1, 8)) {
-      fz_obs_t dup = action->obs[sp_fuzz_below(prng, sp_da_size(action->obs))];
+      sp_dag_model_obs_t dup = action->obs[sp_fuzz_below(prng, sp_da_size(action->obs))];
       sp_da_push(action->obs, dup);
-    }
-    sp_da_for(action->obs, ot) {
-      fz_obs_t obs = action->obs[ot];
-      if (!obs.probe && u.artifacts[obs.artifact].producer >= 0) {
-        sp_da_push(action->orders, obs.artifact);
-      }
     }
   }
 
-  u.order = topo(mem, &u);
-  u.cyclic = sp_da_size(u.order) < sp_da_size(u.actions);
+  u.graph.order = topo(mem, &u.graph);
+  u.cyclic = sp_da_size(u.graph.order) < sp_da_size(u.graph.actions);
   if (!profile.back_density) {
     sp_assert(!u.cyclic);
   }
   return u;
 }
 
-static u64 pick_tick(sp_fuzz_prng_t* prng, fz_profile_t* profile) {
+static u64 pick_tick(sp_fuzz_prng_t* prng, const fz_profile_t* profile) {
   if (sp_fuzz_chance(prng, 1, 2)) {
     return 0;
   }
   return sp_fuzz_range(prng, 1, 2 * profile->granularity);
 }
 
-fz_trace_t fz_gen_trace(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_universe_t* u) {
-  fz_profile_t* profile = &u->profile;
+fz_trace_t fz_gen_trace(sp_mem_t mem, sp_fuzz_prng_t* prng, const fz_universe_t* u) {
+  const fz_profile_t* profile = &u->profile;
   fz_trace_t trace = sp_zero;
   sp_da_init(mem, trace.steps);
 
   sp_da(u64)* history = sp_alloc_n(mem, sp_da(u64), profile->source_count);
   sp_for(st, profile->source_count) {
     sp_da_init(mem, history[st]);
-    sp_da_push(history[st], u->artifacts[profile->value_count + st].content);
+    sp_da_push(history[st], u->contents[profile->value_count + st]);
   }
 
+  u64 runs = 0;
   sp_for(it, profile->steps) {
     fz_step_t step = sp_zero;
     step.kind = (fz_step_kind_t)sp_fuzz_weighted(prng, profile->step_weights, FZ_STEP_COUNT);
@@ -295,16 +291,16 @@ fz_trace_t fz_gen_trace(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_universe_t* u) {
         step.content = pick_content(prng, profile);
         break;
       }
-      case FZ_STEP_EIO: {
-        step.entropy = sp_fuzz_next(prng);
-        step.rate = sp_fuzz_range(prng, 8, 512);
-        break;
-      }
-      case FZ_STEP_CRASH: {
+      case FZ_STEP_BLOB:
+      case FZ_STEP_EVICT: {
         step.entropy = sp_fuzz_next(prng);
         break;
       }
-      case FZ_STEP_RUN:
+      case FZ_STEP_RUN: {
+        runs++;
+        break;
+      }
+      case FZ_STEP_FORGET:
       case FZ_STEP_COUNT: {
         break;
       }
@@ -313,6 +309,23 @@ fz_trace_t fz_gen_trace(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_universe_t* u) {
   }
 
   sp_da_push(trace.steps, ((fz_step_t) { .kind = FZ_STEP_RUN, .tick = pick_tick(prng, profile) }));
+
+  switch (sp_fuzz_below(prng, 8)) {
+    case 0: {
+      trace.fault = (fz_fault_t) {
+        .kind = FZ_FAULT_EIO,
+        .run = runs,
+        .eio = { .seed = sp_fuzz_next(prng), .rate = sp_fuzz_range(prng, 8, 512) },
+      };
+      break;
+    }
+    case 1: {
+      trace.fault = (fz_fault_t) { .kind = FZ_FAULT_CRASH, .run = runs, .entropy = sp_fuzz_next(prng) };
+      break;
+    }
+    default: {
+      break;
+    }
+  }
   return trace;
 }
-

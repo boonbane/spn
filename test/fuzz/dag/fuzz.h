@@ -7,6 +7,7 @@
 #include "dag/dag.h"
 #include "dag/run.h"
 #include "dag/node.h"
+#include "dag/model.h"
 #include "sim/sim.h"
 
 typedef struct spn_cg_fuzz_graph spn_cg_fuzz_graph_t;
@@ -40,22 +41,15 @@ typedef enum {
   FZ_OK = 0,
   FZ_ERR_RUN_FAILED,
   FZ_ERR_RUN_CYCLIC,
-  FZ_ERR_SCHEDULE,
+  FZ_ERR_EXEC_MISSING,
+  FZ_ERR_EXEC_SPURIOUS,
+  FZ_ERR_STALE_OUTPUT,
+  FZ_ERR_ORDER,
+  FZ_ERR_MISSING_ENTRY,
+  FZ_ERR_MISSING_BLOB,
+  FZ_ERR_UNSETTLED,
   FZ_ERR_COUNT,
 } fz_err_t;
-
-typedef enum {
-  FZ_SWEEP_NONE,
-  FZ_SWEEP_AT,
-  FZ_SWEEP_FROM,
-} fz_sweep_kind_t;
-
-typedef struct {
-  fz_sweep_kind_t kind;
-  u64 run;
-  u64 nth;
-  sp_da(u64)* windows;
-} fz_sweep_t;
 
 typedef enum {
   FZ_STEP_RUN,
@@ -64,8 +58,9 @@ typedef enum {
   FZ_STEP_REVERT,
   FZ_STEP_DELETE,
   FZ_STEP_PHANTOM,
-  FZ_STEP_EIO,
-  FZ_STEP_CRASH,
+  FZ_STEP_FORGET,
+  FZ_STEP_BLOB,
+  FZ_STEP_EVICT,
   FZ_STEP_COUNT,
 } fz_step_kind_t;
 
@@ -74,50 +69,34 @@ typedef struct {
   u64 artifact;
   u64 content;
   u64 entropy;
-  u64 rate;
   u64 tick;
 } fz_step_t;
 
+typedef enum {
+  FZ_FAULT_NONE,
+  FZ_FAULT_EIO,
+  FZ_FAULT_AT,
+  FZ_FAULT_FROM,
+  FZ_FAULT_CRASH,
+} fz_fault_kind_t;
+
+typedef struct {
+  fz_fault_kind_t kind;
+  u64 run;
+  union {
+    struct {
+      u64 seed;
+      u64 rate;
+    } eio;
+    u64 nth;
+    u64 entropy;
+  };
+} fz_fault_t;
+
 typedef struct {
   sp_da(fz_step_t) steps;
+  fz_fault_t fault;
 } fz_trace_t;
-
-typedef enum {
-  FZ_ARTIFACT_VALUE,
-  FZ_ARTIFACT_SOURCE,
-  FZ_ARTIFACT_OUTPUT,
-} fz_artifact_kind_t;
-
-typedef struct {
-  fz_artifact_kind_t kind;
-  u64 content;
-  s64 producer;
-} fz_artifact_t;
-
-typedef struct {
-  bool probe;
-  u64 artifact;
-  u64 phantom;
-} fz_obs_t;
-
-typedef struct {
-  bool present;
-  u64 content;
-} fz_phantom_t;
-
-typedef struct {
-  u64* contents;
-  fz_phantom_t* phantoms;
-} fz_state_t;
-
-typedef struct {
-  bool discover;
-  u64 identity;
-  sp_da(u64) consumes;
-  sp_da(u64) orders;
-  sp_da(u64) produces;
-  sp_da(fz_obs_t) obs;
-} fz_action_t;
 
 typedef struct {
   fz_limits_t limits;
@@ -144,38 +123,69 @@ typedef struct {
 
 typedef struct {
   fz_profile_t profile;
-  sp_da(fz_artifact_t) artifacts;
-  sp_da(fz_action_t) actions;
-  sp_da(u64) order;
+  sp_dag_model_graph_t graph;
+  sp_da(u64) contents;
   sp_da(u64) outputs;
   bool cyclic;
 } fz_universe_t;
 
 typedef struct {
-  sp_mem_t mem;
-  sp_sim_t* sim;
-  sp_da(sp_str_t) lines;
-} fz_journal_t;
+  u64 action;
+  u64 artifact;
+  sp_str_t bytes;
+} fz_order_t;
 
 typedef struct {
-  fz_universe_t* u;
-  const fz_state_t* model;
+  const fz_universe_t* u;
   spn_dag_t* g;
-  spn_dag_run_t run;
   sp_mem_t mem;
-  fz_journal_t* journal;
-  const spn_path_roots_t* roots;
-  sp_da(spn_dag_id_t) ids;
+  sp_da(spn_dag_id_t) artifacts;
+  sp_da(spn_dag_id_t) actions;
   sp_da(u64) execs;
+  sp_da(fz_order_t) orders;
 } fz_lowered_t;
+
+typedef struct {
+  u64 action;
+  bool executed;
+  u64 execs;
+} fz_exec_row_t;
+
+typedef struct {
+  u64 artifact;
+  sp_str_t want;
+  sp_str_t got;
+} fz_bytes_row_t;
+
+typedef struct {
+  u64 action;
+  u64 artifact;
+  sp_str_t want;
+  sp_str_t got;
+} fz_order_row_t;
+
+typedef struct {
+  spn_err_t err;
+  u64 fired;
+  u64 points;
+  bool crashed;
+  sp_da(fz_exec_row_t) execs;
+  sp_da(fz_bytes_row_t) outputs;
+  sp_da(fz_order_row_t) orders;
+} fz_run_report_t;
+
+typedef struct {
+  fz_fault_t fault;
+  sp_da(fz_run_report_t) runs;
+} fz_report_t;
 
 #define try(expr) do { fz_err_t __err = (expr); if (__err) return __err; } while (0)
 #define must(expr, err) do { if (!(expr)) return err; } while (0)
 
 sp_str_t fz_err_to_str(fz_err_t err);
 
-sp_str_t fz_artifact_path(sp_mem_t mem, fz_universe_t* u, u64 artifact);
-sp_str_t fz_artifact_sim_path(sp_mem_t mem, fz_universe_t* u, u64 artifact);
+sp_str_t fz_artifact_path(sp_mem_t mem, const fz_universe_t* u, u64 artifact);
+sp_str_t fz_artifact_sim_path(sp_mem_t mem, const fz_universe_t* u, u64 artifact);
 sp_str_t fz_phantom_path(sp_mem_t mem, u64 phantom);
 sp_str_t fz_phantom_sim_path(sp_mem_t mem, u64 phantom);
 sp_str_t fz_content(sp_mem_t mem, u64 content);
@@ -184,33 +194,14 @@ sp_str_t fz_output_name(sp_mem_t mem, u64 artifact);
 fz_limits_t   fz_gen_limits(const spn_cg_fuzz_graph_t* graph);
 fz_profile_t  fz_gen_profile(sp_fuzz_prng_t* prng, fz_limits_t limits);
 fz_universe_t fz_gen_universe(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_profile_t profile);
-fz_trace_t    fz_gen_trace(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_universe_t* u);
+fz_trace_t    fz_gen_trace(sp_mem_t mem, sp_fuzz_prng_t* prng, const fz_universe_t* u);
 
-void     fz_lower(fz_lowered_t* low, sp_mem_t mem, fz_universe_t* u, const spn_path_roots_t* roots);
-sp_str_t fz_output_content(sp_mem_t mem, u64 identity, const sp_str_t* inputs, u64 count, sp_str_t name);
-fz_err_t fz_run_trace(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_universe_t* u, fz_trace_t* trace, fz_journal_t* j);
-fz_err_t fz_run_sweep(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_universe_t* u, fz_trace_t* trace, fz_journal_t* j);
+void     fz_lower(fz_lowered_t* low, sp_mem_t mem, const fz_universe_t* u, const spn_path_roots_t* roots);
+fz_err_t fz_run_trace(sp_mem_t mem, sp_fuzz_prng_t* prng, const fz_universe_t* u, const fz_trace_t* trace, fz_report_t* report);
+fz_err_t fz_run_sweep(sp_mem_t mem, sp_fuzz_prng_t* prng, const fz_universe_t* u, const fz_trace_t* trace, fz_report_t* report);
 
-typedef struct {
-  u64 artifact;
-  sp_str_t want;
-  sp_str_t got;
-  bool ok;
-} fz_bytes_row_t;
-
-void fz_journal_init(fz_journal_t* j, sp_mem_t mem);
-void fz_journal_universe(fz_journal_t* j, fz_universe_t* u, fz_trace_t* trace, u64 iter);
-void fz_journal_step(fz_journal_t* j, fz_step_t* step, u64 index);
-void fz_journal_run_done(fz_journal_t* j, u64 err, u64 fired, bool crashed);
-void fz_journal_sweep(fz_journal_t* j, const fz_sweep_t* sweep);
-void fz_journal_exec(fz_journal_t* j, u64 action);
-void fz_journal_check_bytes(fz_journal_t* j, sp_str_t kind, const fz_bytes_row_t* rows, u64 count);
-void fz_journal_sim_fault(fz_journal_t* j, u64 sys);
-void fz_journal_pass(fz_journal_t* j, sp_str_t name);
-void fz_journal_done(fz_journal_t* j, fz_err_t err);
-void fz_journal_write(fz_journal_t* j, sp_io_writer_t* io);
-
-void     fz_render_mermaid(sp_io_writer_t* io, fz_universe_t* u);
-sp_str_t fz_render_iteration(sp_mem_t mem, sp_str_t root, fz_universe_t* u, fz_trace_t* trace, u64 iter);
+void     fz_render_mermaid(sp_io_writer_t* io, const fz_universe_t* u);
+sp_str_t fz_render_iteration(sp_mem_t mem, sp_str_t root, const fz_universe_t* u, const fz_trace_t* trace, u64 iter);
+void     fz_render_journal(sp_io_writer_t* io, const fz_universe_t* u, const fz_trace_t* trace, u64 iter, const fz_report_t* report);
 
 #endif

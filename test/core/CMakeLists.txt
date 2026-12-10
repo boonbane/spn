@@ -3,6 +3,7 @@ add_executable(core
   tools/elf_emit.c
   tools/wasm_emit.c
   tools/main/unit.c
+  announce.c
   drain.c
   elf.c
   fs.c
@@ -253,6 +254,7 @@ add_test(NAME core COMMAND "$<TARGET_FILE:core>" WORKING_DIRECTORY "${CMAKE_SOUR
 
 # DAG tests: dag/*.c run in both binaries; dag/sim needs the sim's deterministic mtimes, dag/os needs a real filesystem.
 set(DAG_TEST_SOURCES
+  ${TEST_TOOLS}/dag/model.c
   ${TEST_TOOLS}/sim/sim.c
   ${TEST_TOOLS}/path_roots.c
 )

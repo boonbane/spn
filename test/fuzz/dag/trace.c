@@ -4,250 +4,352 @@
 #include "io/io.h"
 #include "thread_pool/thread_pool.h"
 
+#define store_dir   ((spn_path_t) { .root = SPN_PATH_ROOT_NONE, .sub = sp_str_lit("/store") })
+#define cache_dir   ((spn_path_t) { .root = SPN_PATH_ROOT_NONE, .sub = sp_str_lit("/cache") })
+#define pathset_dir ((spn_path_t) { .root = SPN_PATH_ROOT_NONE, .sub = sp_str_lit("/manifests") })
+#define scratch_dir ((spn_path_t) { .root = SPN_PATH_ROOT_NONE, .sub = sp_str_lit("/scratch") })
+#define hints_file  ((spn_path_t) { .root = SPN_PATH_ROOT_NONE, .sub = sp_str_lit("/files") })
+
 typedef struct {
   sp_mem_t mem;
   sp_sim_t* sim;
-  spn_dag_store_t store;
-  spn_dag_file_cache_t files;
-  spn_dag_action_cache_t cache;
-  spn_dag_obs_table_t discovery;
+  const fz_universe_t* u;
   spn_path_roots_t roots;
   sp_fuzz_prng_t schedule;
-  fz_state_t state;
+  sp_dag_model_t model;
   u64 last_sys;
-  u64 runs;
-  const fz_sweep_t* sweep;
-  fz_journal_t* j;
 } world_t;
 
-static void reboot_world(world_t* w) {
-  spn_dag_store_init(&w->store, (spn_dag_store_config_t) {
+static fz_run_report_t* run_world(world_t* w, fz_report_t* report, fz_lowered_t* low) {
+  sp_mem_t mem = w->mem;
+  sp_da_push(report->runs, ((fz_run_report_t) {
+    .execs = sp_da_new(mem, fz_exec_row_t),
+    .outputs = sp_da_new(mem, fz_bytes_row_t),
+    .orders = sp_da_new(mem, fz_order_row_t),
+  }));
+  fz_run_report_t* result = sp_da_back(report->runs);
+  fz_lower(low, mem, w->u, &w->roots);
+
+  spn_dag_store_t store = sp_zero;
+  spn_dag_store_init(&store, (spn_dag_store_config_t) {
     .kind = SPN_DAG_STORE_FILESYSTEM,
-    .mem = w->mem,
+    .mem = mem,
     .roots = &w->roots,
-    .dir = { .root = SPN_PATH_ROOT_NONE, .sub = sp_str_lit("/store") },
+    .dir = store_dir,
   });
-  spn_dag_file_cache_init(&w->files, w->mem, &w->roots);
-  spn_dag_action_cache_init(&w->cache, w->mem, &w->roots, (spn_path_t) { .root = SPN_PATH_ROOT_NONE, .sub = sp_str_lit("/cache") });
-  spn_dag_obs_table_init(&w->discovery, w->mem, &w->roots, (spn_path_t) { .root = SPN_PATH_ROOT_NONE, .sub = sp_str_lit("/manifests") });
+  spn_dag_file_cache_t files = sp_zero;
+  spn_dag_file_cache_init(&files, mem, &w->roots);
+  spn_dag_file_cache_load(&files, hints_file);
+  spn_dag_action_cache_t cache = sp_zero;
+  spn_dag_action_cache_init(&cache, mem, &w->roots, cache_dir);
+  spn_dag_obs_table_t discovery = sp_zero;
+  spn_dag_obs_table_init(&discovery, mem, &w->roots, pathset_dir);
+
+  spn_dag_run_t run = {
+    .g = low->g,
+    .mem = mem,
+    .files = &files,
+    .cache = &cache,
+    .store = &store,
+    .discovery = &discovery,
+    .scratch = scratch_dir,
+  };
+
+  u64 sys = w->sim->syscalls;
+  u64 points = w->sim->fail_points;
+  u64 faults = w->sim->faults;
+  if (w->u->profile.run_ex) {
+    sp_mem_arena_marker_t s = sp_mem_begin_scratch();
+    result->err = spn_dag_run_begin(&run, s.mem);
+    if (!result->err) {
+      u64 actions = sp_da_size(w->u->graph.actions);
+      spn_dag_id_t* bag = sp_alloc_n(s.mem, spn_dag_id_t, actions ? actions : 1);
+      u64 bagged = 0;
+      while (true) {
+        bool fire = bagged && sp_fuzz_below(&w->schedule, 2);
+        if (!fire) {
+          spn_dag_id_t next = spn_dag_run_next(&run);
+          if (next.occupied) {
+            bag[bagged++] = next;
+            continue;
+          }
+          if (!bagged) {
+            break;
+          }
+        }
+        u64 pick = sp_fuzz_below(&w->schedule, bagged);
+        spn_dag_id_t id = bag[pick];
+        bag[pick] = bag[--bagged];
+        spn_dag_run_attempt(&run, id);
+        spn_dag_run_complete(&run, id);
+      }
+      result->err = spn_dag_run_end(&run);
+    }
+    sp_mem_end_scratch(s);
+  }
+  else {
+    spn_thread_pool_t pool = sp_zero;
+    spn_thread_pool_init(&pool, mem, (spn_thread_pool_config_t) sp_zero);
+    result->err = spn_dag_run(&run, &pool);
+    spn_thread_pool_deinit(&pool);
+  }
+  spn_dag_file_cache_flush(&files, hints_file);
+
+  w->last_sys = w->sim->syscalls - sys;
+  result->points = w->sim->fail_points - points;
+  result->fired = w->sim->faults - faults;
+  result->crashed = w->sim->crashed;
+  return result;
 }
 
-static void init_world(world_t* w, sp_mem_t mem, sp_sim_t* sim, fz_universe_t* u, sp_fuzz_prng_t schedule, const fz_sweep_t* sweep, fz_journal_t* j) {
+static bool outputs_match(world_t* w, sp_da(fz_bytes_row_t)* rows) {
+  bool match = true;
+  sp_da_for(w->u->outputs, it) {
+    u64 artifact = w->u->outputs[it];
+    fz_bytes_row_t row = {
+      .artifact = artifact,
+      .want = w->model.files[artifact].bytes,
+    };
+    sp_fs_read(w->mem, fz_artifact_sim_path(w->mem, w->u, artifact), &row.got);
+    match = match && sp_str_equal(row.want, row.got);
+    sp_da_push(*rows, row);
+  }
+  return match;
+}
+
+static fz_err_t check_run(world_t* w, fz_report_t* report) {
+  u64 actions = sp_da_size(w->u->graph.actions);
+  bool* executed = sp_alloc_n(w->mem, bool, actions ? actions : 1);
+  sp_dag_model_run(&w->model, executed);
+
+  fz_lowered_t low = sp_zero;
+  fz_run_report_t* run = run_world(w, report, &low);
+  must(!run->err, FZ_ERR_RUN_FAILED);
+
+  sp_for(at, actions) {
+    sp_da_push(run->execs, ((fz_exec_row_t) { .action = at, .executed = executed[at], .execs = low.execs[at] }));
+  }
+  bool settled = outputs_match(w, &run->outputs);
+  sp_da_for(low.orders, it) {
+    sp_da_push(run->orders, ((fz_order_row_t) {
+      .action = low.orders[it].action,
+      .artifact = low.orders[it].artifact,
+      .want = w->model.files[low.orders[it].artifact].bytes,
+      .got = low.orders[it].bytes,
+    }));
+  }
+
+  sp_da_for(run->execs, it) {
+    must(run->execs[it].execs || !run->execs[it].executed, FZ_ERR_EXEC_MISSING);
+    must(run->execs[it].execs == run->execs[it].executed, FZ_ERR_EXEC_SPURIOUS);
+  }
+  must(settled, FZ_ERR_STALE_OUTPUT);
+  sp_da_for(run->orders, it) {
+    must(sp_str_equal(run->orders[it].want, run->orders[it].got), FZ_ERR_ORDER);
+  }
+  return FZ_OK;
+}
+
+static fz_err_t recover(world_t* w, fz_fault_t fault, fz_report_t* report) {
+  switch (fault.kind) {
+    case FZ_FAULT_NONE: {
+      break;
+    }
+    case FZ_FAULT_EIO: {
+      sp_sim_fault_eio(w->sim, fault.eio.seed, fault.eio.rate);
+      break;
+    }
+    case FZ_FAULT_AT: {
+      sp_sim_fault_at(w->sim, fault.nth);
+      break;
+    }
+    case FZ_FAULT_FROM: {
+      sp_sim_fault_from(w->sim, fault.nth);
+      break;
+    }
+    case FZ_FAULT_CRASH: {
+      sp_sim_fault_crash(w->sim, 1 + fault.entropy % sp_max(w->last_sys, 256));
+      break;
+    }
+  }
+  fz_lowered_t faulted = sp_zero;
+  run_world(w, report, &faulted);
+  sp_sim_fault_clear(w->sim);
+  sp_sim_crash_restore(w->sim);
+
+  u64 actions = sp_da_size(w->u->graph.actions);
+  bool* executed = sp_alloc_n(w->mem, bool, actions ? actions : 1);
+  sp_dag_model_run(&w->model, executed);
+
+  fz_lowered_t recovered = sp_zero;
+  fz_run_report_t* run = run_world(w, report, &recovered);
+  must(!run->err, FZ_ERR_RUN_FAILED);
+  must(outputs_match(w, &run->outputs), FZ_ERR_STALE_OUTPUT);
+
+  fz_lowered_t settled = sp_zero;
+  run = run_world(w, report, &settled);
+  must(!run->err, FZ_ERR_RUN_FAILED);
+  sp_for(at, actions) {
+    sp_da_push(run->execs, ((fz_exec_row_t) { .action = at, .execs = settled.execs[at] }));
+  }
+  sp_da_for(run->execs, it) {
+    must(!run->execs[it].execs, FZ_ERR_UNSETTLED);
+  }
+  must(outputs_match(w, &run->outputs), FZ_ERR_STALE_OUTPUT);
+  return FZ_OK;
+}
+
+static fz_err_t play(sp_mem_t mem, sp_sim_t* sim, const fz_universe_t* u, const fz_trace_t* trace, fz_fault_t fault, sp_fuzz_prng_t schedule, fz_report_t* report) {
+  const sp_dag_model_graph_t* graph = &u->graph;
+  world_t w = {
+    .mem = mem,
+    .sim = sim,
+    .u = u,
+    .schedule = schedule,
+  };
   sp_fs_create_dir(sp_str_lit("/src"));
   sp_fs_create_dir(sp_str_lit("/out"));
   sp_fs_create_dir(sp_str_lit("/scratch"));
   sp_fs_create_dir(sp_str_lit("/gone"));
+  spn_path_roots_set(&w.roots, mem, SPN_PATH_ROOT_PROJECT, sp_path_from_str(sp_str_lit("/out")));
+  spn_path_roots_set(&w.roots, mem, SPN_PATH_ROOT_STORAGE, sp_path_from_str(sp_str_lit("/src")));
 
-  w->mem = mem;
-  w->sim = sim;
-  spn_path_roots_set(&w->roots, mem, SPN_PATH_ROOT_PROJECT, sp_path_from_str(sp_str_lit("/out")));
-  spn_path_roots_set(&w->roots, mem, SPN_PATH_ROOT_STORAGE, sp_path_from_str(sp_str_lit("/src")));
-
-  u64 artifacts = sp_da_size(u->artifacts);
-  w->state.contents = sp_alloc_n(mem, u64, artifacts);
-  sp_da_for(u->artifacts, it) {
-    w->state.contents[it] = u->artifacts[it].content;
-  }
-  w->state.phantoms = sp_alloc_n(mem, fz_phantom_t, u->profile.limits.phantoms);
-  sp_mem_zero(w->state.phantoms, u->profile.limits.phantoms * sizeof(fz_phantom_t));
-  w->sweep = sweep;
-  w->schedule = schedule;
-
-  reboot_world(w);
-
-  w->j = j;
-  if (j) {
-    j->sim = sim;
-  }
-}
-
-static spn_err_t run_world(world_t* w, fz_universe_t* u, fz_lowered_t* low) {
-  low->run = (spn_dag_run_t) {
-    .g = low->g,
-    .mem = low->mem,
-    .files = &w->files,
-    .cache = &w->cache,
-    .store = &w->store,
-    .discovery = &w->discovery,
-    .scratch = { .root = SPN_PATH_ROOT_NONE, .sub = sp_str_lit("/scratch") },
-  };
-  if (!u->profile.run_ex) {
-    spn_thread_pool_t pool = sp_zero;
-    spn_thread_pool_init(&pool, low->mem, (spn_thread_pool_config_t) sp_zero);
-    spn_err_t err = spn_dag_run(&low->run, &pool);
-    spn_thread_pool_deinit(&pool);
-    return err;
-  }
-
-  sp_mem_arena_marker_t s = sp_mem_begin_scratch();
-  spn_err_t err = spn_dag_run_begin(&low->run, s.mem);
-  if (err) {
-    sp_mem_end_scratch(s);
-    return err;
-  }
-
-  u64 actions = sp_da_size(u->actions);
-  spn_dag_id_t* bag = sp_alloc_n(s.mem, spn_dag_id_t, actions ? actions : 1);
-  u64 bagged = 0;
-  while (true) {
-    bool fire = bagged && sp_fuzz_below(&w->schedule, 2);
-    if (!fire) {
-      spn_dag_id_t next = spn_dag_run_next(&low->run);
-      if (next.occupied) {
-        bag[bagged++] = next;
-        continue;
-      }
-      if (!bagged) {
+  sp_dag_model_init(&w.model, mem, graph);
+  sp_da_for(graph->artifacts, it) {
+    sp_str_t bytes = fz_content(mem, u->contents[it]);
+    switch (graph->artifacts[it].kind) {
+      case SP_DAG_MODEL_VALUE: {
+        w.model.files[it] = (sp_dag_model_file_t) { .present = true, .bytes = bytes };
         break;
       }
-    }
-    u64 pick = sp_fuzz_below(&w->schedule, bagged);
-    spn_dag_id_t id = bag[pick];
-    bag[pick] = bag[--bagged];
-    spn_dag_run_attempt(&low->run, id);
-    spn_dag_run_complete(&low->run, id);
-  }
-
-  err = spn_dag_run_end(&low->run);
-  sp_mem_end_scratch(s);
-  return err;
-}
-
-static void write_source(sp_mem_t mem, fz_universe_t* u, fz_state_t* state, u64 artifact) {
-  sp_fs_write(fz_artifact_sim_path(mem, u, artifact), fz_content(mem, state->contents[artifact]), SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms);
-}
-
-static fz_err_t trace_check_run(sp_mem_t mem, fz_universe_t* u, world_t* w, fz_step_t* step) {
-  spn_dag_file_cache_invalidate_all(&w->files);
-
-  fz_lowered_t low = sp_zero;
-  fz_lower(&low, mem, u, &w->roots);
-  low.model = &w->state;
-  low.journal = w->j;
-
-  // @rip fuzz: each action's keys, hit or miss and output bytes were predicted here, from a copy of the stores that the run's trace events kept in step
-
-  switch (step->kind) {
-    case FZ_STEP_EIO: {
-      sp_sim_fault_eio(w->sim, step->entropy, step->rate);
-      break;
-    }
-    case FZ_STEP_CRASH: {
-      sp_sim_fault_crash(w->sim, 1 + step->entropy % sp_max(w->last_sys, 256));
-      break;
-    }
-    default: {
-      break;
-    }
-  }
-  if (w->sweep->run == w->runs) {
-    switch (w->sweep->kind) {
-      case FZ_SWEEP_AT: {
-        sp_sim_fault_at(w->sim, w->sweep->nth);
+      case SP_DAG_MODEL_SOURCE: {
+        w.model.files[it] = (sp_dag_model_file_t) { .present = true, .bytes = bytes };
+        sp_fs_write(fz_artifact_sim_path(mem, u, it), bytes, SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms);
         break;
       }
-      case FZ_SWEEP_FROM: {
-        sp_sim_fault_from(w->sim, w->sweep->nth);
+      case SP_DAG_MODEL_OUTPUT: {
         break;
       }
-      case FZ_SWEEP_NONE: {
-        break;
-      }
-    }
-  }
-
-  u64 sys_start = w->sim->syscalls;
-  u64 points_start = w->sim->fail_points;
-  u64 faults_start = w->sim->faults;
-  u64 fault_log_start = sp_da_size(w->sim->fault_log);
-  spn_err_t err = run_world(w, u, &low);
-  u64 fired = w->sim->faults - faults_start;
-  bool crashed = w->sim->crashed;
-  sp_sim_fault_clear(w->sim);
-  w->last_sys = w->sim->syscalls - sys_start;
-  if (w->sweep->windows) {
-    sp_da_push(*w->sweep->windows, w->sim->fail_points - points_start);
-  }
-  for (u64 ft = fault_log_start; ft < sp_da_size(w->sim->fault_log); ft++) {
-    fz_journal_sim_fault(w->j, w->sim->fault_log[ft]);
-  }
-  fz_journal_run_done(w->j, (u64)err, fired, crashed);
-
-  // @rip fuzz: the run's trace events were folded back into the copy of the stores here, each marked sure, volatile or unknown
-  w->runs++;
-
-  if (crashed) {
-    sp_sim_crash_restore(w->sim);
-    reboot_world(w);
-    return FZ_OK;
-  }
-  if (fired && err) {
-    return FZ_OK;
-  }
-  must(!err, FZ_ERR_RUN_FAILED);
-
-  // @rip fuzz: traced keys, execution counts, output bytes and order edges were checked against the prediction here, where it was certain
-  return FZ_OK;
-}
-
-static fz_err_t trace_body(sp_mem_t mem, sp_sim_t* sim, fz_universe_t* u, fz_trace_t* trace, sp_fuzz_prng_t schedule, const fz_sweep_t* sweep, sp_str_t* final, fz_journal_t* j) {
-  world_t w = sp_zero;
-  init_world(&w, mem, sim, u, schedule, sweep, j);
-
-  sp_da_for(u->artifacts, it) {
-    if (u->artifacts[it].kind == FZ_ARTIFACT_SOURCE) {
-      write_source(mem, u, &w.state, it);
     }
   }
 
   if (u->cyclic) {
     fz_lowered_t low = sp_zero;
-    fz_lower(&low, mem, u, &w.roots);
-    low.model = &w.state;
-    low.journal = w.j;
-    must(run_world(&w, u, &low), FZ_ERR_RUN_CYCLIC);
+    must(run_world(&w, report, &low)->err, FZ_ERR_RUN_CYCLIC);
     return FZ_OK;
   }
 
+  u64 runs = 0;
   sp_da_for(trace->steps, st) {
-    fz_step_t* step = &trace->steps[st];
-    sp_sim_advance(w.sim, step->tick);
-    fz_journal_step(w.j, step, st);
+    const fz_step_t* step = &trace->steps[st];
+    sp_sim_advance(sim, step->tick);
     switch (step->kind) {
       case FZ_STEP_MUTATE:
       case FZ_STEP_REVERT: {
-        w.state.contents[step->artifact] = step->content;
-        write_source(mem, u, &w.state, step->artifact);
+        sp_str_t bytes = fz_content(mem, step->content);
+        w.model.files[step->artifact] = (sp_dag_model_file_t) { .present = true, .bytes = bytes };
+        sp_fs_write(fz_artifact_sim_path(mem, u, step->artifact), bytes, SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms);
         break;
       }
       case FZ_STEP_TOUCH: {
-        sp_sim_touch(w.sim, fz_artifact_sim_path(mem, u, step->artifact));
+        sp_sim_touch(sim, fz_artifact_sim_path(mem, u, step->artifact));
         break;
       }
-      // @rip fuzz: FZ_STEP_STEALTH rewrote a source without moving its mtime here, and the model asked the file cache which sources it still believed
       case FZ_STEP_DELETE: {
+        w.model.files[step->artifact] = (sp_dag_model_file_t) sp_zero;
         sp_fs_remove_file(fz_artifact_sim_path(mem, u, step->artifact));
         break;
       }
       case FZ_STEP_PHANTOM: {
-        fz_phantom_t* phantom = &w.state.phantoms[step->artifact];
+        sp_dag_model_file_t* phantom = &w.model.phantoms[step->artifact];
         sp_str_t path = fz_phantom_sim_path(mem, step->artifact);
         if (phantom->present) {
+          *phantom = (sp_dag_model_file_t) sp_zero;
           sp_fs_remove_file(path);
-          phantom->present = false;
         }
         else {
-          sp_fs_write(path, fz_content(mem, step->content), SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms);
-          phantom->present = true;
-          phantom->content = step->content;
+          *phantom = (sp_dag_model_file_t) { .present = true, .bytes = fz_content(mem, step->content) };
+          sp_fs_write(path, phantom->bytes, SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms);
         }
         break;
       }
-      // @rip fuzz: FZ_STEP_DISCOVERY, FZ_STEP_BLOB and FZ_STEP_EVICT dropped a pathset table, a blob and a cache entry here, picked from the copy of the stores
-      case FZ_STEP_RUN:
-      case FZ_STEP_EIO:
-      case FZ_STEP_CRASH: {
-        try(trace_check_run(mem, u, &w, step));
+      case FZ_STEP_FORGET: {
+        sp_da_clear(w.model.pathsets);
+        sp_fs_remove_dir_at(spn_path_at(&w.roots, pathset_dir));
+        break;
+      }
+      case FZ_STEP_BLOB: {
+        if (sp_da_empty(w.model.blobs)) {
+          break;
+        }
+        u64 pick = step->entropy % sp_da_size(w.model.blobs);
+        sp_dag_model_blob_t blob = w.model.blobs[pick];
+        w.model.blobs[pick] = *sp_da_back(w.model.blobs);
+        sp_da_pop(w.model.blobs);
+
+        spn_dag_store_t store = sp_zero;
+        spn_dag_store_init(&store, (spn_dag_store_config_t) {
+          .kind = SPN_DAG_STORE_FILESYSTEM,
+          .mem = mem,
+          .roots = &w.roots,
+          .dir = store_dir,
+        });
+        spn_path_t path = sp_zero;
+        must(!spn_dag_store_locate(&store, mem, spn_dag_digest(blob.bytes.data, blob.bytes.len), fz_output_name(mem, blob.artifact), &path), FZ_ERR_MISSING_BLOB);
+        sp_fs_remove_file_at(spn_path_at(&w.roots, path));
+        break;
+      }
+      case FZ_STEP_EVICT: {
+        if (sp_da_empty(w.model.entries)) {
+          break;
+        }
+        u64 pick = step->entropy % sp_da_size(w.model.entries);
+        sp_dag_model_entry_t entry = w.model.entries[pick];
+        w.model.entries[pick] = *sp_da_back(w.model.entries);
+        sp_da_pop(w.model.entries);
+
+        const sp_dag_model_action_t* action = &graph->actions[entry.action];
+        fz_lowered_t low = sp_zero;
+        fz_lower(&low, mem, u, &w.roots);
+        spn_dag_artifact_state_t* states = sp_alloc_n(mem, spn_dag_artifact_state_t, sp_da_size(graph->artifacts));
+        sp_da_for(action->consumes, it) {
+          states[action->consumes[it]].digest = spn_dag_digest(entry.consumed[it].data, entry.consumed[it].len);
+        }
+        spn_dag_digest_t key = spn_dag_weak_key(low.g, states, low.actions[entry.action]);
+        if (action->discover) {
+          sp_da(spn_dag_obs_t) rows = sp_da_new(mem, spn_dag_obs_t);
+          sp_da(sp_str_t) paths = sp_da_new(mem, sp_str_t);
+          sp_da_for(action->obs, it) {
+            sp_dag_model_obs_t obs = action->obs[it];
+            sp_da_push(paths, obs.probe ? fz_phantom_sim_path(mem, obs.phantom) : fz_artifact_sim_path(mem, u, obs.artifact));
+            sp_da_push(rows, ((spn_dag_obs_t) {
+              .kind = entry.observed[it].present ? SPN_DAG_OBS_FILE : SPN_DAG_OBS_ABSENT,
+              .path = spn_path_make(&w.roots, paths[it]),
+            }));
+          }
+          spn_dag_obs_canonicalize(rows);
+          spn_dag_digest_t* digests = sp_alloc_n(mem, spn_dag_digest_t, sp_da_size(rows) ? sp_da_size(rows) : 1);
+          sp_da_for(rows, rt) {
+            sp_da_for(action->obs, it) {
+              if (entry.observed[it].present && spn_path_equal(rows[rt].path, spn_path_make(&w.roots, paths[it]))) {
+                digests[rt] = spn_dag_digest(entry.observed[it].bytes.data, entry.observed[it].bytes.len);
+              }
+            }
+          }
+          key = spn_dag_strong_key(&w.roots, key, rows, digests, (u32)sp_da_size(rows));
+        }
+
+        spn_dag_action_cache_t cache = sp_zero;
+        spn_dag_action_cache_init(&cache, mem, &w.roots, cache_dir);
+        must(spn_dag_action_cache_remove(&cache, key), FZ_ERR_MISSING_ENTRY);
+        break;
+      }
+      case FZ_STEP_RUN: {
+        if (fault.kind != FZ_FAULT_NONE && fault.run == runs) {
+          return recover(&w, fault, report);
+        }
+        try(check_run(&w, report));
+        runs++;
         break;
       }
       case FZ_STEP_COUNT: {
@@ -256,98 +358,46 @@ static fz_err_t trace_body(sp_mem_t mem, sp_sim_t* sim, fz_universe_t* u, fz_tra
     }
   }
 
-  sp_da_for(u->outputs, ot) {
-    u64 it = u->outputs[ot];
-    sp_str_t disk = sp_zero;
-    if (!sp_fs_read(mem, fz_artifact_sim_path(mem, u, it), &disk)) {
-      final[it] = disk;
-    }
-  }
-
   return FZ_OK;
 }
-static fz_err_t trace_pass(sp_mem_t mem, fz_universe_t* u, fz_trace_t* trace, sp_fuzz_prng_t schedule, const fz_sweep_t* sweep, sp_str_t* final, fz_journal_t* j) {
+
+static fz_err_t simulate(sp_mem_t mem, const fz_universe_t* u, const fz_trace_t* trace, fz_fault_t fault, sp_fuzz_prng_t schedule, fz_report_t* report) {
+  *report = (fz_report_t) {
+    .fault = fault,
+    .runs = sp_da_new(mem, fz_run_report_t),
+  };
   sp_sim_t sim = sp_zero;
   sp_sim_init(&sim, mem);
   sim.granularity = u->profile.granularity;
   sim.autotick = 0;
   sp_sim_install(&sim);
-  fz_err_t err = trace_body(mem, &sim, u, trace, schedule, sweep, final, j);
+  fz_err_t err = play(mem, &sim, u, trace, fault, schedule, report);
   sp_sim_remove(&sim);
-  if (j) {
-    j->sim = SP_NULLPTR;
-  }
   return err;
 }
 
-fz_err_t fz_run_trace(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_universe_t* u, fz_trace_t* trace, fz_journal_t* j) {
+fz_err_t fz_run_trace(sp_mem_t mem, sp_fuzz_prng_t* prng, const fz_universe_t* u, const fz_trace_t* trace, fz_report_t* report) {
   sp_fuzz_prng_t schedule = { .state = sp_fuzz_next(prng) };
-  sp_fuzz_prng_t reseed = { .state = sp_fuzz_next(prng) };
-  fz_sweep_t none = sp_zero;
-
-  u64 artifacts = sp_da_size(u->artifacts);
-  sp_str_t* final = sp_alloc_n(mem, sp_str_t, artifacts);
-  fz_journal_pass(j, sp_str_lit("main"));
-  try(trace_pass(mem, u, trace, schedule, &none, final, j));
-
-  bool faulted = false;
-  sp_da_for(trace->steps, st) {
-    if (trace->steps[st].kind == FZ_STEP_EIO || trace->steps[st].kind == FZ_STEP_CRASH) {
-      faulted = true;
-    }
-  }
-  if (u->cyclic || !u->profile.run_ex || faulted) {
-    return FZ_OK;
-  }
-
-  sp_str_t* reseeded = sp_alloc_n(mem, sp_str_t, artifacts);
-  fz_journal_pass(j, sp_str_lit("reseed"));
-  try(trace_pass(mem, u, trace, reseed, &none, reseeded, j));
-
-  u64 outputs = sp_da_size(u->outputs);
-  fz_bytes_row_t* rows = sp_alloc_n(mem, fz_bytes_row_t, outputs ? outputs : 1);
-  sp_da_for(u->outputs, ot) {
-    u64 it = u->outputs[ot];
-    rows[ot] = (fz_bytes_row_t) {
-      .artifact = it,
-      .want = final[it],
-      .got = reseeded[it],
-      .ok = sp_str_equal(final[it], reseeded[it]),
-    };
-  }
-  fz_journal_check_bytes(j, sp_str_lit("schedule"), rows, outputs);
-  sp_for(it, outputs) {
-    must(rows[it].ok, FZ_ERR_SCHEDULE);
-  }
-
-  return FZ_OK;
+  return simulate(mem, u, trace, trace->fault, schedule, report);
 }
 
-fz_err_t fz_run_sweep(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_universe_t* u, fz_trace_t* trace, fz_journal_t* j) {
+fz_err_t fz_run_sweep(sp_mem_t mem, sp_fuzz_prng_t* prng, const fz_universe_t* u, const fz_trace_t* trace, fz_report_t* report) {
   sp_fuzz_prng_t schedule = { .state = sp_fuzz_next(prng) };
+  try(simulate(mem, u, trace, (fz_fault_t) sp_zero, schedule, report));
 
-  u64 artifacts = sp_da_size(u->artifacts);
-  sp_str_t* final = sp_alloc_n(mem, sp_str_t, artifacts);
+  u64 runs = sp_da_size(report->runs);
+  u64* points = sp_alloc_n(mem, u64, runs ? runs : 1);
+  sp_for(run, runs) {
+    points[run] = report->runs[run].points;
+  }
 
-  sp_da(u64) windows = sp_da_new(mem, u64);
-  fz_sweep_t counting = { .windows = &windows };
-  fz_journal_pass(j, sp_str_lit("main"));
-  try(trace_pass(mem, u, trace, schedule, &counting, final, j));
-
-  static const fz_sweep_kind_t kinds [] = { FZ_SWEEP_AT, FZ_SWEEP_FROM };
-  sp_da_for(windows, run) {
-    for (u64 nth = 1; nth <= windows[run]; nth++) {
+  static const fz_fault_kind_t kinds [] = { FZ_FAULT_AT, FZ_FAULT_FROM };
+  sp_for(run, runs) {
+    for (u64 nth = 1; nth <= points[run]; nth++) {
       sp_carr_for(kinds, kt) {
-        fz_sweep_t sweep = { .kind = kinds[kt], .run = run, .nth = nth };
-        fz_err_t err = trace_pass(mem, u, trace, schedule, &sweep, final, SP_NULLPTR);
-        if (err && j) {
-          fz_journal_sweep(j, &sweep);
-          trace_pass(mem, u, trace, schedule, &sweep, final, j);
-        }
-        try(err);
+        try(simulate(mem, u, trace, (fz_fault_t) { .kind = kinds[kt], .run = run, .nth = nth }, schedule, report));
       }
     }
   }
-
   return FZ_OK;
 }

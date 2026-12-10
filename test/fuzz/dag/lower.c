@@ -6,123 +6,103 @@
 typedef struct {
   fz_lowered_t* low;
   u64 action;
-} fz_exec_ctx_t;
+} exec_t;
 
-static spn_err_t fz_exec(const si_dag_ctx_t* c, void* user_data) {
-  fz_exec_ctx_t* ctx = (fz_exec_ctx_t*)user_data;
-  fz_lowered_t* low = ctx->low;
-  low->execs[ctx->action]++;
-  fz_journal_exec(low->journal, ctx->action);
+static spn_err_t execute(const si_dag_ctx_t* c, void* user_data) {
+  exec_t* exec = (exec_t*)user_data;
+  fz_lowered_t* low = exec->low;
+  const fz_universe_t* u = low->u;
+  const sp_dag_model_action_t* action = &u->graph.actions[exec->action];
+  low->execs[exec->action]++;
 
-  fz_action_t* fz = &low->u->actions[ctx->action];
+  sp_da_for(action->orders, it) {
+    sp_str_t bytes = sp_zero;
+    sp_fs_read(low->mem, fz_artifact_sim_path(low->mem, u, action->orders[it]), &bytes);
+    sp_da_push(low->orders, ((fz_order_t) {
+      .action = exec->action,
+      .artifact = action->orders[it],
+      .bytes = bytes,
+    }));
+  }
 
-  u64 consumed = sp_da_size(fz->consumes);
-  u64 count = consumed + sp_da_size(fz->obs);
+  u64 consumed = sp_da_size(action->consumes);
+  u64 count = consumed + sp_da_size(action->obs);
   sp_str_t* inputs = sp_alloc_n(low->mem, sp_str_t, count ? count : 1);
-  sp_da_for(fz->consumes, it) {
-    spn_dag_id_t id = low->ids[fz->consumes[it]];
-    const spn_dag_artifact_t* in = spn_dag_find_artifact(low->g, id);
-    switch (in->kind) {
-      case SPN_DAG_ARTIFACT_KIND_VALUE: {
-        inputs[it] = fz_content(low->mem, low->u->artifacts[fz->consumes[it]].content);
+  sp_da_for(action->consumes, it) {
+    u64 artifact = action->consumes[it];
+    switch (u->graph.artifacts[artifact].kind) {
+      case SP_DAG_MODEL_VALUE: {
+        inputs[it] = fz_content(low->mem, u->contents[artifact]);
         break;
       }
-      case SPN_DAG_ARTIFACT_KIND_FILE: {
-        if (sp_fs_read_at(low->mem, si_dag_input_at(c, id), &inputs[it])) {
+      case SP_DAG_MODEL_SOURCE:
+      case SP_DAG_MODEL_OUTPUT: {
+        if (sp_fs_read_at(low->mem, si_dag_input_at(c, low->artifacts[artifact]), &inputs[it])) {
           return SPN_ERR_DAG_ACTION;
         }
         break;
       }
-      case SPN_DAG_ARTIFACT_KIND_TREE: {
-        sp_unreachable_return(SPN_ERR_DAG_ACTION);
-      }
     }
   }
 
-  sp_da_for(fz->obs, ot) {
-    fz_obs_t fo = fz->obs[ot];
-    sp_str_t path = fo.probe
-      ? fz_phantom_sim_path(low->mem, fo.phantom)
-      : fz_artifact_sim_path(low->mem, low->u, fo.artifact);
-    sp_str_t bytes = sp_zero;
-    sp_err_t read = sp_fs_read(low->mem, path, &bytes);
-    if (!read) {
-      inputs[consumed + ot] = bytes;
-      continue;
+  sp_da_for(action->obs, it) {
+    sp_dag_model_obs_t obs = action->obs[it];
+    sp_str_t path = obs.probe ? fz_phantom_sim_path(low->mem, obs.phantom) : fz_artifact_sim_path(low->mem, u, obs.artifact);
+    spn_dag_obs_kind_t kind = SPN_DAG_OBS_FILE;
+    sp_err_t read = sp_fs_read(low->mem, path, &inputs[consumed + it]);
+    if (obs.probe && read == SP_ERR_SYS_NOT_FOUND) {
+      kind = SPN_DAG_OBS_ABSENT;
+      inputs[consumed + it] = sp_str_lit("absent");
     }
-    if (read != SP_ERR_SYS_NOT_FOUND) {
+    else if (read) {
       return SPN_ERR_DAG_ACTION;
     }
-    if (!fo.probe || low->model->phantoms[fo.phantom].present) {
-      return SPN_ERR_DAG_ACTION;
-    }
-    inputs[consumed + ot] = sp_str_lit("absent");
+    si_dag_observe(c, (spn_dag_obs_t) { .kind = kind, .path = spn_path_make(c->roots, path) });
   }
 
-  sp_da_for(fz->produces, it) {
-    spn_dag_id_t id = low->ids[fz->produces[it]];
-    const spn_dag_artifact_t* out = spn_dag_find_artifact(low->g, id);
-    sp_str_t content = fz_output_content(low->mem, low->u->actions[ctx->action].identity, inputs, count, out->name);
-    if (sp_fs_write_at(si_dag_output_at(c, id), content, SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms)) {
+  sp_da_for(action->produces, it) {
+    u64 artifact = action->produces[it];
+    sp_str_t bytes = sp_dag_model_output(low->mem, action->identity, inputs, count, artifact);
+    if (sp_fs_write_at(si_dag_output_at(c, low->artifacts[artifact]), bytes, SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms)) {
       return SPN_ERR_DAG_ACTION;
-    }
-  }
-
-  sp_da_for(fz->obs, ot) {
-    fz_obs_t fo = fz->obs[ot];
-    if (fo.probe) {
-      sp_str_t path = fz_phantom_sim_path(low->mem, fo.phantom);
-      sp_sys_file_meta_t meta = sp_zero;
-      sp_err_t stat = sp_sys_get_path_metadata_s(sp_sys_get_root(0), path, &meta);
-      if (stat && stat != SP_ERR_SYS_NOT_FOUND) {
-        return SPN_ERR_DAG_ACTION;
-      }
-      si_dag_observe(c, (spn_dag_obs_t) {
-        .kind = !stat && meta.kind == SP_FS_KIND_FILE ? SPN_DAG_OBS_FILE : SPN_DAG_OBS_ABSENT,
-        .path = spn_path_make(c->roots, path),
-      });
-    }
-    else {
-      si_dag_observe(c, (spn_dag_obs_t) {
-        .kind = SPN_DAG_OBS_FILE,
-        .path = spn_path_make(c->roots, fz_artifact_sim_path(low->mem, low->u, fo.artifact)),
-      });
     }
   }
   return SPN_OK;
 }
 
-void fz_lower(fz_lowered_t* low, sp_mem_t mem, fz_universe_t* u, const spn_path_roots_t* roots) {
-  low->u = u;
-  low->mem = mem;
-  low->roots = roots;
-  low->g = spn_dag_new(mem, roots);
-  sp_da_init(mem, low->ids);
-  sp_da_init(mem, low->execs);
+void fz_lower(fz_lowered_t* low, sp_mem_t mem, const fz_universe_t* u, const spn_path_roots_t* roots) {
+  *low = (fz_lowered_t) {
+    .u = u,
+    .g = spn_dag_new(mem, roots),
+    .mem = mem,
+    .artifacts = sp_da_new(mem, spn_dag_id_t),
+    .actions = sp_da_new(mem, spn_dag_id_t),
+    .execs = sp_da_new(mem, u64),
+    .orders = sp_da_new(mem, fz_order_t),
+  };
 
-  sp_da_for(u->artifacts, it) {
-    fz_artifact_t* artifact = &u->artifacts[it];
+  sp_da_for(u->graph.artifacts, it) {
     spn_dag_id_t id = sp_zero;
-    switch (artifact->kind) {
-      case FZ_ARTIFACT_VALUE: {
-        sp_str_t content = fz_content(mem, artifact->content);
+    switch (u->graph.artifacts[it].kind) {
+      case SP_DAG_MODEL_VALUE: {
+        sp_str_t content = fz_content(mem, u->contents[it]);
         id = spn_dag_add_value(low->g, content.data, content.len);
         break;
       }
-      case FZ_ARTIFACT_SOURCE:
-      case FZ_ARTIFACT_OUTPUT: {
+      case SP_DAG_MODEL_SOURCE:
+      case SP_DAG_MODEL_OUTPUT: {
         id = spn_dag_add_file(low->g, spn_path_make(roots, fz_artifact_sim_path(mem, u, it)));
         break;
       }
     }
     sp_assert(id.index == it);
-    sp_da_push(low->ids, id);
+    sp_da_push(low->artifacts, id);
   }
 
-  sp_da_for(u->actions, at) {
-    fz_action_t* action = &u->actions[at];
-    fz_exec_ctx_t* ctx = sp_alloc_type(mem, fz_exec_ctx_t);
-    *ctx = (fz_exec_ctx_t) {
+  sp_da_for(u->graph.actions, at) {
+    const sp_dag_model_action_t* action = &u->graph.actions[at];
+    exec_t* exec = sp_alloc_type(mem, exec_t);
+    *exec = (exec_t) {
       .low = low,
       .action = at,
     };
@@ -131,21 +111,22 @@ void fz_lower(fz_lowered_t* low, sp_mem_t mem, fz_universe_t* u, const spn_path_
     spn_dag_id_t id = spn_dag_add_action(low->g, (spn_dag_action_config_t) {
       .kind = action->discover ? SPN_DAG_ACTION_DISCOVERED : SPN_DAG_ACTION_STATIC,
       .identity = spn_dag_digest(identity.data, identity.len),
-      .execute = fz_exec,
-      .user_data = ctx,
+      .execute = execute,
+      .user_data = exec,
     });
     sp_assert(id.index == at);
 
     sp_da_for(action->consumes, ct) {
-      spn_dag_action_add_input(low->g, id, low->ids[action->consumes[ct]]);
+      spn_dag_action_add_input(low->g, id, low->artifacts[action->consumes[ct]]);
     }
     sp_da_for(action->orders, ot) {
-      spn_dag_action_add_order(low->g, id, low->ids[action->orders[ot]]);
+      spn_dag_action_add_order(low->g, id, low->artifacts[action->orders[ot]]);
     }
     sp_da_for(action->produces, pt) {
-      spn_err_t err = spn_dag_action_add_output(low->g, id, low->ids[action->produces[pt]]);
+      spn_err_t err = spn_dag_action_add_output(low->g, id, low->artifacts[action->produces[pt]]);
       sp_assert(!err);
     }
+    sp_da_push(low->actions, id);
     sp_da_push(low->execs, 0);
   }
 }

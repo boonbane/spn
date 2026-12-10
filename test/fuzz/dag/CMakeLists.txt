@@ -3,11 +3,10 @@ add_executable(fuzz_dag
   main.c
   cli.c
   generator.c
-  journal.c
   lower.c
-  model.c
   render.c
   trace.c
+  ${TEST_TOOLS}/dag/model.c
   ${TEST_TOOLS}/sim/sim.c
   ${TEST_TOOLS}/fuzz/fuzz.c
 )

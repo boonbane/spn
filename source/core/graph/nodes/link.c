@@ -69,8 +69,10 @@ static spn_err_t run_linker(sp_mem_t mem, const si_dag_ctx_t* c, si_link_t* link
 }
 
 spn_err_t si_on_link(const si_dag_ctx_t* c, void* user_data) {
+  si_link_t* link = (si_link_t*)user_data;
+  si_announce(link->announce);
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
-  spn_err_t err = run_linker(s.mem, c, (si_link_t*)user_data);
+  spn_err_t err = run_linker(s.mem, c, link);
   sp_mem_end_scratch(s);
   return err;
 }

@@ -71,15 +71,13 @@ spn_event_subject_t spn_target_unit_subject(const spn_target_unit_t* unit) {
 //////////////////
 // CONSTRUCTION //
 //////////////////
-static void announce_package(spn_dag_build_t* b, spn_dag_id_t action, spn_pkg_unit_t* pkg) {
-  si_om_insert(b->mem, b->announce.pkgs, pkg, ((spn_dag_announce_t) { .pkg = pkg }));
-  while (si_da_size(b->announce.actions) <= action.index) {
-    si_da_push(b->mem, b->announce.actions, SP_NULLPTR);
-  }
-  b->announce.actions[action.index] = si_om_get(b->announce.pkgs, pkg);
+static si_announce_t* announce_package(spn_dag_build_t* b, spn_pkg_unit_t* pkg) {
+  si_om_insert(b->mem, b->announces, pkg, ((si_announce_t) {
+    .pkg = pkg->pkg.manifest->name.str,
+    .version = pkg->pkg.manifest->version,
+  }));
+  return si_om_get(b->announces, pkg);
 }
-
-// @rip trace: the first action of a package to execute pushed SPN_EVENT_COMPILE_START here, off the run's EXECUTE event
 
 static void hash_publish(spn_digest_ctx_t* digest, const spn_path_roots_t* roots, const spn_publish_t* publish) {
   spn_dag_hash_u8(digest, (u8)publish->root);
@@ -191,6 +189,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     si_embed_t* ctx = sp_alloc_type(b->mem, si_embed_t);
     *ctx = (si_embed_t) {
       .unit = unit,
+      .announce = announce_package(b, unit->pkg),
       .object = spn_dag_add_output(g, sp_fmt(b->mem, "{}.embed.{}", sp_fmt_str(name), sp_fmt_str(spn_cc_object_extension(toolchain->cc.driver))).value),
       .header = spn_dag_add_output(g, sp_fmt(b->mem, "{}.embed.h", sp_fmt_str(name)).value),
     };
@@ -204,7 +203,6 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
       .object = ctx->object,
       .header = ctx->header,
     };
-    announce_package(b, embed.action, unit->pkg);
     sp_ht_insert(b->ids.embeds, unit, embed);
     spn_try(spn_dag_action_add_output(g, embed.action, embed.object));
     spn_try(spn_dag_action_add_output(g, embed.action, embed.header));
@@ -221,6 +219,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     si_compile_t* ctx = sp_alloc_type(b->mem, si_compile_t);
     *ctx = (si_compile_t) {
       .plan = &object->plan,
+      .announce = announce_package(b, unit->pkg),
       .source = object->file,
       .subject = spn_target_unit_subject(unit),
       .libc = libc,
@@ -244,7 +243,6 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
       }
     }
     spn_dag_id_t action = spn_dag_add_action(g, config);
-    announce_package(b, action, unit->pkg);
     spn_dag_action_add_input(g, action, spn_dag_add_file(g, object->file));
     if (libc.occupied) {
       spn_dag_action_add_input(g, action, libc);
@@ -313,6 +311,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     si_archive_t* ctx = sp_alloc_type(b->mem, si_archive_t);
     *ctx = (si_archive_t) {
       .plan = &emit->archive.plan.value,
+      .announce = announce_package(b, unit->pkg),
       .file_name = emit->archive.output,
       .subject = spn_target_unit_subject(unit),
       .objects = link_objects,
@@ -330,7 +329,6 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
       .execute = si_on_archive,
       .user_data = ctx,
     });
-    announce_package(b, action, unit->pkg);
     si_da_for(link_inputs, it) {
       spn_dag_action_add_input(g, action, link_inputs[it]);
     }
@@ -351,6 +349,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     si_link_t* ctx = sp_alloc_type(b->mem, si_link_t);
     *ctx = (si_link_t) {
       .plan = plan,
+      .announce = announce_package(b, unit->pkg),
       .file_name = emit->link.output,
       .subject = spn_target_unit_subject(unit),
       .objects = link_objects,
@@ -385,6 +384,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
       si_exports_t* exports_ctx = sp_alloc_type(b->mem, si_exports_t);
       *exports_ctx = (si_exports_t) {
         .archive = &exports->archive,
+        .announce = announce_package(b, unit->pkg),
         .format = exports->format,
         .rsp = exports->rsp,
         .library = exports->library,
@@ -406,7 +406,6 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
         .execute = si_on_write_exports,
         .user_data = exports_ctx,
       });
-      announce_package(b, action, unit->pkg);
       si_da_for(link_inputs, it) {
         spn_dag_action_add_input(g, action, link_inputs[it]);
       }
@@ -431,7 +430,6 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
       .execute = si_on_link,
       .user_data = ctx,
     });
-    announce_package(b, action, unit->pkg);
     si_da_for(link_inputs, it) {
       spn_dag_action_add_input(g, action, link_inputs[it]);
     }
@@ -729,6 +727,7 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
     si_user_node_t* ctx = sp_alloc_type(b->mem, si_user_node_t);
     *ctx = (si_user_node_t) {
       .node = node,
+      .announce = announce_package(b, pkg),
       .script = script,
     };
     spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
@@ -737,7 +736,6 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
       .execute = si_on_user_node,
       .user_data = ctx,
     });
-    announce_package(b, action, pkg);
 
     if (script.occupied) {
       spn_dag_action_add_input(g, action, script);

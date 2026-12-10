@@ -23,6 +23,7 @@ spn_err_t si_on_user_node(const si_dag_ctx_t* c, void* user_data) {
   spn_user_node_t* node = ctx->node;
   spn_pkg_unit_t* unit = node->unit;
 
+  si_announce(ctx->announce);
   spn_event_buffer_push(spn.events, (spn_event_t) {
     .kind = SPN_EVENT_SCRIPT_USER_FN,
     .pkg = unit->pkg.manifest->name.str,

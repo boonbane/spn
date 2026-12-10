@@ -30,11 +30,6 @@ typedef struct {
   spn_dag_id_t stdinc [SPN_LANG_COUNT];
 } si_dag_build_ids_t;
 
-typedef struct {
-  spn_pkg_unit_t* pkg;
-  sp_atomic_s32_t announced;
-} spn_dag_announce_t;
-
 typedef enum {
   SPN_DAG_LOG_COMPILE,
   SPN_DAG_LOG_LINK,
@@ -74,10 +69,7 @@ struct spn_dag_build_t {
     sp_ht(spn_dag_digest_t, spn_dag_id_t) warm;
     si_ht(spn_dag_digest_t, spn_dag_id_t) stdinc;
   } ids;
-  struct {
-    si_om(spn_pkg_unit_t*, spn_dag_announce_t) pkgs;
-    si_da(spn_dag_announce_t*) actions;
-  } announce;
+  si_om(spn_pkg_unit_t*, si_announce_t) announces;
   struct {
     si_da(spn_dag_stage_t) profile;
     si_da(spn_dag_stage_t) checkout;

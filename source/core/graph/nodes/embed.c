@@ -142,6 +142,7 @@ static spn_err_t embed_files(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* em
 
 spn_err_t si_on_embed(const si_dag_ctx_t* c, void* user_data) {
   si_embed_t* embed = (si_embed_t*)user_data;
+  si_announce(embed->announce);
   spn_pkg_unit_t* pkg = embed->unit->pkg;
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   spn_cc_embed_ctx_t embedder = sp_zero;
