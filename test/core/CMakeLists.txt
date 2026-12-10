@@ -3,7 +3,6 @@ add_executable(core
   tools/elf_emit.c
   tools/wasm_emit.c
   tools/main/unit.c
-  announce.c
   drain.c
   elf.c
   fs.c

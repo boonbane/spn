@@ -13,6 +13,12 @@
 
 static spn_err_t run_compiler(sp_mem_t mem, const si_dag_ctx_t* c, si_compile_t* compile, const spn_cc_compile_files_t* files) {
   spn_invocation_t invocation = spn_cc_render_compile_command(mem, compile->plan, files);
+
+  spn_event_buffer_push(spn.events, (spn_event_t) {
+    .kind = SPN_EVENT_COMPILE_START,
+    .compile_start = { .subject = compile->subject },
+  });
+
   spn_invocation_result_t run = spn_invocation_run(c->roots, c->children, &invocation);
   spn_event_run_t report = spn_event_run(c->roots, &invocation, &run);
 
@@ -75,7 +81,6 @@ static spn_err_t compile_discover(sp_mem_t mem, const si_dag_ctx_t* c, si_compil
 
 spn_err_t si_on_compile(const si_dag_ctx_t* c, void* user_data) {
   si_compile_t* compile = sp_ptr_cast(si_compile_t*, user_data);
-  si_announce(compile->announce);
   spn_cc_compile_files_t files = compile_files(c, compile);
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   spn_err_t err = run_compiler(s.mem, c, compile, &files);
@@ -85,7 +90,6 @@ spn_err_t si_on_compile(const si_dag_ctx_t* c, void* user_data) {
 
 spn_err_t si_on_compile_discover(const si_dag_ctx_t* c, void* user_data) {
   si_compile_t* compile = sp_ptr_cast(si_compile_t*, user_data);
-  si_announce(compile->announce);
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   spn_err_t err = compile_discover(s.mem, c, compile);
   sp_mem_end_scratch(s);

@@ -70,7 +70,6 @@ set(SPN_CORE_SOURCES
   core/graph/build.c
   core/graph/compile_commands.c
   core/graph/dag.c
-  core/graph/nodes/announce.c
   core/graph/nodes/archive.c
   core/graph/nodes/embed.c
   core/graph/nodes/exports.c

@@ -12,14 +12,7 @@
 #include "unit/types.h"
 
 typedef struct {
-  sp_str_t pkg;
-  spn_semver_t version;
-  sp_atomic_s32_t announced;
-} si_announce_t;
-
-typedef struct {
   const spn_cc_link_plan_t* plan;
-  si_announce_t* announce;
   sp_str_t file_name;
   spn_event_subject_t subject;
   spn_dag_build_objects_t objects;
@@ -39,7 +32,6 @@ typedef struct {
 
 typedef struct {
   const spn_cc_archive_plan_t* plan;
-  si_announce_t* announce;
   sp_str_t file_name;
   spn_event_subject_t subject;
   spn_dag_build_objects_t objects;
@@ -49,7 +41,6 @@ typedef struct {
 
 typedef struct {
   const spn_cc_archive_plan_t* archive;
-  si_announce_t* announce;
   spn_cc_exports_format_t format;
   spn_rsp_style_t rsp;
   sp_str_t library;
@@ -61,7 +52,6 @@ typedef struct {
 
 typedef struct {
   const spn_cc_compile_plan_t* plan;
-  si_announce_t* announce;
   spn_path_t source;
   spn_event_subject_t subject;
   spn_dag_id_t libc;
@@ -83,14 +73,14 @@ typedef struct {
 
 typedef struct {
   spn_target_unit_t* unit;
-  si_announce_t* announce;
+  spn_event_subject_t subject;
   spn_dag_id_t object;
   spn_dag_id_t header;
 } si_embed_t;
 
 typedef struct {
   spn_user_node_t* node;
-  si_announce_t* announce;
+  spn_event_subject_t subject;
   spn_dag_id_t script;
 } si_user_node_t;
 
@@ -123,7 +113,6 @@ typedef struct {
   spn_dag_id_t stamp;
 } si_zig_warmup_t;
 
-void      si_announce(si_announce_t* announce);
 spn_err_t si_on_compile(const si_dag_ctx_t* c, void* user_data);
 spn_err_t si_on_compile_discover(const si_dag_ctx_t* c, void* user_data);
 spn_err_t si_on_archive(const si_dag_ctx_t* c, void* user_data);

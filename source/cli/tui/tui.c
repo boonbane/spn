@@ -437,9 +437,7 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
       break;
     }
     case SPN_EVENT_COMPILE_START: {
-      if (!sp_str_empty(event->compile_start.version)) {
-        sp_tty_fmt(&w, "v{}", sp_fmt_str(event->compile_start.version));
-      }
+      sp_tty_fmt(&w, "v{}", sp_fmt_str(spn_semver_to_str(mem, event->compile_start.subject.version)));
       break;
     }
     case SPN_EVENT_SCRIPT_COMPILE: {
@@ -481,7 +479,7 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
       c8 buffer [64] = sp_zero;
       sp_fmt_write_duration_buf(buffer, sizeof(buffer), event->embed_passed.time);
       sp_tty_fmt(&w, "{.gray} in {.gray}",
-        sp_fmt_str(event->embed_passed.target),
+        sp_fmt_str(event->embed_passed.subject.target),
         sp_fmt_cstr(buffer)
       );
       break;
@@ -2138,6 +2136,8 @@ static sp_str_t event_subject(spn_event_t* event) {
     case SPN_EVENT_ERR: {
       return sp_str_empty(event->err.subject) ? event->pkg : event->err.subject;
     }
+    case SPN_EVENT_SCRIPT_USER_FN:            return event->script_user_fn.subject.pkg;
+    case SPN_EVENT_COMPILE_START:             return event->compile_start.subject.pkg;
     case SPN_EVENT_TARGET_BUILD_PASSED:       return event->target_passed.subject.pkg;
     case SPN_EVENT_TARGET_BUILD_FAILED:       return event->target_failed.subject.pkg;
     case SPN_EVENT_TARGET_BUILD_WARNED:       return event->target_warned.subject.pkg;
@@ -2145,6 +2145,10 @@ static sp_str_t event_subject(spn_event_t* event) {
     case SPN_EVENT_LINK_PASSED:               return event->link_passed.subject.pkg;
     case SPN_EVENT_LINK_FAILED:               return event->link_failed.subject.pkg;
     case SPN_EVENT_LINK_WARNED:               return event->link_warned.subject.pkg;
+    case SPN_EVENT_EMBED_START:               return event->embed_start.subject.pkg;
+    case SPN_EVENT_EMBED_PASSED:              return event->embed_passed.subject.pkg;
+    case SPN_EVENT_EMBED_FAILED:              return event->embed_failed.subject.pkg;
+    case SPN_EVENT_NODE_FAILED:               return event->node_failed.subject.pkg;
     default:                                  return event->pkg;
   }
 }
@@ -2485,12 +2489,7 @@ static void render_event_extra(sp_tty_t* w, spn_event_t* event) {
   }
 }
 
-void spn_tui_log_event(spn_tui_t* tui, spn_event_t* event) {
-  if (tui->json) {
-    spn_event_log_jsonl(tui->out->io, event);
-    return;
-  }
-
+static void log_event(spn_tui_t* tui, spn_event_t* event) {
   if (event->kind == SPN_EVENT_SYNC_PACKAGE && event->sync_pkg.fetched && !sp_str_ht_get(tui->seen_fetch, event->sync_pkg.name)) {
     sp_str_ht_insert(tui->seen_fetch, sp_str_copy(tui->mem, event->sync_pkg.name), true);
     tui->num_downloads++;
@@ -2616,6 +2615,49 @@ void spn_tui_log_event(spn_tui_t* tui, spn_event_t* event) {
 
   flush_writer(&tui->writer);
   sp_mem_end_scratch(scratch);
+}
+
+void spn_tui_log_event(spn_tui_t* tui, spn_event_t* event) {
+  if (tui->json) {
+    spn_event_log_jsonl(tui->out->io, event);
+    return;
+  }
+
+  const spn_event_subject_t* started = SP_NULLPTR;
+  switch (event->kind) {
+    case SPN_EVENT_COMPILE_START: {
+      started = &event->compile_start.subject;
+      break;
+    }
+    case SPN_EVENT_LINK_START: {
+      started = &event->link_start.subject;
+      break;
+    }
+    case SPN_EVENT_EMBED_START: {
+      started = &event->embed_start.subject;
+      break;
+    }
+    case SPN_EVENT_SCRIPT_USER_FN: {
+      started = &event->script_user_fn.subject;
+      break;
+    }
+    default: {
+      break;
+    }
+  }
+
+  if (started && !sp_ht_key_exists(tui->seen_unit, started->unit)) {
+    sp_ht_insert(tui->seen_unit, started->unit, true);
+    spn_event_t compiling = {
+      .kind = SPN_EVENT_COMPILE_START,
+      .compile_start = { .subject = *started },
+    };
+    log_event(tui, &compiling);
+  }
+
+  if (event->kind != SPN_EVENT_COMPILE_START) {
+    log_event(tui, event);
+  }
 }
 
 void spn_tui_error_v(spn_tui_t* tui, const c8* fmt, va_list args) {
@@ -2749,6 +2791,7 @@ void spn_tui_init(spn_tui_t* tui, spn_tui_desc_t desc) {
   sp_da_init(tui->mem, tui->writer.partial);
   sp_str_ht_init(tui->mem, tui->seen_url);
   sp_str_ht_init(tui->mem, tui->seen_fetch);
+  sp_ht_init(tui->mem, tui->seen_unit);
   sp_da_init(tui->mem, tui->buffered_logs);
   sp_ht_init(tui->mem, tui->thread_ids);
 }

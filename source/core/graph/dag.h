@@ -69,7 +69,6 @@ struct spn_dag_build_t {
     sp_ht(spn_dag_digest_t, spn_dag_id_t) warm;
     si_ht(spn_dag_digest_t, spn_dag_id_t) stdinc;
   } ids;
-  si_om(spn_pkg_unit_t*, si_announce_t) announces;
   struct {
     si_da(spn_dag_stage_t) profile;
     si_da(spn_dag_stage_t) checkout;

@@ -207,6 +207,7 @@ static fz_err_t play(sp_mem_t mem, sp_sim_t* sim, const fz_universe_t* u, const 
     .u = u,
     .schedule = schedule,
   };
+
   sp_fs_create_dir(sp_str_lit("/src"));
   sp_fs_create_dir(sp_str_lit("/out"));
   sp_fs_create_dir(sp_str_lit("/scratch"));
