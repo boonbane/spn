@@ -270,28 +270,6 @@ typedef struct {
   sp_atomic_u64_t warm;
 } spn_dag_progress_t;
 
-typedef enum {
-  SPN_DAG_TRACE_KEY,
-  SPN_DAG_TRACE_DISCOVERY,
-  SPN_DAG_TRACE_RESOLVE,
-  SPN_DAG_TRACE_STRONG,
-  SPN_DAG_TRACE_CACHE,
-  SPN_DAG_TRACE_EXECUTE,
-  SPN_DAG_TRACE_COMMIT,
-  SPN_DAG_TRACE_SETTLE,
-} spn_dag_trace_kind_t;
-
-typedef struct {
-  spn_dag_trace_kind_t kind;
-  spn_dag_id_t action;
-  spn_dag_digest_t key;
-  spn_dag_id_t producer;
-  bool present;
-  bool hit;
-} spn_dag_trace_event_t;
-
-SP_TYPEDEF_FN(void, spn_dag_trace_fn_t, const spn_dag_trace_event_t*, void*);
-
 typedef struct {
   spn_err_t err;
   spn_dag_id_t action;
@@ -312,8 +290,6 @@ typedef struct {
   spn_dag_store_t* store;
   spn_dag_obs_table_t* discovery;
   spn_path_t scratch;
-  spn_dag_trace_fn_t trace;
-  void* trace_data;
   sp_atomic_s32_t* cancel;
   spn_children_t* children;
   spn_wake_t* wake;

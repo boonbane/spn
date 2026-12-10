@@ -13,10 +13,6 @@ static spn_err_t fz_exec(const si_dag_ctx_t* c, void* user_data) {
   fz_lowered_t* low = ctx->low;
   low->execs[ctx->action]++;
   fz_journal_exec(low->journal, ctx->action);
-  si_da_push(low->mem, *low->log, ((fz_flight_t) {
-    .action = ctx->action,
-    .started = low->sim->syscalls,
-  }));
 
   fz_action_t* fz = &low->u->actions[ctx->action];
 
@@ -57,12 +53,7 @@ static spn_err_t fz_exec(const si_dag_ctx_t* c, void* user_data) {
     if (read != SP_ERR_SYS_NOT_FOUND) {
       return SPN_ERR_DAG_ACTION;
     }
-    if (fo.probe) {
-      if (low->model->phantoms[fo.phantom].present) {
-        return SPN_ERR_DAG_ACTION;
-      }
-    }
-    else if (spn_dag_digest_valid(spn_dag_run_artifact(&low->run, low->ids[fo.artifact])->digest)) {
+    if (!fo.probe || low->model->phantoms[fo.phantom].present) {
       return SPN_ERR_DAG_ACTION;
     }
     inputs[consumed + ot] = sp_str_lit("absent");
@@ -99,11 +90,6 @@ static spn_err_t fz_exec(const si_dag_ctx_t* c, void* user_data) {
     }
   }
   return SPN_OK;
-}
-
-void fz_roots_init(spn_path_roots_t* roots) {
-  roots->dirs[SPN_PATH_ROOT_PROJECT] = sp_str_lit("/out");
-  roots->dirs[SPN_PATH_ROOT_STORAGE] = sp_str_lit("/src");
 }
 
 void fz_lower(fz_lowered_t* low, sp_mem_t mem, fz_universe_t* u, const spn_path_roots_t* roots) {

@@ -136,18 +136,6 @@ spn_err_t spn_dag_file_cache_stat(spn_dag_file_cache_t* c, spn_path_t path, sp_s
   return file_cache_stat(c, path, meta) ? SPN_ERR_DAG_STAT : SPN_OK;
 }
 
-bool spn_dag_file_cache_recorded(spn_dag_file_cache_t* c, spn_path_t path) {
-  sp_sys_file_meta_t sys = sp_zero;
-  if (spn_dag_file_cache_stat(c, path, &sys)) {
-    return false;
-  }
-  sp_mutex_lock(&c->mutex);
-  spn_dag_file_meta_t* hint = sp_ht_getp(c->hints, path);
-  bool recorded = hint && file_meta_current(*hint, sys);
-  sp_mutex_unlock(&c->mutex);
-  return recorded;
-}
-
 static void file_cache_record(spn_dag_file_cache_t* c, spn_path_t path, spn_dag_file_meta_t meta) {
   sp_ht_insert(c->entries, meta.id, meta);
   sp_ht_insert(c->hints, spn_path_copy(c->mem, path), meta);
@@ -232,12 +220,6 @@ struct si_dag_action_handle {
   spn_dag_diag_t diag;
 };
 
-static void trace_emit(const spn_dag_run_t* run, spn_dag_trace_event_t event) {
-  if (run->trace) {
-    run->trace(&event, run->trace_data);
-  }
-}
-
 static void progress_wake(spn_dag_run_t* run) {
   if (run->wake) {
     spn_wake_ring(run->wake);
@@ -276,7 +258,6 @@ typedef struct {
 static spn_dag_diag_t settle_tree(si_dag_action_handle_t* a, const spn_dag_artifact_t* artifact) {
   spn_dag_run_t* run = a->run;
   const spn_dag_t* g = run->g;
-  const spn_dag_action_t* action = a->action;
   spn_dag_digest_t digest = spn_dag_run_artifact(run, artifact->id)->digest;
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   spn_dag_diag_t diag = sp_zero;
@@ -351,7 +332,6 @@ static spn_dag_diag_t settle_tree(si_dag_action_handle_t* a, const spn_dag_artif
   }
 
   if (exists && sp_da_empty(stale) && sp_da_empty(extra)) {
-    trace_emit(run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_SETTLE, .action = action->id, .producer = artifact->id, .key = digest, .hit = true });
     goto done;
   }
   // @rip sched: wrote was set here, when a declared tree had to be changed on disk
@@ -375,7 +355,6 @@ static spn_dag_diag_t settle_tree(si_dag_action_handle_t* a, const spn_dag_artif
       goto done;
     }
   }
-  trace_emit(run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_SETTLE, .action = action->id, .producer = artifact->id, .key = digest, .hit = false });
 
 done:
   sp_mem_end_scratch(s);
@@ -410,7 +389,6 @@ static spn_dag_diag_t settle(si_dag_action_handle_t* a) {
       case SPN_DAG_ARTIFACT_KIND_VALUE:
       case SPN_DAG_ARTIFACT_KIND_FILE: {
         if (is_target_settled(run, artifact->path, produced->digest)) {
-          trace_emit(run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_SETTLE, .action = action->id, .producer = artifact->id, .key = produced->digest, .hit = true });
           break;
         }
         // @rip sched: wrote was set here, when a declared file had to be changed on disk
@@ -418,7 +396,6 @@ static spn_dag_diag_t settle(si_dag_action_handle_t* a) {
         if (err) {
           return diag_at(a, err, artifact, artifact->path);
         }
-        trace_emit(run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_SETTLE, .action = action->id, .producer = artifact->id, .key = produced->digest, .hit = false });
         break;
       }
     }
@@ -451,13 +428,6 @@ static bool try_restore(si_dag_action_handle_t* a, spn_dag_digest_t key) {
     }
     hit = !settle(a).err;
   }
-  trace_emit(run, (spn_dag_trace_event_t) {
-    .kind = SPN_DAG_TRACE_CACHE,
-    .action = action->id,
-    .key = key,
-    .present = present,
-    .hit = hit,
-  });
   if (present && !hit) {
     spn_dag_action_cache_remove(run->cache, key);
   }
@@ -595,11 +565,6 @@ static bool strong_key(si_dag_action_handle_t* a, const spn_dag_pathset_t* set, 
     *strong = spn_dag_strong_key(run->g->roots, a->key, set->obs, digests, count);
   }
   sp_mem_end_scratch(s);
-
-  trace_emit(run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_RESOLVE, .action = a->action->id, .hit = resolved });
-  if (resolved) {
-    trace_emit(run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_STRONG, .action = a->action->id, .key = *strong });
-  }
   return resolved;
 }
 
@@ -654,12 +619,6 @@ void si_dag_add_warm(const si_dag_ctx_t* c, s64 delta) {
   progress_wake(run);
 }
 
-static spn_dag_digest_t weak_key_traced(si_dag_action_handle_t* a) {
-  spn_dag_digest_t key = spn_dag_weak_key(a->run->g, a->run->artifacts, a->action->id);
-  trace_emit(a->run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_KEY, .action = a->action->id, .key = key });
-  return key;
-}
-
 static spn_err_t execute_attempt(sp_mem_t mem, si_dag_action_handle_t* attempt, spn_path_t staging) {
   spn_dag_run_t* run = attempt->run;
   const spn_dag_t* g = run->g;
@@ -673,8 +632,6 @@ static spn_err_t execute_attempt(sp_mem_t mem, si_dag_action_handle_t* attempt, 
       sp_fs_create_dir_at(spn_path_at(g->roots, attempt->outputs[it]));
     }
   }
-
-  trace_emit(run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_EXECUTE, .action = action->id, .key = attempt->key });
 
   spn_dag_obs_set_t* obs = action->kind == SPN_DAG_ACTION_DISCOVERED ? &attempt->obs : SP_NULLPTR;
   si_dag_ctx_t c = {
@@ -941,11 +898,11 @@ spn_dag_id_t spn_dag_run_next(spn_dag_run_t* run) {
 
   switch (action->kind) {
     case SPN_DAG_ACTION_STATIC: {
-      attempt->key = weak_key_traced(attempt);
+      attempt->key = spn_dag_weak_key(run->g, run->artifacts, id);
       break;
     }
     case SPN_DAG_ACTION_DISCOVERED: {
-      attempt->key = weak_key_traced(attempt);
+      attempt->key = spn_dag_weak_key(run->g, run->artifacts, id);
       // @rip sched: the rows stored for this key were matched to producers here, and the action waited on any still running
       break;
     }
@@ -970,7 +927,6 @@ void spn_dag_run_attempt(spn_dag_run_t* run, spn_dag_id_t id) {
     case SPN_DAG_ACTION_DISCOVERED: {
       spn_dag_pathset_t set = sp_zero;
       bool present = spn_dag_obs_table_get(run->discovery, attempt->key, &set);
-      trace_emit(run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_DISCOVERY, .action = id, .key = attempt->key, .hit = present });
       spn_dag_digest_t strong = sp_zero;
       if (present && strong_key(attempt, &set, &strong)) {
         attempt->hit = try_restore(attempt, strong);
@@ -1019,9 +975,6 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id) {
       case SPN_DAG_ACTION_UNCACHEABLE: {
         attempt->diag = settle(attempt);
         err = attempt->diag.err;
-        if (!err) {
-          trace_emit(run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_COMMIT, .action = action->id });
-        }
         break;
       }
       case SPN_DAG_ACTION_STATIC: {
@@ -1029,7 +982,6 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id) {
         err = attempt->diag.err;
         if (!err) {
           record(attempt, attempt->key);
-          trace_emit(run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_COMMIT, .action = action->id, .key = attempt->key, .hit = true });
           sp_atomic_s32_add(&run->progress.misses, 1, SP_ATOMIC_SEQ_CST);
         }
         break;
@@ -1044,7 +996,6 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id) {
           if (resolved) {
             record(attempt, key);
           }
-          trace_emit(run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_COMMIT, .action = action->id, .key = key, .hit = resolved });
           sp_atomic_s32_add(&run->progress.misses, 1, SP_ATOMIC_SEQ_CST);
         }
         break;

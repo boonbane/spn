@@ -79,24 +79,7 @@ static void announce_package(spn_dag_build_t* b, spn_dag_id_t action, spn_pkg_un
   b->announce.actions[action.index] = si_om_get(b->announce.pkgs, pkg);
 }
 
-static void dag_trace(const spn_dag_trace_event_t* event, void* user_data) {
-  spn_dag_build_t* b = (spn_dag_build_t*)user_data;
-  if (event->kind != SPN_DAG_TRACE_EXECUTE || event->action.index >= si_da_size(b->announce.actions)) {
-    return;
-  }
-  spn_dag_announce_t* announce = b->announce.actions[event->action.index];
-  if (!announce || !sp_atomic_s32_cas(&announce->announced, 0, 1, SP_ATOMIC_SEQ_CST)) {
-    return;
-  }
-
-  spn_event_buffer_push(spn.events, (spn_event_t) {
-    .kind = SPN_EVENT_COMPILE_START,
-    .pkg = announce->pkg->pkg.manifest->name.str,
-    .compile_start = {
-      .version = spn_semver_to_str(spn.events->mem, announce->pkg->pkg.manifest->version),
-    },
-  });
-}
+// @rip trace: the first action of a package to execute pushed SPN_EVENT_COMPILE_START here, off the run's EXECUTE event
 
 static void hash_publish(spn_digest_ctx_t* digest, const spn_path_roots_t* roots, const spn_publish_t* publish) {
   spn_dag_hash_u8(digest, (u8)publish->root);
@@ -879,8 +862,6 @@ spn_dag_build_t* spn_dag_build_new(spn_op_t* op) {
     .store = &session->dag.store,
     .discovery = &session->dag.discovery,
     .scratch = session->dag.scratch,
-    .trace = dag_trace,
-    .trace_data = b,
     .cancel = &op->cancelled,
     .children = &op->children,
     .wake = &op->ctx->wake,

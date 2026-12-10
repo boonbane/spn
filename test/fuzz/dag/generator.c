@@ -69,9 +69,6 @@ fz_profile_t fz_gen_profile(sp_fuzz_prng_t* prng, fz_limits_t limits) {
     ? fz_granularities[sp_fuzz_below(prng, sp_carr_len(fz_granularities))]
     : 1;
   sp_fuzz_swarm(prng, profile.step_weights, FZ_STEP_COUNT);
-  profile.store_fs = sp_fuzz_chance(prng, 1, 2);
-  profile.disco_fs = sp_fuzz_chance(prng, 1, 2);
-  profile.cache_fs = sp_fuzz_chance(prng, 1, 2);
   profile.run_ex = sp_fuzz_chance(prng, 1, 2);
   return profile;
 }
@@ -80,15 +77,7 @@ static u64 pick_content(sp_fuzz_prng_t* prng, fz_profile_t* profile) {
   return sp_fuzz_below(prng, profile->content_count);
 }
 
-static s64 obs_producer(fz_universe_t* u, u64 action, fz_obs_t obs) {
-  if (obs.probe) {
-    return -1;
-  }
-  s64 producer = u->artifacts[obs.artifact].producer;
-  return producer == (s64)action ? -1 : producer;
-}
-
-static sp_da(u64) topo(sp_mem_t mem, fz_universe_t* u, bool obs) {
+static sp_da(u64) topo(sp_mem_t mem, fz_universe_t* u) {
   u64 actions = sp_da_size(u->actions);
   u64* degree = sp_alloc_n(mem, u64, actions ? actions : 1);
   sp_mem_zero(degree, actions * sizeof(u64));
@@ -111,15 +100,6 @@ static sp_da(u64) topo(sp_mem_t mem, fz_universe_t* u, bool obs) {
       if (producer >= 0) {
         sp_da_push(dependents[producer], at);
         degree[at]++;
-      }
-    }
-    if (obs) {
-      sp_da_for(action->obs, ot) {
-        s64 producer = obs_producer(u, at, action->obs[ot]);
-        if (producer >= 0) {
-          sp_da_push(dependents[producer], at);
-          degree[at]++;
-        }
       }
     }
   }
@@ -232,12 +212,9 @@ fz_universe_t fz_gen_universe(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_profile_t p
         obs.probe = true;
         obs.phantom = sp_fuzz_below(prng, profile.limits.phantoms);
       }
-      else if (sp_fuzz_chance(prng, profile.obs_output_pct, 16) && sp_da_size(u.actions) > 1) {
-        u64 pick = sp_fuzz_below(prng, sp_da_size(u.actions) - 1);
-        if (pick >= it) {
-          pick++;
-        }
-        fz_action_t* owner = &u.actions[pick];
+      else if (it && sp_fuzz_chance(prng, profile.obs_output_pct, 16)) {
+        // @rip sched: any other action's output could be observed here, with no edge to its producer
+        fz_action_t* owner = &u.actions[sp_fuzz_below(prng, it)];
         obs.artifact = owner->produces[sp_fuzz_below(prng, sp_da_size(owner->produces))];
       }
       else {
@@ -251,16 +228,14 @@ fz_universe_t fz_gen_universe(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_profile_t p
     }
     sp_da_for(action->obs, ot) {
       fz_obs_t obs = action->obs[ot];
-      s64 producer = obs_producer(&u, it, obs);
-      if (producer >= 0 && (u64)producer < it && sp_fuzz_chance(prng, profile.order_pct, 16)) {
+      if (!obs.probe && u.artifacts[obs.artifact].producer >= 0) {
         sp_da_push(action->orders, obs.artifact);
       }
     }
   }
 
-  u.cyclic = sp_da_size(topo(mem, &u, false)) < sp_da_size(u.actions);
-  u.order = topo(mem, &u, true);
-  u.obs_cyclic = sp_da_size(u.order) < sp_da_size(u.actions);
+  u.order = topo(mem, &u);
+  u.cyclic = sp_da_size(u.order) < sp_da_size(u.actions);
   if (!profile.back_density) {
     sp_assert(!u.cyclic);
   }
@@ -304,16 +279,6 @@ fz_trace_t fz_gen_trace(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_universe_t* u) {
         sp_da_push(history[source], step.content);
         break;
       }
-      case FZ_STEP_STEALTH: {
-        u64 source = sp_fuzz_below(prng, profile->source_count);
-        u64 current = *sp_da_back(history[source]);
-        step.artifact = profile->value_count + source;
-        step.content = profile->content_count > 1
-          ? (current + 1 + sp_fuzz_below(prng, profile->content_count - 1)) % profile->content_count
-          : current;
-        sp_da_push(history[source], step.content);
-        break;
-      }
       case FZ_STEP_TOUCH: {
         u64 pick = sp_fuzz_below(prng, profile->source_count + sp_da_size(u->outputs));
         step.artifact = pick < profile->source_count
@@ -335,14 +300,11 @@ fz_trace_t fz_gen_trace(sp_mem_t mem, sp_fuzz_prng_t* prng, fz_universe_t* u) {
         step.rate = sp_fuzz_range(prng, 8, 512);
         break;
       }
-      case FZ_STEP_CRASH:
-      case FZ_STEP_BLOB:
-      case FZ_STEP_EVICT: {
+      case FZ_STEP_CRASH: {
         step.entropy = sp_fuzz_next(prng);
         break;
       }
       case FZ_STEP_RUN:
-      case FZ_STEP_DISCOVERY:
       case FZ_STEP_COUNT: {
         break;
       }

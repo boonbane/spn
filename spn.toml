@@ -260,7 +260,6 @@ name = "dag"
 source = [
   "test/core/dag/*.c",
   "test/core/dag/sim/*.c",
-  "test/tools/dag/track.c",
   "test/tools/sim/sim.c",
   "test/tools/path_roots.c",
   "test/core/tools/main/sim.c",
@@ -273,7 +272,6 @@ deps = ["spn"]
 # source = [
 #   "test/core/dag/*.c",
 #   "test/core/dag/os/*.c",
-#   "test/tools/dag/track.c",
 #   "test/tools/sim/sim.c",
 #   "test/tools/path_roots.c",
 #   "test/core/tools/wasm_emit.c",
@@ -387,7 +385,6 @@ source = [
   "test/fuzz/dag/render.c",
   "test/fuzz/dag/trace.c",
   "test/tools/sim/sim.c",
-  "test/tools/dag/track.c",
   "test/tools/fuzz/fuzz.c",
   { path = "gen/codegen/test/fuzz.gen.c", tree = "work" },
 ]

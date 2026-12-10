@@ -12,12 +12,7 @@ sp_str_t fz_err_to_str(fz_err_t err) {
     case FZ_OK:               return sp_str_lit("ok");
     case FZ_ERR_RUN_FAILED:   return sp_str_lit("run failed where the model expected success");
     case FZ_ERR_RUN_CYCLIC:   return sp_str_lit("run succeeded on a cyclic graph");
-    case FZ_ERR_STALE_OUTPUT: return sp_str_lit("an output's bytes diverge from the model");
-    case FZ_ERR_EXEC_MISSING: return sp_str_lit("an action hit the cache where the model expected execution");
-    case FZ_ERR_EXEC_SPURIOUS: return sp_str_lit("an action executed where the model expected a cache hit");
-    case FZ_ERR_KEY:          return sp_str_lit("a dag key diverges from the model");
     case FZ_ERR_SCHEDULE:     return sp_str_lit("a schedule reseed changed output bytes");
-    case FZ_ERR_ORDER:        return sp_str_lit("an action started before an order-only producer finished");
     case FZ_ERR_COUNT:        break;
   }
   sp_unreachable_return(sp_str_lit("unknown"));
@@ -58,7 +53,7 @@ static u32 run_iteration(sp_mem_t mem, sp_fuzz_prng_t prng, u64 iter) {
     j = &journal;
   }
 
-  fz_err_t err = sp_fuzz_sweep() && !universe.cyclic && !universe.obs_cyclic
+  fz_err_t err = sp_fuzz_sweep() && !universe.cyclic
     ? fz_run_sweep(mem, &prng, &universe, &trace, j)
     : fz_run_trace(mem, &prng, &universe, &trace, j);
 

@@ -10,7 +10,6 @@ add_executable(fuzz_dag
   trace.c
   ${TEST_TOOLS}/sim/sim.c
   ${TEST_TOOLS}/fuzz/fuzz.c
-  ${TEST_TOOLS}/dag/track.c
 )
 spn_test_binary(fuzz_dag)
 target_include_directories(fuzz_dag PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${GEN_DIR} ${TEST_GEN_DIR})

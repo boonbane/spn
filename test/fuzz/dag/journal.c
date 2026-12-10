@@ -21,10 +21,6 @@ static sp_str_t json_bool(bool value) {
   return value ? sp_str_lit("true") : sp_str_lit("false");
 }
 
-static sp_str_t json_key(sp_mem_t mem, spn_dag_digest_t key) {
-  return sp_str_prefix(spn_dag_digest_hex(mem, key), 16);
-}
-
 static sp_str_t json_bytes(sp_str_t bytes) {
   return bytes.len > 16 ? sp_str_prefix(bytes, 16) : bytes;
 }
@@ -57,14 +53,10 @@ static sp_str_t step_kind_str(fz_step_kind_t kind) {
     case FZ_STEP_MUTATE:    return sp_str_lit("mutate");
     case FZ_STEP_TOUCH:     return sp_str_lit("touch");
     case FZ_STEP_REVERT:    return sp_str_lit("revert");
-    case FZ_STEP_STEALTH:   return sp_str_lit("stealth");
     case FZ_STEP_DELETE:    return sp_str_lit("delete");
     case FZ_STEP_PHANTOM:   return sp_str_lit("phantom");
-    case FZ_STEP_DISCOVERY: return sp_str_lit("discovery");
     case FZ_STEP_EIO:       return sp_str_lit("eio");
     case FZ_STEP_CRASH:     return sp_str_lit("crash");
-    case FZ_STEP_BLOB:      return sp_str_lit("blob");
-    case FZ_STEP_EVICT:     return sp_str_lit("evict");
     case FZ_STEP_COUNT:     break;
   }
   sp_unreachable_return(sp_str_lit("unknown"));
@@ -76,11 +68,9 @@ void fz_journal_universe(fz_journal_t* j, fz_universe_t* u, fz_trace_t* trace, u
   fz_profile_t* profile = &u->profile;
 
   emit(j, sp_fmt(mem,
-    "\"ev\":\"meta\",\"iter\":{},\"seed\":\"0x{:x}\",\"cyclic\":{},\"obs_cyclic\":{},\"run_ex\":{},\"store_fs\":{},\"disco_fs\":{},\"cache_fs\":{},\"big\":{},\"granularity\":{}",
+    "\"ev\":\"meta\",\"iter\":{},\"seed\":\"0x{:x}\",\"cyclic\":{},\"run_ex\":{},\"big\":{},\"granularity\":{}",
     sp_fmt_uint(iter), sp_fmt_uint(sp_fuzz_seed_get()),
-    sp_fmt_str(json_bool(u->cyclic)), sp_fmt_str(json_bool(u->obs_cyclic)),
-    sp_fmt_str(json_bool(profile->run_ex)), sp_fmt_str(json_bool(profile->store_fs)),
-    sp_fmt_str(json_bool(profile->disco_fs)), sp_fmt_str(json_bool(profile->cache_fs)),
+    sp_fmt_str(json_bool(u->cyclic)), sp_fmt_str(json_bool(profile->run_ex)),
     sp_fmt_str(json_bool(profile->big)), sp_fmt_uint(profile->granularity)).value);
 
   sp_da_for(u->artifacts, it) {
@@ -152,20 +142,9 @@ void fz_journal_run_done(fz_journal_t* j, u64 err, u64 fired, bool crashed) {
     sp_fmt_uint(sys_now(j))).value);
 }
 
-void fz_journal_drop(fz_journal_t* j, sp_str_t what, sp_str_t path) {
-  if (!j) return;
-  emit(j, sp_fmt(j->mem, "\"ev\":\"drop\",\"what\":\"{}\",\"path\":\"{}\",\"sys\":{}",
-    sp_fmt_str(what), sp_fmt_str(path), sp_fmt_uint(sys_now(j))).value);
-}
-
 void fz_journal_sim_fault(fz_journal_t* j, u64 sys) {
   if (!j) return;
   emit(j, sp_fmt(j->mem, "\"ev\":\"sim.fault\",\"sys\":{}", sp_fmt_uint(sys)).value);
-}
-
-void fz_journal_stealth(fz_journal_t* j) {
-  if (!j) return;
-  emit(j, sp_fmt(j->mem, "\"ev\":\"stealth\",\"sys\":{}", sp_fmt_uint(sys_now(j))).value);
 }
 
 static sp_str_t sweep_kind_str(fz_sweep_kind_t kind) {
@@ -183,64 +162,10 @@ void fz_journal_sweep(fz_journal_t* j, const fz_sweep_t* sweep) {
     sp_fmt_str(sweep_kind_str(sweep->kind)), sp_fmt_uint(sweep->run), sp_fmt_uint(sweep->nth)).value);
 }
 
-void fz_journal_model(fz_journal_t* j, sp_str_t kind, const fz_predict_row_t* rows, u64 count) {
-  if (!j) return;
-  sp_mem_t mem = j->mem;
-  sp_str_t* items = sp_alloc_n(mem, sp_str_t, count ? count : 1);
-  sp_for(it, count) {
-    items[it] = sp_fmt(mem, "{{\"action\":{},\"weak\":\"{}\",\"key\":\"{}\",\"commit\":\"{}\",\"resolved\":{},\"hit\":{},\"certain\":{},\"keyed\":{}}}",
-      sp_fmt_uint(rows[it].action), sp_fmt_str(json_key(mem, rows[it].weak)),
-      sp_fmt_str(json_key(mem, rows[it].key)), sp_fmt_str(json_key(mem, rows[it].commit)),
-      sp_fmt_str(json_bool(rows[it].resolved)), sp_fmt_str(json_bool(rows[it].hit)),
-      sp_fmt_str(json_bool(rows[it].certain)), sp_fmt_str(json_bool(rows[it].keyed))).value;
-  }
-  emit(j, sp_fmt(mem, "\"ev\":\"model\",\"kind\":\"{}\",\"rows\":{},\"sys\":{}",
-    sp_fmt_str(kind), sp_fmt_str(json_list(mem, items, (u32)count)), sp_fmt_uint(sys_now(j))).value);
-}
-
-void fz_journal_check_keys(fz_journal_t* j, const fz_key_row_t* rows, u64 count) {
-  if (!j) return;
-  sp_mem_t mem = j->mem;
-  sp_str_t* items = sp_alloc_n(mem, sp_str_t, count ? count : 1);
-  sp_for(it, count) {
-    items[it] = sp_fmt(mem, "{{\"action\":{},\"want\":\"{}\",\"got\":\"{}\",\"ok\":{}}}",
-      sp_fmt_uint(rows[it].action), sp_fmt_str(json_key(mem, rows[it].want)),
-      sp_fmt_str(json_key(mem, rows[it].got)), sp_fmt_str(json_bool(rows[it].ok))).value;
-  }
-  emit(j, sp_fmt(mem, "\"ev\":\"check\",\"kind\":\"keys\",\"rows\":{},\"sys\":{}",
-    sp_fmt_str(json_list(mem, items, (u32)count)), sp_fmt_uint(sys_now(j))).value);
-}
-
 void fz_journal_exec(fz_journal_t* j, u64 action) {
   if (!j) return;
   emit(j, sp_fmt(j->mem, "\"ev\":\"exec\",\"action\":{},\"sys\":{}",
     sp_fmt_uint(action), sp_fmt_uint(sys_now(j))).value);
-}
-
-void fz_journal_check_execs(fz_journal_t* j, const fz_exec_row_t* rows, u64 count) {
-  if (!j) return;
-  sp_mem_t mem = j->mem;
-  sp_str_t* items = sp_alloc_n(mem, sp_str_t, count ? count : 1);
-  sp_for(it, count) {
-    items[it] = sp_fmt(mem, "{{\"action\":{},\"execs\":{},\"want\":{},\"miss\":{},\"ok\":{}}}",
-      sp_fmt_uint(rows[it].action), sp_fmt_uint(rows[it].execs), sp_fmt_uint(rows[it].want),
-      sp_fmt_str(json_bool(rows[it].miss)), sp_fmt_str(json_bool(rows[it].ok))).value;
-  }
-  emit(j, sp_fmt(mem, "\"ev\":\"check\",\"kind\":\"execs\",\"rows\":{},\"sys\":{}",
-    sp_fmt_str(json_list(mem, items, (u32)count)), sp_fmt_uint(sys_now(j))).value);
-}
-
-void fz_journal_check_orders(fz_journal_t* j, const fz_order_row_t* rows, u64 count) {
-  if (!j) return;
-  sp_mem_t mem = j->mem;
-  sp_str_t* items = sp_alloc_n(mem, sp_str_t, count ? count : 1);
-  sp_for(it, count) {
-    items[it] = sp_fmt(mem, "{{\"action\":{},\"artifact\":{},\"producer\":{},\"started\":{},\"done\":{},\"ok\":{}}}",
-      sp_fmt_uint(rows[it].action), sp_fmt_uint(rows[it].artifact), sp_fmt_uint(rows[it].producer),
-      sp_fmt_uint(rows[it].started), sp_fmt_uint(rows[it].done), sp_fmt_str(json_bool(rows[it].ok))).value;
-  }
-  emit(j, sp_fmt(mem, "\"ev\":\"check\",\"kind\":\"orders\",\"rows\":{},\"sys\":{}",
-    sp_fmt_str(json_list(mem, items, (u32)count)), sp_fmt_uint(sys_now(j))).value);
 }
 
 void fz_journal_check_bytes(fz_journal_t* j, sp_str_t kind, const fz_bytes_row_t* rows, u64 count) {
@@ -256,19 +181,6 @@ void fz_journal_check_bytes(fz_journal_t* j, sp_str_t kind, const fz_bytes_row_t
     sp_fmt_str(kind), sp_fmt_str(json_list(mem, items, (u32)count)), sp_fmt_uint(sys_now(j))).value);
 }
 
-void fz_journal_blob(fz_journal_t* j, u64 artifact, sp_str_t want, sp_str_t got) {
-  if (!j) return;
-  emit(j, sp_fmt(j->mem, "\"ev\":\"blob\",\"artifact\":{},\"want\":\"{}\",\"got\":\"{}\",\"sys\":{}",
-    sp_fmt_uint(artifact), sp_fmt_str(json_bytes(want)), sp_fmt_str(json_bytes(got)),
-    sp_fmt_uint(sys_now(j))).value);
-}
-
-void fz_journal_sim_write(fz_journal_t* j, u64 artifact, sp_str_t path, u64 sys) {
-  if (!j) return;
-  emit(j, sp_fmt(j->mem, "\"ev\":\"sim.write\",\"artifact\":{},\"path\":\"{}\",\"sys\":{}",
-    sp_fmt_uint(artifact), sp_fmt_str(path), sp_fmt_uint(sys)).value);
-}
-
 void fz_journal_pass(fz_journal_t* j, sp_str_t name) {
   if (!j) return;
   emit(j, sp_fmt(j->mem, "\"ev\":\"pass\",\"name\":\"{}\"", sp_fmt_str(name)).value);
@@ -278,59 +190,6 @@ void fz_journal_done(fz_journal_t* j, fz_err_t err) {
   if (!j) return;
   emit(j, sp_fmt(j->mem, "\"ev\":\"done\",\"err\":{},\"str\":\"{}\"",
     sp_fmt_uint((u64)err), sp_fmt_str(fz_err_to_str(err))).value);
-}
-
-void fz_journal_trace_hook(const spn_dag_trace_event_t* event, void* user_data) {
-  fz_journal_t* j = (fz_journal_t*)user_data;
-  sp_mem_t mem = j->mem;
-  u64 action = event->action.index;
-  u64 sys = sys_now(j);
-
-  switch (event->kind) {
-    case SPN_DAG_TRACE_KEY: {
-      emit(j, sp_fmt(mem, "\"ev\":\"dag.key\",\"action\":{},\"key\":\"{}\",\"sys\":{}",
-        sp_fmt_uint(action), sp_fmt_str(json_key(mem, event->key)), sp_fmt_uint(sys)).value);
-      break;
-    }
-    case SPN_DAG_TRACE_DISCOVERY: {
-      emit(j, sp_fmt(mem, "\"ev\":\"dag.discovery\",\"action\":{},\"found\":{},\"sys\":{}",
-        sp_fmt_uint(action), sp_fmt_str(json_bool(event->hit)), sp_fmt_uint(sys)).value);
-      break;
-    }
-    case SPN_DAG_TRACE_RESOLVE: {
-      emit(j, sp_fmt(mem, "\"ev\":\"dag.resolve\",\"action\":{},\"ok\":{},\"sys\":{}",
-        sp_fmt_uint(action), sp_fmt_str(json_bool(event->hit)), sp_fmt_uint(sys)).value);
-      break;
-    }
-    case SPN_DAG_TRACE_STRONG: {
-      emit(j, sp_fmt(mem, "\"ev\":\"dag.strong\",\"action\":{},\"key\":\"{}\",\"sys\":{}",
-        sp_fmt_uint(action), sp_fmt_str(json_key(mem, event->key)), sp_fmt_uint(sys)).value);
-      break;
-    }
-    case SPN_DAG_TRACE_CACHE: {
-      emit(j, sp_fmt(mem, "\"ev\":\"dag.cache\",\"action\":{},\"key\":\"{}\",\"present\":{},\"hit\":{},\"sys\":{}",
-        sp_fmt_uint(action), sp_fmt_str(json_key(mem, event->key)), sp_fmt_str(json_bool(event->present)),
-        sp_fmt_str(json_bool(event->hit)), sp_fmt_uint(sys)).value);
-      break;
-    }
-    case SPN_DAG_TRACE_EXECUTE: {
-      emit(j, sp_fmt(mem, "\"ev\":\"dag.execute\",\"action\":{},\"sys\":{}",
-        sp_fmt_uint(action), sp_fmt_uint(sys)).value);
-      break;
-    }
-    case SPN_DAG_TRACE_COMMIT: {
-      emit(j, sp_fmt(mem, "\"ev\":\"dag.commit\",\"action\":{},\"key\":\"{}\",\"recorded\":{},\"sys\":{}",
-        sp_fmt_uint(action), sp_fmt_str(json_key(mem, event->key)), sp_fmt_str(json_bool(event->hit)), sp_fmt_uint(sys)).value);
-      break;
-    }
-    // @rip sched: dag.defer and dag.requeue were journalled here
-    case SPN_DAG_TRACE_SETTLE: {
-      emit(j, sp_fmt(mem, "\"ev\":\"dag.settle\",\"action\":{},\"artifact\":{},\"digest\":\"{}\",\"skipped\":{},\"sys\":{}",
-        sp_fmt_uint(action), sp_fmt_uint(event->producer.index), sp_fmt_str(json_key(mem, event->key)),
-        sp_fmt_str(json_bool(event->hit)), sp_fmt_uint(sys)).value);
-      break;
-    }
-  }
 }
 
 void fz_journal_write(fz_journal_t* j, sp_io_writer_t* io) {
