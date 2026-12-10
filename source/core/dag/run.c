@@ -1,6 +1,5 @@
 #include "dag/dag.h"
 #include "dag/run.h"
-#include "hash_table/hash_table.h"
 #include "dag/node.h"
 #include "dag/stamp.h"
 #include "dag/types.h"
@@ -227,7 +226,6 @@ struct si_dag_action_handle {
   const spn_dag_action_t* action;
   spn_dag_digest_t key;
   bool hit;
-  bool wrote;
   spn_dag_digest_t* digests;
   spn_path_t* outputs;
   spn_dag_obs_set_t obs;
@@ -356,7 +354,7 @@ static spn_dag_diag_t settle_tree(si_dag_action_handle_t* a, const spn_dag_artif
     trace_emit(run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_SETTLE, .action = action->id, .producer = artifact->id, .key = digest, .hit = true });
     goto done;
   }
-  a->wrote = true;
+  // @rip sched: wrote was set here, when a declared tree had to be changed on disk
 
   sp_da_for(extra, it) {
     spn_path_t path = spn_path_join(s.mem, artifact->path, extra[it].rel);
@@ -387,7 +385,7 @@ done:
 static spn_dag_diag_t settle(si_dag_action_handle_t* a) {
   const spn_dag_action_t* action = a->action;
   spn_dag_run_t* run = a->run;
-  a->wrote = false;
+  // @rip sched: wrote was reset here; it decided whether a reader that started earlier ran again
   sp_da_for(action->produces, it) {
     const spn_dag_artifact_t* artifact = spn_dag_find_artifact(run->g, action->produces[it]);
     spn_dag_artifact_state_t* produced = artifact_state(run, artifact->id);
@@ -415,7 +413,7 @@ static spn_dag_diag_t settle(si_dag_action_handle_t* a) {
           trace_emit(run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_SETTLE, .action = action->id, .producer = artifact->id, .key = produced->digest, .hit = true });
           break;
         }
-        a->wrote = true;
+        // @rip sched: wrote was set here, when a declared file had to be changed on disk
         spn_err_t err = materialize_target(run, artifact->path, artifact->name, produced->digest);
         if (err) {
           return diag_at(a, err, artifact, artifact->path);
@@ -594,7 +592,7 @@ static bool strong_key(si_dag_action_handle_t* a, const spn_dag_pathset_t* set, 
     }
   }
   if (resolved) {
-    *strong = spn_dag_strong_key(run->g->roots, a->key, set->pinned, set->obs, digests, count);
+    *strong = spn_dag_strong_key(run->g->roots, a->key, set->obs, digests, count);
   }
   sp_mem_end_scratch(s);
 
@@ -736,42 +734,15 @@ static spn_err_t execute(si_dag_action_handle_t* attempt, spn_path_t scratch) {
 }
 
 typedef struct {
-  u32 producer;
-  spn_dag_artifact_kind_t kind;
-} target_t;
-
-typedef struct {
   u32 pending;
-  u32 deferred;
-  u64 done_epoch;
-  bool done;
-  bool wrote;
-  si_da(u32) waiters;
 } slot_t;
 
 typedef struct {
   const spn_dag_run_t* run;
   slot_t* slots;
-  si_ht(spn_path_t, target_t) by_path;
-  si_ht(spn_path_t, si_da(u32)) below;
   si_da(spn_dag_id_t) ready;
-  sp_atomic_s32_t completed;
+  u64 completed;
 } sched_t;
-
-typedef enum {
-  SCHED_PROCEED,
-  SCHED_WAIT,
-  SCHED_REQUEUE,
-} sched_verdict_t;
-
-static bool path_parent(spn_path_t* path) {
-  spn_path_t parent = spn_path_parent(*path);
-  if (spn_path_equal(parent, *path) || spn_path_empty(parent)) {
-    return false;
-  }
-  *path = parent;
-  return true;
-}
 
 static void sched_init(sched_t* s, sp_mem_t mem, const spn_dag_run_t* run) {
   const spn_dag_t* g = run->g;
@@ -780,33 +751,8 @@ static void sched_init(sched_t* s, sp_mem_t mem, const spn_dag_run_t* run) {
     .run = run,
     .slots = sp_alloc_n(mem, slot_t, n ? n : 1),
   };
-  si_ht_init_ex(mem, s->by_path, spn_path_on_hash, spn_path_on_compare);
-  si_ht_init_ex(mem, s->below, spn_path_on_hash, spn_path_on_compare);
 
-  spn_path_t build = spn_path_project_build();
-  sp_da_for(g->artifacts, it) {
-    const spn_dag_artifact_t* artifact = &g->artifacts[it];
-    if (!artifact->producer.occupied || spn_path_empty(artifact->path)) {
-      continue;
-    }
-
-    si_ht_insert(mem, s->by_path, artifact->path, ((target_t) {
-      .producer = artifact->producer.index,
-      .kind = artifact->kind
-    }));
-
-    for (spn_path_t dir = artifact->path; path_parent(&dir);) {
-      si_da(u32)* below = si_ht_getp(s->below, dir);
-      if (!below) {
-        si_ht_insert(mem, s->below, dir, SP_NULLPTR);
-        below = si_ht_getp(s->below, dir);
-      }
-      si_da_push(mem, *below, artifact->producer.index);
-      if (spn_path_equal(dir, build)) {
-        break;
-      }
-    }
-  }
+  // @rip sched: declared output paths were indexed here (by_path, below) so an observed row could find its producer
 
   sp_da_for(g->actions, ai) {
     const spn_dag_action_t* action = &g->actions[ai];
@@ -827,74 +773,9 @@ static void sched_init(sched_t* s, sp_mem_t mem, const spn_dag_run_t* run) {
   }
 }
 
-static u64 sched_epoch(sched_t* s) {
-  return (u64)sp_atomic_s32_load(&s->completed, SP_ATOMIC_SEQ_CST);
-}
-
-static bool sched_defer_producer(sched_t* s, sp_mem_t mem, spn_dag_id_t action, u32 producer_index, u64 epoch) {
-  if (producer_index == action.index) {
-    return false;
-  }
-  slot_t* producer = &s->slots[producer_index];
-  spn_dag_id_t producer_id = s->run->g->actions[producer_index].id;
-  if (producer->done) {
-    bool stale = producer->done_epoch > epoch && producer->wrote;
-    if (stale) {
-      trace_emit(s->run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_REQUEUE, .action = action, .producer = producer_id });
-    }
-    return stale;
-  }
-  trace_emit(s->run, (spn_dag_trace_event_t) { .kind = SPN_DAG_TRACE_DEFER, .action = action, .producer = producer_id });
-  si_da_push(mem, producer->waiters, action.index);
-  s->slots[action.index].deferred++;
-  return false;
-}
-
-static sched_verdict_t sched_defer(sched_t* s, sp_mem_t mem, spn_dag_id_t action, sp_da(spn_dag_obs_t) obs, u64 epoch) {
-  const spn_path_roots_t* roots = s->run->g->roots;
-  bool requeue = false;
-  sp_da_for(obs, it) {
-    const spn_dag_obs_t* o = &obs[it];
-    if (spn_path_pinned(roots, o->path)) {
-      continue;
-    }
-
-    target_t* exact = si_ht_getp(s->by_path, o->path);
-    if (exact && sched_defer_producer(s, mem, action, exact->producer, epoch)) {
-      requeue = true;
-    }
-
-    for (spn_path_t dir = o->path; path_parent(&dir);) {
-      target_t* tree = si_ht_getp(s->by_path, dir);
-      if (tree && tree->kind == SPN_DAG_ARTIFACT_KIND_TREE && sched_defer_producer(s, mem, action, tree->producer, epoch)) {
-        requeue = true;
-      }
-    }
-
-    if (o->kind == SPN_DAG_OBS_ENUMERATION) {
-      si_da(u32)* below = si_ht_getp(s->below, o->path);
-      if (below) {
-        si_da_for(*below, bi) {
-          if (sched_defer_producer(s, mem, action, (*below)[bi], epoch)) {
-            requeue = true;
-          }
-        }
-      }
-    }
-  }
-
-  if (s->slots[action.index].deferred) {
-    return SCHED_WAIT;
-  }
-  return requeue ? SCHED_REQUEUE : SCHED_PROCEED;
-}
-
-static void sched_finish(sched_t* s, sp_mem_t mem, spn_dag_id_t action, bool wrote) {
+static void sched_finish(sched_t* s, sp_mem_t mem, spn_dag_id_t action) {
   const spn_dag_t* g = s->run->g;
-  slot_t* slot = &s->slots[action.index];
-  slot->done = true;
-  slot->wrote = wrote;
-  slot->done_epoch = (u64)(sp_atomic_s32_add(&s->completed, 1, SP_ATOMIC_SEQ_CST) + 1);
+  s->completed++;
 
   const spn_dag_action_t* finished = spn_dag_find_action(g, action);
   sp_da_for(finished->produces, pi) {
@@ -910,22 +791,11 @@ static void sched_finish(sched_t* s, sp_mem_t mem, spn_dag_id_t action, bool wro
     }
   }
 
-  si_da_for(slot->waiters, wi) {
-    u32 index = slot->waiters[wi];
-    slot_t* waiter = &s->slots[index];
-    if (waiter->deferred) {
-      waiter->deferred--;
-      if (!waiter->deferred) {
-        si_da_push(mem, s->ready, g->actions[index].id);
-      }
-    }
-  }
+  // @rip sched: actions parked on this one were released here
 }
 
 typedef struct {
-  u64 epoch;
   spn_err_t err;
-  bool parked;
   si_dag_action_handle_t attempt;
 } flight_t;
 
@@ -934,7 +804,6 @@ struct si_dag_run_state {
   sched_t sched;
   flight_t* flights;
   spn_path_t scratch;
-  u64 turns;
 };
 
 static flight_t* flight_at(spn_dag_run_t* run, spn_dag_id_t id) {
@@ -963,10 +832,7 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
           break;
         }
         run->artifacts[it].location = artifact->path;
-        if (spn_path_pinned(g->roots, artifact->path)) {
-          run->artifacts[it].digest = spn_dag_path_digest(g->roots, artifact->path);
-          break;
-        }
+        // @rip pinned: a source file under a pinned root took its path digest here and was never read
         sp_sys_file_meta_t sys = sp_zero;
         if (spn_dag_file_cache_stat(run->files, artifact->path, &sys) || sys.kind == SP_FS_KIND_DIR || spn_dag_file_cache_digest(run->files, artifact->path, &run->artifacts[it].digest)) {
           run->diag = (spn_dag_diag_t) { .err = SPN_ERR_DAG_MISSING_INPUT, .artifact = artifact->id, .path = artifact->path };
@@ -1047,66 +913,54 @@ spn_err_t spn_dag_run_begin(spn_dag_run_t* run, sp_mem_t mem) {
 spn_dag_id_t spn_dag_run_next(spn_dag_run_t* run) {
   si_dag_run_state_t* state = run->state;
   sched_t* sched = &state->sched;
-  u64 n = sp_da_size(run->g->actions);
 
-  state->turns++;
-  sp_assert(state->turns <= 4 * (n + 1) * (n + 1));
+  // @rip sched: a turns counter asserted here that parking and requeueing converged
 
   if (!run->diag.err && run->cancel && sp_atomic_s32_load(run->cancel, SP_ATOMIC_SEQ_CST)) {
     run->diag = (spn_dag_diag_t) { .err = SPN_ERR_DAG_CANCELLED };
   }
 
-  while (!run->diag.err && !si_da_empty(sched->ready)) {
-    spn_dag_id_t id = *si_da_back(sched->ready);
-    si_da_pop(sched->ready);
-    flight_t* flight = flight_at(run, id);
-    if (flight->parked) {
-      spn_dag_run_complete(run, id);
-      continue;
-    }
-
-    si_dag_action_handle_t* attempt = &flight->attempt;
-    const spn_dag_action_t* action = attempt->action;
-    flight->err = SPN_OK;
-    *attempt = (si_dag_action_handle_t) {
-      .run = run,
-      .action = action,
-      .digests = attempt->digests,
-      .obs.table = run->discovery,
-    };
-
-    switch (action->kind) {
-      case SPN_DAG_ACTION_STATIC: {
-        attempt->key = weak_key_traced(attempt);
-        break;
-      }
-      case SPN_DAG_ACTION_DISCOVERED: {
-        attempt->key = weak_key_traced(attempt);
-        spn_dag_pathset_t set = sp_zero;
-        if (spn_dag_obs_table_get(run->discovery, attempt->key, &set)) {
-          sched_verdict_t verdict = sched_defer(sched, state->mem, action->id, set.obs, sched_epoch(sched));
-          sp_assert(verdict != SCHED_REQUEUE);
-          if (verdict == SCHED_WAIT) {
-            continue;
-          }
-        }
-        break;
-      }
-      case SPN_DAG_ACTION_UNCACHEABLE: {
-        break;
-      }
-    }
-    return id;
+  if (run->diag.err || si_da_empty(sched->ready)) {
+    return (spn_dag_id_t) sp_zero;
   }
 
-  return (spn_dag_id_t) sp_zero;
+  spn_dag_id_t id = *si_da_back(sched->ready);
+  si_da_pop(sched->ready);
+  flight_t* flight = flight_at(run, id);
+  // @rip sched: a parked action popped here was completed without running again
+
+  si_dag_action_handle_t* attempt = &flight->attempt;
+  const spn_dag_action_t* action = attempt->action;
+  flight->err = SPN_OK;
+  *attempt = (si_dag_action_handle_t) {
+    .run = run,
+    .action = action,
+    .digests = attempt->digests,
+    .obs.table = run->discovery,
+  };
+
+  switch (action->kind) {
+    case SPN_DAG_ACTION_STATIC: {
+      attempt->key = weak_key_traced(attempt);
+      break;
+    }
+    case SPN_DAG_ACTION_DISCOVERED: {
+      attempt->key = weak_key_traced(attempt);
+      // @rip sched: the rows stored for this key were matched to producers here, and the action waited on any still running
+      break;
+    }
+    case SPN_DAG_ACTION_UNCACHEABLE: {
+      break;
+    }
+  }
+  return id;
 }
 
 void spn_dag_run_attempt(spn_dag_run_t* run, spn_dag_id_t id) {
   si_dag_run_state_t* state = run->state;
   flight_t* flight = flight_at(run, id);
   si_dag_action_handle_t* attempt = &flight->attempt;
-  flight->epoch = sched_epoch(&state->sched);
+  // @rip sched: the completion count was stamped on the flight here, to tell later which producers finished mid-flight
 
   switch (attempt->action->kind) {
     case SPN_DAG_ACTION_STATIC: {
@@ -1142,7 +996,6 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id) {
   flight_t* flight = flight_at(run, id);
   si_dag_action_handle_t* attempt = &flight->attempt;
   const spn_dag_action_t* action = attempt->action;
-  flight->parked = false;
 
   if (run->diag.err) {
     return;
@@ -1157,21 +1010,7 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id) {
 
   spn_err_t err = flight->err;
   if (!err && !attempt->hit) {
-    if (action->kind == SPN_DAG_ACTION_DISCOVERED) {
-      switch (sched_defer(sched, state->mem, action->id, attempt->obs.rows, flight->epoch)) {
-        case SCHED_WAIT: {
-          flight->parked = true;
-          return;
-        }
-        case SCHED_REQUEUE: {
-          si_da_push(state->mem, sched->ready, action->id);
-          return;
-        }
-        case SCHED_PROCEED: {
-          break;
-        }
-      }
-    }
+    // @rip sched: a discovered action's rows were matched to producers here; it parked on any still running and ran again if one had finished mid-flight
 
     sp_da_for(action->produces, it) {
       artifact_state(run, action->produces[it])->digest = attempt->digests[it];
@@ -1223,12 +1062,12 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id) {
   }
   sp_atomic_s32_add(&run->progress.completed, 1, SP_ATOMIC_SEQ_CST);
   progress_wake(run);
-  sched_finish(sched, state->mem, action->id, attempt->wrote);
+  sched_finish(sched, state->mem, action->id);
 }
 
 spn_err_t spn_dag_run_end(spn_dag_run_t* run) {
   si_dag_run_state_t* state = run->state;
-  if (!run->diag.err && sched_epoch(&state->sched) != sp_da_size(run->g->actions)) {
+  if (!run->diag.err && state->sched.completed != sp_da_size(run->g->actions)) {
     run->diag = (spn_dag_diag_t) { .err = SPN_ERR_DAG_STALLED };
   }
   sp_fs_remove_dir_at(spn_path_at(run->g->roots, state->scratch));

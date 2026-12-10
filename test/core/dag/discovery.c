@@ -17,7 +17,6 @@ typedef struct {
 
 typedef struct {
   const c8* name;
-  const c8* pinned;
   entry_t entries [DAG_TEST_MAX_OPS];
   plant_t plant;
   bool reload;
@@ -144,65 +143,7 @@ static const test_t tests [] = {
       }
     }
   },
-  {
-    .name = "pinned_rows_partitioned",
-    .pinned = "P",
-    .entries = {
-      {
-        .key = "K",
-        .obs = {
-          { .path = "H", .root = SPN_PATH_ROOT_PROJECT },
-          { .path = "P/H", .root = SPN_PATH_ROOT_STORAGE }
-        }
-      }
-    },
-    .key = "K",
-    .expect = {
-      .hit = true,
-      .obs = { { .path = "H", .root = SPN_PATH_ROOT_PROJECT } }
-    }
-  },
-  {
-    .name = "pinned_dir_keeps_its_siblings",
-    .pinned = "P",
-    .entries = {
-      {
-        .key = "K",
-        .obs = {
-          { .path = "P/H", .root = SPN_PATH_ROOT_STORAGE },
-          { .path = "Q/H", .root = SPN_PATH_ROOT_STORAGE },
-          { .path = "P/H", .root = SPN_PATH_ROOT_PROJECT }
-        }
-      }
-    },
-    .key = "K",
-    .expect = {
-      .hit = true,
-      .obs = {
-        { .path = "Q/H", .root = SPN_PATH_ROOT_STORAGE },
-        { .path = "P/H", .root = SPN_PATH_ROOT_PROJECT }
-      }
-    }
-  },
-  {
-    .name = "reload_preserves_pinned_digest",
-    .pinned = "P",
-    .entries = {
-      {
-        .key = "K",
-        .obs = {
-          { .path = "H", .root = SPN_PATH_ROOT_PROJECT },
-          { .path = "P/H", .root = SPN_PATH_ROOT_STORAGE }
-        }
-      }
-    },
-    .reload = true,
-    .key = "K",
-    .expect = {
-      .hit = true,
-      .obs = { { .path = "H", .root = SPN_PATH_ROOT_PROJECT } }
-    }
-  },
+  // @rip pinned: pinned_rows_partitioned, pinned_dir_keeps_its_siblings and reload_preserves_pinned_digest were here
 };
 
 static void put_entry(spn_dag_obs_table_t* discovery, const entry_t* entry) {
@@ -227,7 +168,7 @@ static sp_err_t expect_obs(sp_test_t* t, const spn_dag_pathset_t* set, const dag
   return SP_OK;
 }
 
-static sp_err_t check_expectations(sp_test_t* t, const spn_path_roots_t* roots, spn_dag_obs_table_t* discovery, const test_t* test) {
+static sp_err_t check_expectations(sp_test_t* t, spn_dag_obs_table_t* discovery, const test_t* test) {
   spn_dag_pathset_t set = sp_zero;
   bool present = spn_dag_obs_table_get(discovery, dag_test_digest(test->key), &set);
   sp_must_eq(t, test->expect.hit, present);
@@ -235,18 +176,7 @@ static sp_err_t check_expectations(sp_test_t* t, const spn_path_roots_t* roots, 
     return SP_OK;
   }
 
-  const entry_t* stored = SP_NULLPTR;
-  sp_carr_for(test->entries, et) {
-    if (test->entries[et].key && sp_cstr_equal(test->entries[et].key, test->key)) {
-      stored = &test->entries[et];
-    }
-  }
-  sp_must(t, stored);
-  spn_dag_obs_t obs [DAG_TEST_MAX_INPUTS] = sp_zero;
-  u32 count = dag_test_obs_build(stored->obs, DAG_TEST_MAX_INPUTS, obs, SP_NULLPTR);
-  spn_dag_digest_t pinned = spn_dag_pinned_digest(roots, obs, count);
-  sp_expect(t, spn_dag_digest_equal(pinned, set.pinned));
-
+  // @rip pinned: the stored set's pinned digest was checked against the entry's rows here
   return expect_obs(t, &set, test->expect.obs);
 }
 
@@ -255,10 +185,7 @@ sp_test_each(dag_discovery, table, test_t, tests) {
   sp_path_t sandbox = sp_test_dir(t);
   spn_path_roots_t roots = sp_zero;
   spn_path_roots_set(&roots, mem, SPN_PATH_ROOT_PROJECT, sandbox);
-  if (it->pinned) {
-    roots.pinned = sp_da_new(mem, spn_path_t);
-    sp_da_push(roots.pinned, ((spn_path_t) { .root = SPN_PATH_ROOT_STORAGE, .sub = sp_cstr_as_str(it->pinned) }));
-  }
+  // @rip pinned: a case's pinned dir was registered under storage here
   spn_path_t dir = { .root = SPN_PATH_ROOT_PROJECT, .sub = sp_str_lit("manifests") };
 
   spn_dag_obs_table_t discovery = sp_zero;
@@ -281,7 +208,7 @@ sp_test_each(dag_discovery, table, test_t, tests) {
     spn_dag_obs_table_init(&discovery, mem, &roots, dir);
   }
 
-  sp_err_t err = check_expectations(t, &roots, &discovery, it);
+  sp_err_t err = check_expectations(t, &discovery, it);
   spn_path_roots_close(&roots);
   return err;
 }

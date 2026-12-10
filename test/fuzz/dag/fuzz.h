@@ -242,7 +242,6 @@ typedef struct {
   u64 action;
   u64 execs;
   u64 want;
-  u64 requeues;
   bool miss;
   bool ok;
 } fz_exec_row_t;

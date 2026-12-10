@@ -24,7 +24,6 @@ typedef struct {
   const c8* sub;
   const c8* storage;
   spn_dag_store_kind_t store;
-  const c8* pinned;
 } dag_test_env_config_t;
 
 typedef struct {

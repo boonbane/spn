@@ -153,26 +153,4 @@ sp_test(dag_hints, refreshed_on_hit) {
   return SP_OK;
 }
 
-sp_test(dag_hints, pinned_obs_not_recorded) {
-  env_t env = sp_zero;
-  dag_test_env_init(&env.dag, t, (dag_test_env_config_t) {
-    .storage = "storage",
-    .store = SPN_DAG_STORE_MEM,
-    .pinned = "P"
-  });
-  env.obs = (spn_path_t) { .root = SPN_PATH_ROOT_STORAGE, .sub = sp_str_lit("P/locked.h") };
-  dag_test_env_create(&env.dag, sp_str_lit("storage/P/locked.h"), sp_str_lit("A"));
-
-  sp_err_t err = execute_observing(t, &env, "pinned");
-  if (err) {
-    return err;
-  }
-
-  spn_path_t path = dag_test_env_rooted(&env.dag, sp_str_lit("files"));
-  spn_dag_file_cache_flush(&env.dag.files, path);
-  sp_str_t hints = sp_zero;
-  sp_must_eq(t, SP_OK, sp_fs_read_at(env.dag.mem, dag_test_at(&env.dag, path), &hints));
-  sp_expect(t, sp_str_contains(hints, sp_fmt(env.dag.mem, " {} O", sp_fmt_uint(SPN_PATH_ROOT_PROJECT)).value));
-  sp_expect(t, !sp_str_contains(hints, sp_str_lit("locked.h")));
-  return SP_OK;
-}
+// @rip pinned: pinned_obs_not_recorded was here

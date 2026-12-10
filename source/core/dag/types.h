@@ -188,7 +188,6 @@ typedef struct {
 } spn_dag_action_cache_t;
 
 typedef struct {
-  spn_dag_digest_t pinned;
   sp_da(spn_dag_obs_t) obs;
 } spn_dag_pathset_t;
 
@@ -279,8 +278,6 @@ typedef enum {
   SPN_DAG_TRACE_CACHE,
   SPN_DAG_TRACE_EXECUTE,
   SPN_DAG_TRACE_COMMIT,
-  SPN_DAG_TRACE_DEFER,
-  SPN_DAG_TRACE_REQUEUE,
   SPN_DAG_TRACE_SETTLE,
 } spn_dag_trace_kind_t;
 

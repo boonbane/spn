@@ -22,7 +22,6 @@ spn_err_t si_on_user_node(const si_dag_ctx_t* c, void* user_data) {
   si_user_node_t* ctx = (si_user_node_t*)user_data;
   spn_user_node_t* node = ctx->node;
   spn_pkg_unit_t* unit = node->unit;
-  const spn_path_roots_t* roots = c->roots;
 
   spn_event_buffer_push(spn.events, (spn_event_t) {
     .kind = SPN_EVENT_SCRIPT_USER_FN,
@@ -30,22 +29,7 @@ spn_err_t si_on_user_node(const si_dag_ctx_t* c, void* user_data) {
     .script_user_fn = { .tag = node->tag }
   });
 
-  si_da_for(node->outputs, it) {
-    spn_user_output_t* out = &node->outputs[it];
-    sp_path_t declared = spn_path_at(roots, out->path);
-    sp_err_t err = SP_OK;
-    switch (out->kind) {
-      case SPN_DAG_ARTIFACT_KIND_FILE:  err = sp_fs_remove_file_at(declared); break;
-      case SPN_DAG_ARTIFACT_KIND_TREE:  err = sp_fs_remove_dir_at(declared); break;
-      case SPN_DAG_ARTIFACT_KIND_VALUE: sp_unreachable_case();
-    }
-    if (err && err != SP_ERR_SYS_NOT_FOUND) {
-      return fail(node, SPN_NODE_FAILURE_REMOVE, out->path);
-    }
-    if (sp_fs_create_parent_at(declared)) {
-      return fail(node, SPN_NODE_FAILURE_CREATE, spn_path_parent(out->path));
-    }
-  }
+  // @rip node-work: declared outputs were deleted from the shared /work here, and their parent directories created
 
   if (ctx->script.occupied) {
     spn_wasm_script_t script = sp_zero;
@@ -63,20 +47,7 @@ spn_err_t si_on_user_node(const si_dag_ctx_t* c, void* user_data) {
     }
   }
 
-  si_da_for(node->outputs, it) {
-    spn_user_output_t* out = &node->outputs[it];
-    sp_path_t target = si_dag_output_at(c, c->produces[it]);
-    sp_path_t declared = spn_path_at(roots, out->path);
-    sp_err_t err = SP_OK;
-    switch (out->kind) {
-      case SPN_DAG_ARTIFACT_KIND_FILE:  err = sp_fs_copy_file_at(declared, target, SP_FS_WRITE_REPLACE); break;
-      case SPN_DAG_ARTIFACT_KIND_TREE:  err = sp_fs_copy_tree_at(declared, target, SP_FS_WRITE_REPLACE); break;
-      case SPN_DAG_ARTIFACT_KIND_VALUE: sp_unreachable_case();
-    }
-    if (err) {
-      return fail(node, err == SP_ERR_SYS_NOT_FOUND ? SPN_NODE_FAILURE_UNPRODUCED : SPN_NODE_FAILURE_COPY, out->path);
-    }
-  }
+  // @rip node-work: declared outputs were copied from the shared /work to their staging paths here
 
   return SPN_OK;
 }

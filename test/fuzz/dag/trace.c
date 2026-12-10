@@ -57,46 +57,6 @@ static sp_da(spn_dag_digest_t) table_digests(sp_mem_t mem, sp_dag_track_table_t 
   return digests;
 }
 
-static bool covered_write(fz_universe_t* u, world_t* w, sp_mem_t mem, u64 at, u64 lo, u64 hi) {
-  sp_da_for(u->actions[at].obs, ot) {
-    fz_obs_t obs = u->actions[at].obs[ot];
-    if (obs.probe) {
-      continue;
-    }
-    s64 producer = u->artifacts[obs.artifact].producer;
-    if (producer < 0 || (u64)producer == at) {
-      continue;
-    }
-    sp_da_for(u->actions[producer].produces, pt) {
-      sp_str_t target = fz_artifact_sim_path(mem, u, u->actions[producer].produces[pt]);
-      sp_da_for(w->sim->events, et) {
-        sp_sim_event_t* event = &w->sim->events[et];
-        if (event->sys > lo && event->sys <= hi && sp_str_equal(event->path, target)) {
-          return true;
-        }
-      }
-    }
-  }
-  return false;
-}
-
-static u64 action_requeues(fz_universe_t* u, world_t* w, sp_mem_t mem, u64 log_start, u64 at) {
-  u64 requeues = 0;
-  s64 prev = -1;
-  for (u64 it = log_start; it < si_da_size(w->log); it++) {
-    if (w->log[it].action != at) {
-      continue;
-    }
-    if (prev >= 0) {
-      if (covered_write(u, w, mem, at, w->log[prev].started, w->log[it].started)) {
-        requeues++;
-      }
-    }
-    prev = (s64)it;
-  }
-  return requeues;
-}
-
 static void reset_discovery(world_t* w) {
   spn_dag_obs_table_init(&w->discovery, w->mem, &w->roots, w->disco_dir);
   sp_dag_track_reset_discovery(&w->track);
@@ -325,7 +285,8 @@ static fz_predict_row_t model_action(world_t* w, fz_universe_t* u, sp_mem_t mem,
     spn_dag_obs_t* fresh_obs = SP_NULLPTR;
     spn_dag_digest_t* fresh_digests = SP_NULLPTR;
     u32 fresh_count = fz_model_obs(mem, u, &w->state, key_bytes, at, &fresh, &fresh_obs, &fresh_digests);
-    row.commit = spn_dag_strong_key(&w->roots, row.weak, spn_dag_pinned_digest(&w->roots, fresh_obs, fresh_count), fresh_obs, fresh_digests, fresh_count);
+    // @rip pinned: the pinned digest of the fresh rows was passed to the strong key here
+    row.commit = spn_dag_strong_key(&w->roots, row.weak, fresh_obs, fresh_digests, fresh_count);
 
     sp_dag_track_slot_t pathset = sp_dag_track_pathset(&w->track, row.weak);
     if (pathset.present && !pathset.sure) {
@@ -346,7 +307,8 @@ static fz_predict_row_t model_action(world_t* w, fz_universe_t* u, sp_mem_t mem,
         spn_dag_obs_t* stored_obs = SP_NULLPTR;
         spn_dag_digest_t* stored_digests = SP_NULLPTR;
         u32 stored_count = fz_model_obs(mem, u, &w->state, key_bytes, at, stored, &stored_obs, &stored_digests);
-        row.key = spn_dag_strong_key(&w->roots, row.weak, spn_dag_pinned_digest(&w->roots, stored_obs, stored_count), stored_obs, stored_digests, stored_count);
+        // @rip pinned: the pinned digest of the stored rows was passed to the strong key here
+        row.key = spn_dag_strong_key(&w->roots, row.weak, stored_obs, stored_digests, stored_count);
       }
     }
   }
@@ -754,15 +716,14 @@ static fz_err_t trace_check_run(sp_mem_t mem, fz_universe_t* u, world_t* w, fz_s
 
   fz_exec_row_t* exec_rows = sp_alloc_n(mem, fz_exec_row_t, actions ? actions : 1);
   sp_da_for(u->actions, at) {
-    u64 requeues = action_requeues(u, w, mem, log_start, at);
-    u64 want = (predict[at].hit ? 0 : 1) + requeues;
+    // @rip sched: the requeues the model expected for this action were added to want here
+    u64 want = predict[at].hit ? 0 : 1;
     bool enough = low.execs[at] >= want;
     bool exact = enough && (fired || low.execs[at] == want);
     exec_rows[at] = (fz_exec_row_t) {
       .action = at,
       .execs = low.execs[at],
       .want = want,
-      .requeues = requeues,
       .miss = !predict[at].hit,
       .ok = exact,
     };

@@ -142,6 +142,7 @@ static spn_err_t instantiate(spn_pkg_unit_t* unit, spn_path_t module, const spn_
 }
 
 spn_err_t spn_wasm_script_open(spn_pkg_unit_t* unit, spn_path_t module, spn_dag_obs_set_t* obs, spn_wasm_script_t* script) {
+  // @rip node-work: still here. /work mounts the package's shared work directory, writable
   sp_fs_create_dir_at(spn_path_at(&unit->units->ctx->roots, unit->paths.work));
   spn_wasm_mounts_t mounts = spn_wasm_mounts(unit);
   return instantiate(unit, module, mounts.dirs, sp_carr_len(mounts.dirs), obs, script);

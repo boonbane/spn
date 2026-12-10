@@ -1942,10 +1942,6 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
           sp_io_write_str(w.io, sp_str_lit("A build action output has no file name"), SP_NULLPTR);
           break;
         }
-        case SPN_ERR_DAG_PINNED_OUTPUT: {
-          sp_tty_fmt(&w, "{.cyan} is declared as a build action output, but it is inside an immutable cache directory", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
-          break;
-        }
         case SPN_ERR_DAG_PATH_KIND: {
           sp_tty_fmt(&w, "{.cyan} is declared as both a file and a directory", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
           break;

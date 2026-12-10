@@ -222,9 +222,9 @@ void fz_journal_check_execs(fz_journal_t* j, const fz_exec_row_t* rows, u64 coun
   sp_mem_t mem = j->mem;
   sp_str_t* items = sp_alloc_n(mem, sp_str_t, count ? count : 1);
   sp_for(it, count) {
-    items[it] = sp_fmt(mem, "{{\"action\":{},\"execs\":{},\"want\":{},\"requeues\":{},\"miss\":{},\"ok\":{}}}",
+    items[it] = sp_fmt(mem, "{{\"action\":{},\"execs\":{},\"want\":{},\"miss\":{},\"ok\":{}}}",
       sp_fmt_uint(rows[it].action), sp_fmt_uint(rows[it].execs), sp_fmt_uint(rows[it].want),
-      sp_fmt_uint(rows[it].requeues), sp_fmt_str(json_bool(rows[it].miss)), sp_fmt_str(json_bool(rows[it].ok))).value;
+      sp_fmt_str(json_bool(rows[it].miss)), sp_fmt_str(json_bool(rows[it].ok))).value;
   }
   emit(j, sp_fmt(mem, "\"ev\":\"check\",\"kind\":\"execs\",\"rows\":{},\"sys\":{}",
     sp_fmt_str(json_list(mem, items, (u32)count)), sp_fmt_uint(sys_now(j))).value);
@@ -323,16 +323,7 @@ void fz_journal_trace_hook(const spn_dag_trace_event_t* event, void* user_data) 
         sp_fmt_uint(action), sp_fmt_str(json_key(mem, event->key)), sp_fmt_str(json_bool(event->hit)), sp_fmt_uint(sys)).value);
       break;
     }
-    case SPN_DAG_TRACE_DEFER: {
-      emit(j, sp_fmt(mem, "\"ev\":\"dag.defer\",\"action\":{},\"producer\":{},\"sys\":{}",
-        sp_fmt_uint(action), sp_fmt_uint(event->producer.index), sp_fmt_uint(sys)).value);
-      break;
-    }
-    case SPN_DAG_TRACE_REQUEUE: {
-      emit(j, sp_fmt(mem, "\"ev\":\"dag.requeue\",\"action\":{},\"producer\":{},\"sys\":{}",
-        sp_fmt_uint(action), sp_fmt_uint(event->producer.index), sp_fmt_uint(sys)).value);
-      break;
-    }
+    // @rip sched: dag.defer and dag.requeue were journalled here
     case SPN_DAG_TRACE_SETTLE: {
       emit(j, sp_fmt(mem, "\"ev\":\"dag.settle\",\"action\":{},\"artifact\":{},\"digest\":\"{}\",\"skipped\":{},\"sys\":{}",
         sp_fmt_uint(action), sp_fmt_uint(event->producer.index), sp_fmt_str(json_key(mem, event->key)),

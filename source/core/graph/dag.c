@@ -487,7 +487,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     }
 
     if (toolchain->cc.driver == SPN_CC_DRIVER_ZIG) {
-      sp_assert(!spn_path_pinned(g->roots, toolchain->cc.cache));
+      // @rip pinned: asserted here that the zig cache directory is not under a pinned root
 
       spn_cc_link_t stub_link = {
         .kind = link->cc.kind,

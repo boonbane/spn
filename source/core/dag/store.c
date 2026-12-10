@@ -220,13 +220,11 @@ static bool parse_obs_row(sp_str_t* cursor, spn_dag_obs_t* out) {
   return true;
 }
 
-#define obs_version '8'
+#define obs_version '9'
 
-static spn_err_t write_obs(sp_io_writer_t* io, sp_mem_t mem, const spn_dag_pathset_t* set) {
+static spn_err_t write_obs(sp_io_writer_t* io, const spn_dag_pathset_t* set) {
   spn_try(write_header(io, obs_version));
-  if (sp_fmt_io(io, "{}\n", sp_fmt_str(spn_dag_digest_hex(mem, set->pinned)))) {
-    return SPN_ERR_DAG_STORE_WRITE;
-  }
+  // @rip pinned: the digest of the pinned rows was written as the first line here
   sp_da_for(set->obs, it) {
     spn_try(write_obs_row(io, set->obs + it));
   }
@@ -238,12 +236,7 @@ static bool parse_obs(sp_str_t content, spn_dag_pathset_t* set) {
   if (!row_header(&cursor, obs_version)) {
     return false;
   }
-  if (!row_digest(&cursor, &set->pinned)) {
-    return false;
-  }
-  if (!row_lit(&cursor, '\n')) {
-    return false;
-  }
+  // @rip pinned: the digest of the pinned rows was read from the first line here
   while (cursor.len) {
     spn_dag_obs_t obs = sp_zero;
     if (!parse_obs_row(&cursor, &obs)) {
@@ -291,7 +284,7 @@ static void save_obs(spn_dag_obs_table_t* d, spn_dag_digest_t key, const spn_dag
 
   sp_io_dyn_mem_writer_t sink = sp_zero;
   sp_io_dyn_mem_writer_init(s.mem, &sink);
-  if (!write_obs(&sink.base, s.mem, set)) {
+  if (!write_obs(&sink.base, set)) {
     sp_fs_write_at(entry_at(d->roots, d->dir, s.mem, key), sp_io_dyn_mem_writer_as_str(&sink), SP_FS_WRITE_REPLACE, sp_sys_default_file_perms);
     if (d->stats) {
       sp_atomic_u32_add(&d->stats->cache_writes, 1, SP_ATOMIC_RELAXED);
@@ -464,17 +457,8 @@ void spn_dag_observe(spn_dag_obs_set_t* set, spn_dag_obs_t obs) {
 
 spn_dag_pathset_t spn_dag_obs_set_put(spn_dag_obs_set_t* set, spn_dag_digest_t weak) {
   spn_dag_obs_table_t* d = set->table;
-  spn_dag_digest_t pinned = spn_dag_pinned_digest(d->roots, set->rows, (u32)sp_da_size(set->rows));
-  u64 kept = 0;
-  sp_da_for(set->rows, it) {
-    if (!spn_path_pinned(d->roots, set->rows[it].path)) {
-      set->rows[kept++] = set->rows[it];
-    }
-  }
-  if (kept < sp_da_size(set->rows)) {
-    sp_da_head(set->rows)->size = kept;
-  }
-  spn_dag_pathset_t stored = { .pinned = pinned, .obs = set->rows };
+  // @rip pinned: rows under pinned roots were folded into a digest and dropped from the stored set here
+  spn_dag_pathset_t stored = { .obs = set->rows };
   set->rows = SP_NULLPTR;
 
   sp_mutex_lock(&d->mutex);

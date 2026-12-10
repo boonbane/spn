@@ -36,7 +36,6 @@ sp_hash_t spn_path_hash(spn_path_t path);
 sp_hash_t spn_path_on_hash(void* key, u64 size);
 bool spn_path_on_compare(void* a, void* b, u64 size);
 spn_path_root_set_t spn_path_root_mask(spn_path_root_t root);
-bool spn_path_pinned(const spn_path_roots_t* roots, spn_path_t path);
 
 spn_path_t spn_path_from_id(spn_dir_id_t id);
 spn_path_t spn_path(sp_mem_t mem, spn_dir_id_t id, const c8* sub);

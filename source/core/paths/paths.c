@@ -335,15 +335,6 @@ spn_path_root_set_t spn_path_root_mask(spn_path_root_t root) {
   return 1u << root;
 }
 
-bool spn_path_pinned(const spn_path_roots_t* roots, spn_path_t path) {
-  sp_da_for(roots->pinned, it) {
-    if (spn_path_within(roots->pinned[it], path).within) {
-      return true;
-    }
-  }
-  return false;
-}
-
 spn_path_t spn_path_from_id(spn_dir_id_t id) {
   switch (id) {
     case SPN_DIR_ID_PKG: return (spn_path_t) { SPN_PATH_ROOT_STORAGE,   sp_str_lit("pkg") };

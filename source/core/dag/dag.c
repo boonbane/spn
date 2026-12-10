@@ -146,9 +146,7 @@ spn_err_t spn_dag_action_add_output(spn_dag_t* g, spn_dag_id_t action_id, spn_da
   }
   if (!spn_path_empty(artifact->path)) {
     sp_assert(artifact->path.root != SPN_PATH_ROOT_NONE);
-    if (spn_path_pinned(g->roots, artifact->path)) {
-      return SPN_ERR_DAG_PINNED_OUTPUT;
-    }
+    // @rip pinned: an output declared under a pinned root was rejected here
   }
   if (sp_str_empty(artifact->name)) {
     artifact->name = sp_fs_get_name(artifact->path.sub);
@@ -331,11 +329,8 @@ spn_dag_digest_t spn_dag_weak_key(const spn_dag_t* g, const spn_dag_artifact_sta
 
   spn_digest_ctx_t ctx = sp_zero;
   spn_digest_init(&ctx);
-  spn_dag_hash_str(&ctx, sp_str_lit("spn.dag.action.v6"));
-  spn_dag_hash_u64(&ctx, sp_da_size(g->roots->pinned));
-  sp_da_for(g->roots->pinned, it) {
-    spn_dag_hash_path(&ctx, g->roots, g->roots->pinned[it]);
-  }
+  spn_dag_hash_str(&ctx, sp_str_lit("spn.dag.action.v7"));
+  // @rip pinned: the list of pinned roots was hashed into every weak key here
   spn_dag_hash_digest(&ctx, action->identity);
 
   spn_dag_hash_u64(&ctx, sp_da_size(action->consumes));
@@ -363,45 +358,18 @@ static void hash_located_row(spn_digest_ctx_t* ctx, const spn_path_roots_t* root
   spn_dag_hash_str(ctx, obs->filter);
 }
 
-static void hash_rooted_row(spn_digest_ctx_t* ctx, const spn_dag_obs_t* obs) {
-  spn_dag_hash_u8(ctx, (u8)obs->kind);
-  spn_dag_hash_u8(ctx, (u8)obs->path.root);
-  spn_dag_hash_str(ctx, obs->path.sub);
-  spn_dag_hash_str(ctx, obs->filter);
-}
-
-spn_dag_digest_t spn_dag_strong_key(const spn_path_roots_t* roots, spn_dag_digest_t weak, spn_dag_digest_t pinned, const spn_dag_obs_t* obs, const spn_dag_digest_t* digests, u32 count) {
+spn_dag_digest_t spn_dag_strong_key(const spn_path_roots_t* roots, spn_dag_digest_t weak, const spn_dag_obs_t* obs, const spn_dag_digest_t* digests, u32 count) {
   spn_digest_ctx_t ctx = sp_zero;
   spn_digest_init(&ctx);
-  spn_dag_hash_str(&ctx, sp_str_lit("spn.dag.strong.v9"));
+  spn_dag_hash_str(&ctx, sp_str_lit("spn.dag.strong.v10"));
   spn_dag_hash_digest(&ctx, weak);
-  spn_dag_hash_digest(&ctx, pinned);
+  // @rip pinned: the digest of the pinned rows was hashed here
   spn_dag_hash_u64(&ctx, count);
   sp_for(it, count) {
     hash_located_row(&ctx, roots, &obs[it]);
     spn_dag_hash_digest(&ctx, digests[it]);
   }
 
-  return spn_dag_hash_final(&ctx);
-}
-
-spn_dag_digest_t spn_dag_pinned_digest(const spn_path_roots_t* roots, const spn_dag_obs_t* obs, u32 count) {
-  u64 rows = 0;
-  sp_for(it, count) {
-    if (spn_path_pinned(roots, obs[it].path)) {
-      rows++;
-    }
-  }
-
-  spn_digest_ctx_t ctx = sp_zero;
-  spn_digest_init(&ctx);
-  spn_dag_hash_str(&ctx, sp_str_lit("spn.dag.pinned.v1"));
-  spn_dag_hash_u64(&ctx, rows);
-  sp_for(it, count) {
-    if (spn_path_pinned(roots, obs[it].path)) {
-      hash_rooted_row(&ctx, &obs[it]);
-    }
-  }
   return spn_dag_hash_final(&ctx);
 }
 
