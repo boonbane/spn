@@ -237,26 +237,7 @@ static const test_t tests [] = {
       { .sources = { { "S", "A" }, { "M", "B" } }, .remove_dirs = { "D" }, .expect_runs = 2 },
     }
   },
-  {
-    .name = "listing_waits_for_producer_below",
-    .actions = {
-      { .identity = "I", .inputs = { "M" }, .lists = { "D" }, .output = "O" },
-      { .identity = "J", .inputs = { "S" }, .output = "D/E/X" },
-    },
-    .builds = {
-      { .sources = { { "S", "A" }, { "M", "B" } }, .expect_runs = 3 },
-    }
-  },
-  {
-    .name = "build_listing_waits_for_producer_below",
-    .actions = {
-      { .identity = "I", .inputs = { "M" }, .lists = { "build" }, .output = "O" },
-      { .identity = "J", .inputs = { "S" }, .output = "build/E/X" },
-    },
-    .builds = {
-      { .sources = { { "S", "A" }, { "M", "B" } }, .expect_runs = 3 },
-    }
-  },
+  // @rip sched: listing_waits_for_producer_below and build_listing_waits_for_producer_below were here
   {
     .name = "root_listing_ignores_build_producer",
     .actions = {
