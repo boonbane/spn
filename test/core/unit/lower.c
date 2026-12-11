@@ -127,23 +127,7 @@ static const test_t tests [] = {
       { NODE_PUBLISH_FILE, .consumes = { "libA.a" }, .produces = { "build/debug/store/P/lib/libA.a" } },
     },
   },
-  {
-    .name = "user_node_outputs_order_the_package_compiles",
-    .graph.pkgs = {
-      {
-        .name = "P",
-        .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "main.c" } } },
-        .nodes = { { .tag = "N", .outputs = { "g/x.h" } } },
-      },
-    },
-    .roots = { { "A", SPN_TARGET_KIND_EXE } },
-    .actions = {
-      { NODE_USER, .produces = { "build/debug/.spn/P/g/x.h" } },
-      { NODE_COMPILE, .consumes = { "main.c" }, .orders = { "build/debug/.spn/P/g/x.h" }, .produces = { "main.c.o", "log.txt" } },
-      { NODE_LINK, .consumes = { "main.c.o" }, .produces = { "A", "log.txt" } },
-      { NODE_PUBLISH_FILE, .consumes = { "A" }, .produces = { "build/debug/store/P/bin/A" } },
-    },
-  },
+  // @rip node-outputs: user_node_outputs_order_the_package_compiles was here
   {
     .name = "shared_file_links_its_stub",
     .graph.pkgs = {

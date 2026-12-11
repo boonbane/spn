@@ -759,26 +759,12 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
     }
   }
 
-  if (root) {
-    si_da_for_value(root->pkg.manifest->stage, copy) {
-      spn_user_output_t* from = SP_NULLPTR;
-      sp_da_for(root->user_nodes, nt) {
-        si_da_for_ptr(root->user_nodes[nt].outputs, output) {
-          if (sp_str_equal(output->sub, copy.sub)) {
-            from = output;
-          }
-        }
-      }
-      if (!from) {
-        return spn_err_emit(u->ctx, (spn_err_union_t) {
-          .kind = SPN_ERR_STAGE_UNPRODUCED,
-          .dag = { .path = copy.sub },
-        });
-      }
-      spn_path_t to = spn_path_join(u->mem, spn_path_from_root(SPN_PATH_ROOT_PROJECT), copy.to);
-      si_da_push(u->mem, plan->stages, ((spn_stage_plan_t) { .from = from, .to = to }));
-      si_da_push(u->mem, plan->claims, ((spn_dag_claim_t) { .path = to, .kind = from->kind }));
-    }
+  // @rip node-outputs: a [stage] entry was matched to the declared output of the same name here, planned as a copy into the project, and its destination claimed
+  if (root && !si_da_empty(root->pkg.manifest->stage)) {
+    return spn_err_emit(u->ctx, (spn_err_union_t) {
+      .kind = SPN_ERR_STAGE_UNPRODUCED,
+      .dag = { .path = root->pkg.manifest->stage[0].sub },
+    });
   }
   return SPN_OK;
 }

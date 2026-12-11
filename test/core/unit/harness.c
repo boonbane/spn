@@ -431,25 +431,13 @@ si_pkg_info_t* units_manifest(units_t* u, const c8* pkg) {
   return (si_pkg_info_t*)units_resolved(u, pkg)->manifest;
 }
 
-static void add_nodes(units_t* u, spn_pkg_unit_t* unit, const graph_pkg_t* spec) {
-  sp_mem_t mem = u->mem;
+static void add_nodes(spn_pkg_unit_t* unit, const graph_pkg_t* spec) {
   sp_carr_for(spec->nodes, nt) {
     const graph_node_t* node = &spec->nodes[nt];
     if (!node->tag) {
       break;
     }
     spn_user_node_t made = { .unit = unit, .tag = sp_cstr_as_str(node->tag) };
-    sp_carr_for(node->outputs, ot) {
-      if (!node->outputs[ot]) {
-        break;
-      }
-      sp_str_t sub = sp_cstr_as_str(node->outputs[ot]);
-      si_da_push(mem, made.outputs, ((spn_user_output_t) {
-        .sub = sub,
-        .kind = SPN_DAG_ARTIFACT_KIND_FILE,
-        .path = spn_path_join(mem, unit->paths.work, sub),
-      }));
-    }
     sp_da_push(unit->user_nodes, made);
   }
 }
@@ -458,7 +446,7 @@ spn_err_t units_add_package(units_t* u, const c8* pkg, spn_pkg_unit_t** unit) {
   bool known = sp_om_has(u->units.packages, ((spn_pkg_unit_id_t) { .pkg = pkg_id(pkg), .build = u->session.builds.program->id }));
   spn_try(si_add_package_unit(&u->units, u->session.builds.program, units_resolved(u, pkg), unit));
   if (!known) {
-    add_nodes(u, *unit, pkg_spec(u, pkg));
+    add_nodes(*unit, pkg_spec(u, pkg));
   }
   return SPN_OK;
 }

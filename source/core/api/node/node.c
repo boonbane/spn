@@ -9,9 +9,6 @@
 #include "unit/types.h"
 
 #include "event/event.h"
-#include "external/wasm/wasi.h"
-#include "external/wasm/wasm.h"
-#include "paths/paths.h"
 #include "unit/unit.h"
 #include "intern/intern.h"
 
@@ -40,48 +37,10 @@ spn_node_t* spn_add_node(spn_config_t* config, const c8* tag) {
   return out;
 }
 
-static spn_err_t add_output(spn_node_t* node, spn_root_t root, sp_str_t sub, spn_dag_artifact_kind_t kind) {
-  spn_user_node_t* info = spn_node_deref(node->ref);
-  spn_pkg_unit_t* unit = node->ref.pkg;
-  if (spn_path_check_relative(sub)) {
-    return SPN_ERR_PATH_NOT_NORMAL;
-  }
-  spn_wasm_mounts_t mounts = spn_wasm_mounts(unit);
-  const spn_wasi_mount_t* mount = SP_NULLPTR;
-  sp_carr_for(mounts.dirs, it) {
-    if (spn_wasi_root(it) == root) {
-      mount = &mounts.dirs[it];
-    }
-  }
-  if (!mount) {
-    return SPN_ERR_PATH_NOT_MOUNTED;
-  }
-  if (!mount->writable) {
-    return SPN_ERR_OUTPUT_OUTSIDE;
-  }
-  if (sp_str_empty(sub)) {
-    return SPN_ERR_OUTPUT_IS_ROOT;
-  }
-  si_da_push(unit->units->mem, info->outputs, ((spn_user_output_t) {
-    .sub = sp_str_copy(spn.mem, sub),
-    .kind = kind,
-    .path = spn_path_join(spn.mem, mount->host, sub),
-  }));
-  return SPN_OK;
-}
-
-spn_err_t spn_node_add_output(spn_node_t* node, spn_root_t root, const c8* sub) {
-  return add_output(node, root, sp_cstr_as_str(sub), SPN_DAG_ARTIFACT_KIND_FILE);
-}
-
-spn_err_t spn_node_add_output_dir(spn_node_t* node, spn_root_t root, const c8* sub) {
-  return add_output(node, root, sp_cstr_as_str(sub), SPN_DAG_ARTIFACT_KIND_TREE);
-}
+// @rip node-outputs: spn_node_add_output and spn_node_add_output_dir were here; a node declared the paths it would write under a writable root
 
 spn_err_t spn_node_link(spn_node_t* from, spn_node_t* to) {
-  if (si_da_empty(spn_node_deref(from->ref)->outputs)) {
-    return SPN_ERR_NODE_NO_OUTPUTS;
-  }
+  // @rip node-outputs: a link from a node that had declared no outputs was refused here
   spn_user_node_t* info = spn_node_deref(to->ref);
   si_da_push(to->ref.pkg->units->mem, info->deps, from->ref);
   return SPN_OK;

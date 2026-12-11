@@ -159,12 +159,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
   spn_dag_id_t libc = build_ids->libc;
 
   si_da(spn_dag_id_t) needs = sp_zero;
-  si_dag_pkg_ids_t* pkg_ids = si_om_get(b->ids.packages, unit->pkg);
-  sp_assert(pkg_ids);
-
-  si_da_for(pkg_ids->outputs, it) {
-    si_da_push(mem, needs, pkg_ids->outputs[it]);
-  }
+  // @rip node-outputs: every declared output of the package's nodes was pushed here, to order the compiles after the nodes
   si_da_for_value(unit->includes, include) {
     si_dag_pkg_ids_t* dep = si_om_get(b->ids.packages, include);
     sp_assert(dep);
@@ -697,65 +692,13 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
     spn_try(spn_dag_action_add_output(g, action, ctx->share));
   }
 
-  si_da_for_value(plan->nodes, node) {
-    spn_pkg_unit_t* pkg = node->unit;
-    spn_dag_id_t script = sp_zero;
-    if (!sp_str_empty(node->fn)) {
-      spn_dag_target_ids_t* ids = sp_ht_getp(b->ids.targets, pkg->metaprogram);
-      sp_assert(ids);
-      script = ids->link;
-    }
-
-    spn_digest_ctx_t digest = sp_zero;
-    spn_digest_init(&digest);
-    spn_dag_hash_str(&digest, sp_str_lit("spn.build.user.v12"));
-    spn_dag_hash_str(&digest, pkg->pkg.manifest->name.str);
-    spn_dag_hash_u64(&digest, pkg->fingerprint);
-    hash_pin(&digest, &pkg->pin);
-    spn_dag_hash_str(&digest, node->tag);
-    spn_dag_hash_str(&digest, node->fn);
-    spn_dag_hash_u64(&digest, si_da_size(node->outputs));
-    si_da_for(node->outputs, ot) {
-      spn_dag_hash_str(&digest, node->outputs[ot].sub);
-      spn_dag_hash_u64(&digest, node->outputs[ot].kind);
-    }
-
-    si_user_node_t* ctx = sp_alloc_type(b->mem, si_user_node_t);
-    *ctx = (si_user_node_t) {
-      .node = node,
-      .subject = pkg_unit_subject(pkg),
-      .script = script,
-    };
-    spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
-      .kind = SPN_DAG_ACTION_DISCOVERED,
-      .identity = spn_dag_hash_final(&digest),
-      .execute = si_on_user_node,
-      .user_data = ctx,
-    });
-
-    if (script.occupied) {
-      spn_dag_action_add_input(g, action, script);
-    }
-    si_da_for(node->deps, jt) {
-      spn_user_node_t* dep = spn_node_deref(node->deps[jt]);
-      si_da_for(dep->outputs, ot) {
-        spn_dag_action_add_input(g, action, spn_dag_add_path(g, dep->outputs[ot].path, dep->outputs[ot].kind));
-      }
-    }
-    si_dag_pkg_ids_t* ids = si_om_get(b->ids.packages, pkg);
-    sp_assert(ids);
-    si_da_for(node->outputs, ot) {
-      spn_user_output_t* out = &node->outputs[ot];
-      spn_dag_id_t output = spn_dag_add_path(g, out->path, out->kind);
-      spn_err_t err = spn_dag_action_add_output(g, action, output);
-      if (err) {
-        return spn_err_emit(b->session->ctx, (spn_err_union_t) {
-          .kind = err,
-          .dag = { .path = spn_path_str(g->roots, b->session->ctx->events->mem, out->path) },
-        });
-      }
-      si_da_push(b->mem, ids->outputs, output);
-    }
+  // @rip node-outputs: a node's action was built here: keyed on its tag, its function and its declared outputs, consuming its script and the declared outputs of the nodes linked to it. The new node action gets built here
+  if (!si_da_empty(plan->nodes)) {
+    spn_user_node_t* node = plan->nodes[0];
+    return spn_err_emit(b->session->ctx, spn_err_about((spn_err_union_t) {
+      .kind = SPN_ERR_NODE_NO_OUTPUTS,
+      .wasm = { .error = node->tag },
+    }, node->unit->pkg.manifest->name.str));
   }
 
   si_da_for_value(plan->targets, target) {
@@ -784,13 +727,7 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
   si_da_for_value(plan->claims, claim) {
     spn_dag_add_claim(g, claim);
   }
-  si_da_for_value(plan->stages, stage) {
-    si_da_push(b->mem, b->stages.checkout, ((spn_dag_stage_t) {
-      .key = stage.to.sub,
-      .to = stage.to,
-      .artifact = spn_dag_add_path(g, stage.from->path, stage.from->kind),
-    }));
-  }
+  // @rip node-outputs: a planned [stage] copy became a checkout row here, sourced from the declared output it named
   si_da_for_value(plan->closures, closure) {
     sp_str_t key = closure.exe.target->target->info->name.str;
     spn_dag_target_ids_t* exe = sp_ht_getp(b->ids.targets, closure.exe.target);

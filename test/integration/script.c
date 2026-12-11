@@ -3,7 +3,7 @@
 static const command_test_t graphs [] = {
   { .name = "basic_node", .project = "test/integration/fixtures/script/basic_node", .args = { "build" } },
   { .name = "tree_output", .project = "test/integration/fixtures/script/tree_output", .args = { "build" } },
-  { .name = "output_parent", .project = "test/integration/fixtures/script/output_parent", .args = { "build" } },
+  // @rip node-outputs: output_parent was here
   { .name = "diamond_deps", .project = "test/integration/fixtures/script/diamond_deps", .args = { "build" } },
   { .name = "multi_output", .project = "test/integration/fixtures/script/multi_output", .args = { "build" } },
   { .name = "node_linking", .project = "test/integration/fixtures/script/node_linking", .args = { "build" } },
@@ -517,15 +517,7 @@ static const command_test_t rejections [] = {
   { .name = "handle_kind", .project = "test/integration/fixtures/script/handle_kind", .args = { "build" } },
   { .name = "name_separator_node", .project = "test/integration/fixtures/script/name_separator_node", .args = { "build" } },
   { .name = "node_fn_without_build_script", .project = "test/integration/fixtures/script/node_fn_without_build_script", .args = { "build" } },
-  { .name = "link_no_outputs", .project = "test/integration/fixtures/script/link_no_outputs", .args = { "build" } },
-  { .name = "node_output_source", .project = "test/integration/fixtures/script/node_output_source", .args = { "build" } },
-  { .name = "node_output_manifest", .project = "test/integration/fixtures/script/node_output_manifest", .args = { "build" } },
-  { .name = "node_output_unnamed", .project = "test/integration/fixtures/script/node_output_unnamed", .args = { "build" } },
-  { .name = "node_output_not_root", .project = "test/integration/fixtures/script/node_output_not_root", .args = { "build" } },
-  { .name = "node_output_escape", .project = "test/integration/fixtures/script/node_output_escape", .args = { "build" } },
-  { .name = "node_output_absolute", .project = "test/integration/fixtures/script/node_output_absolute", .args = { "build" } },
-  { .name = "node_output_drive", .project = "test/integration/fixtures/script/node_output_drive", .args = { "build" } },
-  { .name = "node_output_backslash", .project = "test/integration/fixtures/script/node_output_backslash", .args = { "build" } },
+  // @rip node-outputs: link_no_outputs and node_output_{source,manifest,unnamed,not_root,escape,absolute,drive,backslash} were here
   { .name = "fmt_missing_arg", .project = "test/integration/fixtures/script/fmt_missing_arg", .args = { "build" } },
   { .name = "fmt_bad_placeholder", .project = "test/integration/fixtures/script/fmt_bad_placeholder", .args = { "build" } },
   { .name = "fmt_null_passed_on", .project = "test/integration/fixtures/script/fmt_null_passed_on", .args = { "build" } },
@@ -538,9 +530,9 @@ sp_test_each(script, rejection, command_test_t, rejections) {
 }
 
 static const command_test_t failures [] = {
-  { .name = "nested_output", .project = "test/integration/fixtures/script/nested_output", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_DAG_NESTED_OUTPUT } },
+  // @rip node-outputs: nested_output was here
   { .name = "configure_error", .project = "test/integration/fixtures/script/configure_error", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_WASM_SCRIPT_ERROR } },
-  { .name = "propagated_error", .project = "test/integration/fixtures/script/propagated_error", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_NODE_NO_OUTPUTS } },
+  { .name = "propagated_error", .project = "test/integration/fixtures/script/propagated_error", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_NODE_NO_SCRIPT } },
   { .name = "missing_node_fn", .project = "test/integration/fixtures/script/missing_node_fn", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_WASM_EXPORT_NOT_FOUND } },
 };
 

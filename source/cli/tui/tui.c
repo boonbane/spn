@@ -1713,23 +1713,7 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
           break;
         }
         case SPN_ERR_NODE_NO_OUTPUTS: {
-          sp_tty_fmt(&w, "Build script {.cyan} linked from a node that has declared no outputs", sp_fmt_str(contextual_path(mem, event->err.wasm.path)));
-          break;
-        }
-        case SPN_ERR_PATH_NOT_NORMAL: {
-          sp_tty_fmt(&w, "Build script {.cyan} used a path that is absolute, contains a backslash, or has '.', '..', or empty components, or a component that is a drive letter; a path is relative to its root", sp_fmt_str(contextual_path(mem, event->err.wasm.path)));
-          break;
-        }
-        case SPN_ERR_PATH_NOT_MOUNTED: {
-          sp_tty_fmt(&w, "Build script {.cyan} used a root that is not mounted; the roots are the three that {.yellow} hands out", sp_fmt_str(contextual_path(mem, event->err.wasm.path)), sp_fmt_cstr("spn_get_root_*"));
-          break;
-        }
-        case SPN_ERR_OUTPUT_OUTSIDE: {
-          sp_tty_fmt(&w, "Build script {.cyan} declared an output that is not under the work root", sp_fmt_str(contextual_path(mem, event->err.wasm.path)));
-          break;
-        }
-        case SPN_ERR_OUTPUT_IS_ROOT: {
-          sp_tty_fmt(&w, "Build script {.cyan} declared an output that names the work root instead of a path under it", sp_fmt_str(contextual_path(mem, event->err.wasm.path)));
+          sp_tty_fmt(&w, "Node {.yellow} has no outputs, and a node without outputs is not built", sp_fmt_str(event->err.wasm.error));
           break;
         }
         case SPN_ERR_STR_NULL: {

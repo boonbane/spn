@@ -90,24 +90,12 @@ typedef struct {
   u32 index;
 } spn_node_ref_t;
 
-typedef struct {
-  sp_str_t sub;
-  spn_dag_artifact_kind_t kind;
-  spn_path_t path;
-} spn_user_output_t;
-
 struct spn_user_node_t {
   spn_pkg_unit_t* unit;
   sp_str_t tag;
   sp_str_t fn;
-  si_da(spn_user_output_t) outputs;
   si_da(spn_node_ref_t) deps;
 };
-
-typedef struct {
-  spn_user_output_t* from;
-  spn_path_t to;
-} spn_stage_plan_t;
 
 typedef struct {
   si_da(spn_pkg_unit_t*) pkgs;
@@ -115,7 +103,6 @@ typedef struct {
   si_da(spn_publish_plan_t) publishes;
   si_da(spn_user_node_t*) nodes;
   si_da(spn_stage_closure_t) closures;
-  si_da(spn_stage_plan_t) stages;
   si_da(spn_dag_claim_t) claims;
 } spn_build_plan_t;
 
