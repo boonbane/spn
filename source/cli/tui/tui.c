@@ -655,10 +655,6 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
           sp_tty_fmt(&w, "{.cyan} could not be created before node {} ran", sp_fmt_str(path), sp_fmt_str(tag));
           break;
         }
-        case SPN_NODE_FAILURE_STRAY: {
-          sp_tty_fmt(&w, "{.cyan} was written by node {}, which may only write under the work root", sp_fmt_str(path), sp_fmt_str(tag));
-          break;
-        }
         case SPN_NODE_FAILURE_UNPRODUCED: {
           sp_tty_fmt(&w, "{.cyan} was declared as an output of node {} but was not produced", sp_fmt_str(path), sp_fmt_str(tag));
           break;

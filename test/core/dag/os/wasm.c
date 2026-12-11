@@ -50,22 +50,7 @@ static const test_t tests [] = {
     .name = "open_write",
     .ops = { { WASM_EMIT_OPEN_WRITE, "O" } }
   },
-  {
-    .name = "write_then_read",
-    .ops = {
-      { WASM_EMIT_OPEN_WRITE, "O" },
-      { WASM_EMIT_CLOSE },
-      { WASM_EMIT_OPEN_READ, "O" },
-    }
-  },
-  {
-    .name = "write_then_read_alias",
-    .ops = {
-      { WASM_EMIT_OPEN_WRITE, "O" },
-      { WASM_EMIT_CLOSE },
-      { WASM_EMIT_OPEN_READ, "./O" },
-    }
-  },
+  // @rip wasi-writes: write_then_read and write_then_read_alias were here
   {
     .name = "stat_file",
     .files = { { "work/H" } },
@@ -112,41 +97,7 @@ static const test_t tests [] = {
     },
     .expect = { .obs = { { .path = "source/H" }, { .path = "manifest/H" } } }
   },
-  {
-    .name = "rename_then_read",
-    .ops = {
-      { WASM_EMIT_OPEN_WRITE, "T" },
-      { WASM_EMIT_CLOSE },
-      { WASM_EMIT_RENAME, "T", .to = "O" },
-      { WASM_EMIT_OPEN_READ, "O" },
-    }
-  },
-  {
-    .name = "mkdir_then_stat",
-    .ops = {
-      { WASM_EMIT_MKDIR, "D" },
-      { WASM_EMIT_STAT, "D" },
-    }
-  },
-  {
-    .name = "unlink_then_stat",
-    .files = { { "work/H" } },
-    .ops = {
-      { WASM_EMIT_UNLINK, "H" },
-      { WASM_EMIT_STAT, "H" },
-    },
-    .expect = { .rc = WASI_ENOENT }
-  },
-  {
-    .name = "rmdir_then_stat",
-    .files = { { "work/D/H" } },
-    .ops = {
-      { WASM_EMIT_UNLINK, "D/H" },
-      { WASM_EMIT_RMDIR, "D" },
-      { WASM_EMIT_STAT, "D" },
-    },
-    .expect = { .rc = WASI_ENOENT }
-  },
+  // @rip wasi-writes: rename_then_read, mkdir_then_stat, unlink_then_stat and rmdir_then_stat were here
   {
     .name = "escape",
     .ops = { { WASM_EMIT_OPEN_READ, "../H" } },

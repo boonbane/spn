@@ -258,7 +258,7 @@
     }
   },
   "definitions": {
-    "node_failure": { "enum": ["remove", "create", "stray", "unproduced", "copy"] },
+    "node_failure": { "enum": ["remove", "create", "unproduced", "copy"] },
     "publish_root": { "enum": ["include", "share"] },
     "file_lock": { "enum": ["repo", "toolchain"] },
     "sweep": {

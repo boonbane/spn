@@ -8,10 +8,6 @@
 #define SPN_WASI_OP_FD_READDIR 2
 #define SPN_WASI_OP_FD_CLOSE 3
 #define SPN_WASI_OP_FD_RENUMBER 4
-#define SPN_WASI_OP_PATH_CREATE_DIRECTORY 5
-#define SPN_WASI_OP_PATH_RENAME 6
-#define SPN_WASI_OP_PATH_UNLINK_FILE 7
-#define SPN_WASI_OP_PATH_REMOVE_DIRECTORY 8
 
 #define SPN_WASI_ERRNO_NOENT 44
 #define SPN_WASI_ERRNO_NOTDIR 54
@@ -32,7 +28,6 @@ struct spn_wasi_t {
   const spn_path_roots_t* roots;
   sp_da(spn_wasi_mount_t) mounts;
   sp_ht(u32, sp_str_t) dirs;
-  sp_ht(spn_path_t, u8) writes;
   spn_dag_obs_set_t* obs;
 };
 
@@ -82,16 +77,6 @@ static void wasi_push_obs(spn_wasi_t* w, spn_dag_obs_kind_t kind, spn_path_t hos
   wasi_push(w, kind, host, sp_str_lit(""));
 }
 
-static bool wasi_written(spn_wasi_t* w, spn_path_t host) {
-  return sp_ht_getp(w->writes, host) != SP_NULLPTR;
-}
-
-static void wasi_record_write(spn_wasi_t* w, spn_path_t host) {
-  if (!wasi_written(w, host)) {
-    sp_ht_insert(w->writes, spn_path_copy(w->mem, host), (u8)true);
-  }
-}
-
 static bool wasi_error_absent(u16 error) {
   return error == SPN_WASI_ERRNO_NOENT || error == SPN_WASI_ERRNO_NOTDIR;
 }
@@ -117,11 +102,9 @@ static void wasi_on_open(spn_wasi_t* w, u32 fd, const c8* path, u32 path_len, u1
 
   wasi_track_dir(w, new_fd, guest);
 
+  // @rip wasi-writes: an open that could write had its path recorded here, and a path so recorded made no row when it was later opened, statted or listed
   bool write = (oflags & (SPN_WASI_OFLAGS_CREAT | SPN_WASI_OFLAGS_TRUNC)) || (rights & SPN_WASI_RIGHTS_FD_WRITE);
-  if (write) {
-    wasi_record_write(w, host);
-  }
-  else if (!(oflags & SPN_WASI_OFLAGS_DIRECTORY) && !wasi_written(w, host)) {
+  if (!write && !(oflags & SPN_WASI_OFLAGS_DIRECTORY)) {
     wasi_push_obs(w, SPN_DAG_OBS_FILE, host);
   }
 
@@ -135,7 +118,7 @@ static void wasi_on_stat(spn_wasi_t* w, u32 fd, const c8* path, u32 path_len, u1
 
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   spn_path_t host = sp_zero;
-  if (wasi_resolve(w, s.mem, wasi_guest_path(w, s.mem, fd, path, path_len), &host) && !wasi_written(w, host)) {
+  if (wasi_resolve(w, s.mem, wasi_guest_path(w, s.mem, fd, path, path_len), &host)) {
     wasi_push_obs(w, error ? SPN_DAG_OBS_ABSENT : SPN_DAG_OBS_FILE, host);
   }
   sp_mem_end_scratch(s);
@@ -153,21 +136,8 @@ static void wasi_on_readdir(spn_wasi_t* w, u32 fd, u16 error) {
 
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   spn_path_t host = sp_zero;
-  if (wasi_resolve(w, s.mem, *guest, &host) && !wasi_written(w, host)) {
+  if (wasi_resolve(w, s.mem, *guest, &host)) {
     wasi_push_obs(w, SPN_DAG_OBS_ENUMERATION, host);
-  }
-  sp_mem_end_scratch(s);
-}
-
-static void wasi_on_mutate(spn_wasi_t* w, u32 fd, const c8* path, u32 path_len, u16 error) {
-  if (error) {
-    return;
-  }
-
-  sp_mem_arena_marker_t s = sp_mem_begin_scratch();
-  spn_path_t host = sp_zero;
-  if (wasi_resolve(w, s.mem, wasi_guest_path(w, s.mem, fd, path, path_len), &host)) {
-    wasi_record_write(w, host);
   }
   sp_mem_end_scratch(s);
 }
@@ -217,13 +187,7 @@ static void wasi_hook(wasm_exec_env_t exec_env, s32 op, u32 fd, const c8* path, 
       wasi_on_renumber(w, fd, new_fd, error);
       break;
     }
-    case SPN_WASI_OP_PATH_CREATE_DIRECTORY:
-    case SPN_WASI_OP_PATH_RENAME:
-    case SPN_WASI_OP_PATH_UNLINK_FILE:
-    case SPN_WASI_OP_PATH_REMOVE_DIRECTORY: {
-      wasi_on_mutate(w, fd, path, path_len, error);
-      break;
-    }
+    // @rip wasi-writes: ops 5 to 8 (create_directory, rename, unlink_file, remove_directory) had the path they changed recorded here; the hook still sends them
   }
 }
 
@@ -243,8 +207,6 @@ spn_wasi_t* spn_wasi_new(sp_mem_t mem, const spn_path_roots_t* roots, const spn_
   w->obs = obs;
   sp_da_init(mem, w->mounts);
   sp_ht_init(mem, w->dirs);
-  sp_ht_init(mem, w->writes);
-  sp_ht_set_fns(w->writes, spn_path_on_hash, spn_path_on_compare);
 
   sp_for(it, count) {
     sp_da_push(w->mounts, ((spn_wasi_mount_t) {
@@ -260,20 +222,4 @@ spn_wasi_t* spn_wasi_new(sp_mem_t mem, const spn_path_roots_t* roots, const spn_
 
 void spn_wasi_bind(spn_wasi_t* w, wasm_module_inst_t instance) {
   wasm_runtime_set_custom_data(instance, w);
-}
-
-bool spn_wasi_stray_write(spn_wasi_t* w, spn_path_t* path) {
-  sp_ht_for_kv(w->writes, it) {
-    bool allowed = false;
-    sp_da_for(w->mounts, mt) {
-      if (w->mounts[mt].writable && spn_path_within(w->mounts[mt].host, *it.key).within) {
-        allowed = true;
-      }
-    }
-    if (!allowed) {
-      *path = *it.key;
-      return true;
-    }
-  }
-  return false;
 }
