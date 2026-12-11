@@ -656,11 +656,11 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
         .path = staged,
       },
     };
-    si_da_push(u->mem, plan->claims, ((spn_dag_claim_t) { .path = staged, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
+    si_da_push(u->mem, plan->claims, ((spn_plan_claim_t) { .path = staged, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
     spn_path_t dir = spn_path_parent(closure.exe.path);
     if (!sp_str_empty(exe->emit.link.pdb)) {
       closure.exe.pdb = spn_path_join(u->mem, dir, exe->emit.link.pdb);
-      si_da_push(u->mem, plan->claims, ((spn_dag_claim_t) { .path = closure.exe.pdb, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
+      si_da_push(u->mem, plan->claims, ((spn_plan_claim_t) { .path = closure.exe.pdb, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
     }
     si_closure_it_t it = si_closure_it(scratch, SI_CLOSURE_CHASE_SHARED);
     si_closure_it_push(&it, exe);
@@ -693,9 +693,9 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
       }
       if (!owner) {
         si_ht_insert(scratch, claimed.libs, entry.path, lib);
-        si_da_push(u->mem, plan->claims, ((spn_dag_claim_t) { .path = entry.path, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
+        si_da_push(u->mem, plan->claims, ((spn_plan_claim_t) { .path = entry.path, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
         if (!spn_path_empty(entry.pdb)) {
-          si_da_push(u->mem, plan->claims, ((spn_dag_claim_t) { .path = entry.pdb, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
+          si_da_push(u->mem, plan->claims, ((spn_plan_claim_t) { .path = entry.pdb, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
         }
       }
       si_da_push(u->mem, closure.libs, entry);
@@ -753,7 +753,7 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
           });
         }
         si_ht_insert(scratch, claimed.files, path, file);
-        si_da_push(u->mem, plan->claims, ((spn_dag_claim_t) { .path = path, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
+        si_da_push(u->mem, plan->claims, ((spn_plan_claim_t) { .path = path, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
       }
       si_da_push(u->mem, closure->files, ((spn_stage_file_t) { .source = file, .path = path }));
     }

@@ -24,9 +24,9 @@
 #include "unit/unit.h"
 
 static void claim_spn_files(sp_mem_t mem, spn_project_t* project, spn_build_plan_t* plan) {
-  si_da_push(mem, plan->claims, ((spn_dag_claim_t) { .path = spn_path_project_compile_commands(), .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
-  si_da_push(mem, plan->claims, ((spn_dag_claim_t) { .path = project->paths.lock, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
-  si_da_push(mem, plan->claims, ((spn_dag_claim_t) { .path = spn_path_project_staged(), .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
+  si_da_push(mem, plan->claims, ((spn_plan_claim_t) { .path = spn_path_project_compile_commands(), .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
+  si_da_push(mem, plan->claims, ((spn_plan_claim_t) { .path = project->paths.lock, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
+  si_da_push(mem, plan->claims, ((spn_plan_claim_t) { .path = spn_path_project_staged(), .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
 }
 
 static spn_err_t stage_rows(sp_mem_t scratch, spn_dag_build_t* b, si_da(spn_dag_stage_t) stages, si_da(spn_stage_t)* rows) {

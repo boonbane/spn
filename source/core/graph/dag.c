@@ -724,9 +724,7 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
     }
   }
 
-  si_da_for_value(plan->claims, claim) {
-    spn_dag_add_claim(g, claim);
-  }
+  // @rip claims: plan->claims was fed to the graph here; nothing consumes it now
   // @rip node-outputs: a planned [stage] copy became a checkout row here, sourced from the declared output it named
   si_da_for_value(plan->closures, closure) {
     sp_str_t key = closure.exe.target->target->info->name.str;

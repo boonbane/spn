@@ -209,38 +209,7 @@ static const rebuild_test_t rebuilds [] = {
       },
     },
   },
-  {
-    .name = "source_glob",
-    .project = "test/integration/fixtures/stage/glob",
-    .first.args = { "build" },
-    .rebuilds = {
-      {
-        .command = {
-          .args = { "build" },
-          .expect = { .rc = 1, .err = SPN_ERR_STAGE_OVERLAP },
-        },
-      },
-    },
-  },
-  {
-    .name = "observed_hit",
-    .project = "test/integration/fixtures/stage/observed_hit",
-    .copy = { "gen", "spn.staged.toml" },
-    .first.args = { "build" },
-    .rebuilds = {
-      {
-        .change.moves = { { .from = "spn.staged.toml", .to = "spn.toml" } },
-        .command = {
-          .args = { "build" },
-          .expect = {
-            .rc = 1,
-            .err = SPN_ERR_STAGE_OBSERVED,
-            .events = { { .event = SPN_EVENT_TARGET_BUILD_PASSED, .absent = true } },
-          },
-        },
-      },
-    },
-  },
+  // @rip claims: source_glob and observed_hit were here
 };
 
 sp_test_each(stage, rebuilds, rebuild_test_t, rebuilds) {
@@ -287,9 +256,8 @@ typedef struct {
 
 static const failure_t failures [] = {
   { .name = "unproduced", .err = SPN_ERR_STAGE_UNPRODUCED },
-  { .name = "observed_node", .err = SPN_ERR_STAGE_OBSERVED },
-  { .name = "observed_header", .copy = "gen", .err = SPN_ERR_STAGE_OBSERVED },
   // @rip node-outputs: overlap, observed_commands and list_staged were here
+  // @rip claims: observed_node and observed_header were here
   { .name = "collision", .copy = "gen", .err = SPN_ERR_STAGE_COLLISION },
 };
 
