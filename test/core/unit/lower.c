@@ -275,9 +275,9 @@ static const test_t tests [] = {
 
 typedef struct {
   node_t kind;
-  sp_da(sp_str_t) consumes;
-  sp_da(sp_str_t) orders;
-  sp_da(sp_str_t) produces;
+  si_da(sp_str_t) consumes;
+  si_da(sp_str_t) orders;
+  si_da(sp_str_t) produces;
 } lowered_t;
 
 typedef struct {
@@ -336,57 +336,54 @@ static sp_str_t label(const spn_dag_t* g, spn_dag_id_t id) {
 }
 
 
-static void push_labels(sp_mem_t mem, const spn_dag_t* g, sp_da(sp_str_t)* labels, sp_da(spn_dag_id_t) ids) {
-  sp_da_for(ids, it) {
-    sp_da_push(*labels, label(g, ids[it]));
+static void push_labels(sp_mem_t mem, const spn_dag_t* g, si_da(sp_str_t)* labels, si_da(spn_dag_id_t) ids) {
+  si_da_for(ids, it) {
+    si_da_push(mem, *labels, label(g, ids[it]));
   }
 }
 
-static sp_da(lowered_t) lower_graph(sp_mem_t mem, const spn_dag_t* g) {
+static si_da(lowered_t) lower_graph(sp_mem_t mem, const spn_dag_t* g) {
   sp_ht(spn_dag_id_t, u8) rsps = SP_NULLPTR;
   sp_ht_init(mem, rsps);
-  sp_da_for(g->actions, it) {
+  si_da_for(g->actions, it) {
     const spn_dag_action_t* action = &g->actions[it];
     if (classify(action->execute) == NODE_RSP) {
       sp_ht_insert(rsps, action->produces[0], (u8)true);
     }
   }
 
-  sp_da(lowered_t) lowered = sp_da_new(mem, lowered_t);
-  sp_da_for(g->actions, it) {
+  si_da(lowered_t) lowered = sp_zero;
+  si_da_for(g->actions, it) {
     const spn_dag_action_t* action = &g->actions[it];
     node_t kind = classify(action->execute);
     if (kind == NODE_RSP || kind == NODE_STDINC) {
       continue;
     }
     lowered_t row = { .kind = kind };
-    sp_da_init(mem, row.consumes);
-    sp_da_init(mem, row.orders);
-    sp_da_init(mem, row.produces);
-    sp_da_for(action->consumes, ct) {
+    si_da_for(action->consumes, ct) {
       if (sp_ht_getp(rsps, action->consumes[ct])) {
         continue;
       }
-      sp_da_push(row.consumes, label(g, action->consumes[ct]));
+      si_da_push(mem, row.consumes, label(g, action->consumes[ct]));
     }
     push_labels(mem, g, &row.orders, action->orders);
     push_labels(mem, g, &row.produces, action->produces);
-    sp_da_push(lowered, row);
+    si_da_push(mem, lowered, row);
   }
   return lowered;
 }
 
-static sp_str_t render_labels(sp_mem_t mem, sp_da(sp_str_t) labels) {
+static sp_str_t render_labels(sp_mem_t mem, si_da(sp_str_t) labels) {
   sp_str_t rendered = sp_str_lit("");
-  sp_da_for(labels, it) {
+  si_da_for(labels, it) {
     rendered = sp_fmt(mem, "{}{}{}", sp_fmt_str(rendered), sp_fmt_cstr(it ? ", " : ""), sp_fmt_str(labels[it])).value;
   }
   return rendered;
 }
 
-static sp_str_t render_lowered(sp_mem_t mem, sp_da(lowered_t) lowered) {
+static sp_str_t render_lowered(sp_mem_t mem, si_da(lowered_t) lowered) {
   sp_str_t rendered = sp_str_lit("");
-  sp_da_for(lowered, it) {
+  si_da_for(lowered, it) {
     rendered = sp_fmt(mem, "{}\n  {}: [{}] +[{}] -> [{}]",
       sp_fmt_str(rendered),
       sp_fmt_cstr(node_name(lowered[it].kind)),
@@ -397,9 +394,9 @@ static sp_str_t render_lowered(sp_mem_t mem, sp_da(lowered_t) lowered) {
   return rendered;
 }
 
-static const lowered_t* find_unique(sp_da(lowered_t) lowered, node_t kind) {
+static const lowered_t* find_unique(si_da(lowered_t) lowered, node_t kind) {
   const lowered_t* found = SP_NULLPTR;
-  sp_da_for(lowered, it) {
+  si_da_for(lowered, it) {
     if (lowered[it].kind != kind) {
       continue;
     }
@@ -411,7 +408,7 @@ static const lowered_t* find_unique(sp_da(lowered_t) lowered, node_t kind) {
   return found;
 }
 
-static sp_str_t resolve_label(sp_da(lowered_t) lowered, const c8* expect) {
+static sp_str_t resolve_label(si_da(lowered_t) lowered, const c8* expect) {
   sp_str_t str = sp_cstr_as_str(expect);
   if (!sp_str_starts_with(str, sp_str_lit("@"))) {
     return str;
@@ -419,27 +416,27 @@ static sp_str_t resolve_label(sp_da(lowered_t) lowered, const c8* expect) {
   sp_for(kind, NODE_RSP + 1) {
     if (sp_str_equal_cstr(sp_str_suffix(str, str.len - 1), node_name((node_t)kind))) {
       const lowered_t* action = find_unique(lowered, (node_t)kind);
-      return action && !sp_da_empty(action->produces) ? action->produces[0] : sp_str_lit("");
+      return action && !si_da_empty(action->produces) ? action->produces[0] : sp_str_lit("");
     }
   }
   return sp_str_lit("");
 }
 
-static const lowered_t* find_action(sp_da(lowered_t) lowered, const action_t* expect) {
+static const lowered_t* find_action(si_da(lowered_t) lowered, const action_t* expect) {
   if (!expect->produces[0]) {
     return find_unique(lowered, expect->kind);
   }
-  sp_da_for(lowered, it) {
-    if (lowered[it].kind == expect->kind && !sp_da_empty(lowered[it].produces) && sp_str_ends_with(lowered[it].produces[0], sp_cstr_as_str(expect->produces[0]))) {
+  si_da_for(lowered, it) {
+    if (lowered[it].kind == expect->kind && !si_da_empty(lowered[it].produces) && sp_str_ends_with(lowered[it].produces[0], sp_cstr_as_str(expect->produces[0]))) {
       return &lowered[it];
     }
   }
   return SP_NULLPTR;
 }
 
-static sp_err_t expect_labels(sp_test_t* t, sp_da(lowered_t) lowered, const c8* field, sp_da(sp_str_t) actual, const c8* const* expect, u32 count) {
+static sp_err_t expect_labels(sp_test_t* t, si_da(lowered_t) lowered, const c8* field, si_da(sp_str_t) actual, const c8* const* expect, u32 count) {
   sp_test_kv_c(t, "field", field);
-  sp_must_eq(t, count, (u32)sp_da_size(actual));
+  sp_must_eq(t, count, (u32)si_da_size(actual));
   bool* used = sp_alloc_n(sp_test_arena(t), bool, count ? count : 1);
   sp_mem_zero(used, sizeof(bool) * count);
   sp_for(et, count) {
@@ -447,7 +444,7 @@ static sp_err_t expect_labels(sp_test_t* t, sp_da(lowered_t) lowered, const c8* 
     sp_test_kv(t, "label", wanted);
     sp_must(t, !sp_str_empty(wanted));
     u32 matches = 0;
-    sp_da_for(actual, at) {
+    si_da_for(actual, at) {
       if (!used[at] && sp_str_ends_with(actual[at], wanted)) {
         used[at] = true;
         matches++;
@@ -473,12 +470,12 @@ sp_test_each(unit_lower, graph, test_t, tests, .setup = spn_test_ctx_setup, .tea
   sp_must_eq(t, SPN_OK, si_dag_build_lower(b, &u->plan));
   sp_must_eq(t, SPN_OK, spn_dag_validate(b->graph).err);
 
-  sp_da(lowered_t) lowered = lower_graph(mem, b->graph);
+  si_da(lowered_t) lowered = lower_graph(mem, b->graph);
   sp_str_t graph = render_lowered(mem, lowered);
   sp_test_kv(t, "graph", graph);
   u32 expected = 0;
   sp_carr_detect_len(it->actions, expected, it->actions[expected].kind);
-  sp_must_eq(t, expected, (u32)sp_da_size(lowered));
+  sp_must_eq(t, expected, (u32)si_da_size(lowered));
 
   sp_for(at, expected) {
     const action_t* expect = &it->actions[at];

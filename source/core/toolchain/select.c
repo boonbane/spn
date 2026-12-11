@@ -30,9 +30,9 @@ static bool usable(const spn_toolchain_info_t* toolchain) {
   return toolchain->support.kind != SPN_TOOLCHAIN_SUPPORT_NONE;
 }
 
-static sp_da(spn_triple_t) triples(sp_mem_t mem, sp_da(spn_toolchain_row_t) rows) {
+static sp_da(spn_triple_t) triples(sp_mem_t mem, si_da(spn_toolchain_row_t) rows) {
   sp_da(spn_triple_t) out = sp_da_new(mem, spn_triple_t);
-  sp_da_for(rows, it) {
+  si_da_for(rows, it) {
     sp_da_push(out, rows[it].triple);
   }
   return out;

@@ -2478,7 +2478,7 @@ static void log_event(spn_tui_t* tui, spn_event_t* event) {
   const spn_event_info_t* info = &spn_event_info[event->kind];
   if (info->severity < SPN_EVENT_SEVERITY_ERROR && info->verbosity > tui->verbosity) {
     if (event->kind == SPN_EVENT_USER_LOG) {
-      sp_da_push(tui->buffered_logs, ((spn_tui_buffered_log_t) {
+      si_da_push(tui->mem, tui->buffered_logs, ((spn_tui_buffered_log_t) {
         .pkg = sp_str_copy(tui->mem, event->pkg),
         .message = sp_str_copy(tui->mem, event->user_log.message),
       }));
@@ -2500,11 +2500,11 @@ static void log_event(spn_tui_t* tui, spn_event_t* event) {
   }
 
   if (info->severity >= SPN_EVENT_SEVERITY_ERROR) {
-    sp_da_for(tui->buffered_logs, it) {
+    si_da_for(tui->buffered_logs, it) {
       spn_tui_buffered_log_t* log = &tui->buffered_logs[it];
       write_event(tty, sp_str_lit(""), sp_fmt_style_green, log->pkg, log->message);
     }
-    sp_da_clear(tui->buffered_logs);
+    si_da_clear(tui->buffered_logs);
 
     sp_str_t detail = render_event_detail(tui, mem, event);
     if (info->severity == SPN_EVENT_SEVERITY_FATAL) {
@@ -2680,7 +2680,7 @@ static void write_line(spn_tui_line_writer_t* writer, sp_str_t line) {
 }
 
 static void complete_line(spn_tui_line_writer_t* writer) {
-  sp_str_t line = sp_str_trim_right(sp_str(writer->partial, sp_da_size(writer->partial)));
+  sp_str_t line = sp_str_trim_right(sp_str(writer->partial, si_da_size(writer->partial)));
 
   if (sp_str_empty(line)) {
     writer->deferred_blanks++;
@@ -2692,7 +2692,7 @@ static void complete_line(spn_tui_line_writer_t* writer) {
     write_line(writer, line);
   }
 
-  sp_da_clear(writer->partial);
+  si_da_clear(writer->partial);
 }
 
 static sp_err_t on_write(sp_io_writer_t* w, const void* ptr, u64 size, u64* bytes_written) {
@@ -2704,7 +2704,7 @@ static sp_err_t on_write(sp_io_writer_t* w, const void* ptr, u64 size, u64* byte
     if (c == '\n') {
       complete_line(writer);
     } else {
-      sp_da_push(writer->partial, c);
+      si_da_push(writer->mem, writer->partial, c);
     }
   }
 
@@ -2715,7 +2715,7 @@ static sp_err_t on_write(sp_io_writer_t* w, const void* ptr, u64 size, u64* byte
 }
 
 static void flush_writer(spn_tui_line_writer_t* writer) {
-  if (!sp_da_empty(writer->partial)) {
+  if (!si_da_empty(writer->partial)) {
     complete_line(writer);
   }
   writer->deferred_blanks = 0;
@@ -2763,16 +2763,15 @@ void spn_tui_init(spn_tui_t* tui, spn_tui_desc_t desc) {
   tui->writer = (spn_tui_line_writer_t) {
     .base.write = on_write,
     .downstream = tui->err->io,
+    .mem = tui->mem,
   };
   tui->journal = (sp_tty_t) {
     .io = &tui->writer.base,
     .color = tui->err->color,
   };
-  sp_da_init(tui->mem, tui->writer.partial);
   sp_str_ht_init(tui->mem, tui->seen_url);
   sp_str_ht_init(tui->mem, tui->seen_fetch);
   sp_ht_init(tui->mem, tui->seen_unit);
-  sp_da_init(tui->mem, tui->buffered_logs);
   sp_ht_init(tui->mem, tui->thread_ids);
 }
 

@@ -262,14 +262,14 @@ static spn_dag_diag_t settle_tree(si_dag_action_handle_t* a, const spn_dag_artif
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   spn_dag_diag_t diag = sp_zero;
 
-  sp_da(spn_dag_action_output_t) entries = sp_zero;
+  si_da(spn_dag_action_output_t) entries = sp_zero;
   spn_err_t err = spn_dag_tree_entries(run->store, digest, s.mem, &entries);
   if (err) {
     diag = diag_at(a, err, artifact, artifact->path);
     goto done;
   }
-  spn_path_t* paths = sp_alloc_n(s.mem, spn_path_t, sp_da_size(entries) ? sp_da_size(entries) : 1);
-  sp_da_for(entries, it) {
+  spn_path_t* paths = sp_alloc_n(s.mem, spn_path_t, si_da_size(entries) ? si_da_size(entries) : 1);
+  si_da_for(entries, it) {
     paths[it] = spn_path_join(s.mem, artifact->path, entries[it].name);
     spn_dag_store_touch(run->store, entries[it].digest);
   }
@@ -277,14 +277,14 @@ static spn_dag_diag_t settle_tree(si_dag_action_handle_t* a, const spn_dag_artif
   sp_path_t dir = spn_path_at(g->roots, artifact->path);
   sp_sys_file_meta_t meta = sp_zero;
   bool exists = !sp_sys_get_path_metadata_s(dir.dir, dir.sub, &meta) && meta.kind == SP_FS_KIND_DIR;
-  sp_da(extra_entry_t) extra = sp_da_new(s.mem, extra_entry_t);
-  sp_da(u32) stale = sp_da_new(s.mem, u32);
+  si_da(extra_entry_t) extra = sp_zero;
+  si_da(u32) stale = sp_zero;
   if (exists) {
     sp_str_ht(bool) keep_files = SP_NULLPTR;
     sp_str_ht(bool) keep_dirs = SP_NULLPTR;
     sp_str_ht_init(s.mem, keep_files);
     sp_str_ht_init(s.mem, keep_dirs);
-    sp_da_for(entries, it) {
+    si_da_for(entries, it) {
       sp_str_ht_insert(keep_files, entries[it].name, true);
       sp_str_t parent = entries[it].name;
       for (s32 sep = sp_str_find_c8_reverse(parent, '/'); sep != SP_STR_NO_MATCH; sep = sp_str_find_c8_reverse(parent, '/')) {
@@ -307,7 +307,7 @@ static spn_dag_diag_t settle_tree(si_dag_action_handle_t* a, const spn_dag_artif
       if (entry.kind == SP_FS_KIND_DIR) {
         sp_fs_it_skip(&walk);
       }
-      sp_da_push(extra, ((extra_entry_t) { .rel = sp_str_copy(s.mem, entry.path), .kind = entry.kind }));
+      si_da_push(s.mem, extra, ((extra_entry_t) { .rel = sp_str_copy(s.mem, entry.path), .kind = entry.kind }));
     }
     sp_fs_it_deinit(&walk);
     sp_fs_close_dir(handle);
@@ -315,9 +315,9 @@ static spn_dag_diag_t settle_tree(si_dag_action_handle_t* a, const spn_dag_artif
       diag = diag_at(a, SPN_ERR_DAG_STORE_READ, artifact, artifact->path);
       goto done;
     }
-    sp_da_for(entries, it) {
+    si_da_for(entries, it) {
       if (!is_target_settled(run, paths[it], entries[it].digest)) {
-        sp_da_push(stale, (u32)it);
+        si_da_push(s.mem, stale, (u32)it);
       }
     }
   }
@@ -326,17 +326,17 @@ static spn_dag_diag_t settle_tree(si_dag_action_handle_t* a, const spn_dag_artif
       diag = diag_at(a, SPN_ERR_DAG_STORE_WRITE, artifact, artifact->path);
       goto done;
     }
-    sp_da_for(entries, it) {
-      sp_da_push(stale, (u32)it);
+    si_da_for(entries, it) {
+      si_da_push(s.mem, stale, (u32)it);
     }
   }
 
-  if (exists && sp_da_empty(stale) && sp_da_empty(extra)) {
+  if (exists && si_da_empty(stale) && si_da_empty(extra)) {
     goto done;
   }
   // @rip sched: wrote was set here, when a declared tree had to be changed on disk
 
-  sp_da_for(extra, it) {
+  si_da_for(extra, it) {
     spn_path_t path = spn_path_join(s.mem, artifact->path, extra[it].rel);
     sp_path_t at = spn_path_at(g->roots, path);
     sp_err_t removed = extra[it].kind == SP_FS_KIND_DIR ? sp_fs_remove_dir_at(at) : sp_fs_remove_file_at(at);
@@ -347,7 +347,7 @@ static spn_dag_diag_t settle_tree(si_dag_action_handle_t* a, const spn_dag_artif
     spn_dag_file_cache_invalidate(run->files, path);
   }
 
-  sp_da_for(stale, it) {
+  si_da_for(stale, it) {
     spn_dag_action_output_t* entry = &entries[stale[it]];
     err = materialize_target(run, paths[stale[it]], entry->name, entry->digest);
     if (err) {
@@ -365,7 +365,7 @@ static spn_dag_diag_t settle(si_dag_action_handle_t* a) {
   const spn_dag_action_t* action = a->action;
   spn_dag_run_t* run = a->run;
   // @rip sched: wrote was reset here; it decided whether a reader that started earlier ran again
-  sp_da_for(action->produces, it) {
+  si_da_for(action->produces, it) {
     const spn_dag_artifact_t* artifact = spn_dag_find_artifact(run->g, action->produces[it]);
     spn_dag_artifact_state_t* produced = artifact_state(run, artifact->id);
     spn_dag_store_touch(run->store, produced->digest);
@@ -413,9 +413,9 @@ static bool try_restore(si_dag_action_handle_t* a, spn_dag_digest_t key) {
   const spn_dag_action_t* action = a->action;
   spn_dag_action_entry_t entry = sp_zero;
   bool present = spn_dag_action_cache_get(run->cache, key, &entry);
-  bool hit = present && sp_da_size(entry.outputs) == sp_da_size(action->produces);
+  bool hit = present && si_da_size(entry.outputs) == si_da_size(action->produces);
   if (hit) {
-    sp_da_for(entry.outputs, it) {
+    si_da_for(entry.outputs, it) {
       if (!sp_str_equal(entry.outputs[it].name, spn_dag_find_artifact(run->g, action->produces[it])->name)) {
         hit = false;
         break;
@@ -423,7 +423,7 @@ static bool try_restore(si_dag_action_handle_t* a, spn_dag_digest_t key) {
     }
   }
   if (hit) {
-    sp_da_for(entry.outputs, it) {
+    si_da_for(entry.outputs, it) {
       artifact_state(run, action->produces[it])->digest = entry.outputs[it].digest;
     }
     hit = !settle(a).err;
@@ -454,18 +454,18 @@ static bool obs_equal(const spn_dag_obs_t* a, const spn_dag_obs_t* b) {
   return a->kind == b->kind && spn_path_equal(a->path, b->path) && sp_str_equal(a->filter, b->filter);
 }
 
-void spn_dag_obs_canonicalize(sp_da(spn_dag_obs_t) obs) {
-  if (sp_da_empty(obs)) {
+void spn_dag_obs_canonicalize(si_da(spn_dag_obs_t) obs) {
+  if (si_da_empty(obs)) {
     return;
   }
-  sp_da_sort(obs, obs_order);
+  si_da_sort(obs, obs_order);
   u64 w = 1;
-  for (u64 r = 1; r < sp_da_size(obs); r++) {
+  for (u64 r = 1; r < si_da_size(obs); r++) {
     if (!obs_equal(&obs[r], &obs[w - 1])) {
       obs[w++] = obs[r];
     }
   }
-  sp_da_head(obs)->size = w;
+  si_da_head(obs)->size = w;
 }
 
 static s32 member_order(const void* a, const void* b) {
@@ -485,7 +485,7 @@ static spn_err_t membership_digest(sp_path_t dir, sp_str_t filter, spn_dag_diges
     }
   }
 
-  sp_da(sp_fs_dir_entry_t) members = sp_da_new(s.mem, sp_fs_dir_entry_t);
+  si_da(sp_fs_dir_entry_t) members = sp_zero;
   sp_sys_dir_t handle = sp_zero;
   if (!sp_fs_open_dir_at(dir, &handle)) {
     SP_ALIGNED u8 buf [SP_SYS_DIR_MIN_BUF];
@@ -495,7 +495,7 @@ static spn_err_t membership_digest(sp_path_t dir, sp_str_t filter, spn_dag_diges
       if (entry.kind != SP_FS_KIND_DIR && glob && !sp_glob_match(glob, entry.name)) {
         continue;
       }
-      sp_da_push(members, ((sp_fs_dir_entry_t) { .name = sp_str_copy(s.mem, entry.name), .kind = entry.kind }));
+      si_da_push(s.mem, members, ((sp_fs_dir_entry_t) { .name = sp_str_copy(s.mem, entry.name), .kind = entry.kind }));
     }
     sp_fs_dir_it_close(&it);
     sp_fs_close_dir(handle);
@@ -504,13 +504,13 @@ static spn_err_t membership_digest(sp_path_t dir, sp_str_t filter, spn_dag_diges
       goto done;
     }
   }
-  sp_da_sort(members, member_order);
+  si_da_sort(members, member_order);
 
   spn_digest_ctx_t ctx = sp_zero;
   spn_digest_init(&ctx);
   spn_dag_hash_str(&ctx, sp_str_lit("spn.dag.enum.v1"));
-  spn_dag_hash_u64(&ctx, sp_da_size(members));
-  sp_da_for(members, it) {
+  spn_dag_hash_u64(&ctx, si_da_size(members));
+  si_da_for(members, it) {
     spn_dag_hash_str(&ctx, members[it].name);
     spn_dag_hash_u8(&ctx, (u8)members[it].kind);
   }
@@ -552,7 +552,7 @@ static spn_err_t resolve_one(spn_dag_file_cache_t* files, const spn_dag_obs_t* o
 static bool strong_key(si_dag_action_handle_t* a, const spn_dag_pathset_t* set, spn_dag_digest_t* strong) {
   spn_dag_run_t* run = a->run;
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
-  u32 count = (u32)sp_da_size(set->obs);
+  u32 count = (u32)si_da_size(set->obs);
   spn_dag_digest_t* digests = sp_alloc_n(s.mem, spn_dag_digest_t, count);
   bool resolved = true;
   sp_for(it, count) {
@@ -572,14 +572,14 @@ static void record(si_dag_action_handle_t* a, spn_dag_digest_t key) {
   const spn_dag_action_t* action = a->action;
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
 
-  sp_da(spn_dag_action_output_t) outputs = sp_da_new(s.mem, spn_dag_action_output_t);
-  sp_da_for(action->produces, it) {
-    sp_da_push(outputs, ((spn_dag_action_output_t) {
+  si_da(spn_dag_action_output_t) outputs = sp_zero;
+  si_da_for(action->produces, it) {
+    si_da_push(s.mem, outputs, ((spn_dag_action_output_t) {
       .name = spn_dag_find_artifact(a->run->g, action->produces[it])->name,
       .digest = spn_dag_run_artifact(a->run, action->produces[it])->digest
     }));
   }
-  spn_dag_action_cache_put(a->run->cache, key, outputs, (u32)sp_da_size(outputs));
+  spn_dag_action_cache_put(a->run->cache, key, outputs, (u32)si_da_size(outputs));
 
   sp_mem_end_scratch(s);
 }
@@ -589,7 +589,7 @@ spn_path_t si_dag_resolve_input(const si_dag_ctx_t* c, spn_dag_id_t id) {
 }
 
 spn_path_t si_dag_resolve_output(const si_dag_ctx_t* c, spn_dag_id_t id) {
-  sp_da_for(c->produces, it) {
+  si_da_for(c->produces, it) {
     if (c->produces[it].index == id.index) {
       return c->handle->outputs[it];
     }
@@ -624,8 +624,8 @@ static spn_err_t execute_attempt(sp_mem_t mem, si_dag_action_handle_t* attempt, 
   const spn_dag_t* g = run->g;
   const spn_dag_action_t* action = attempt->action;
 
-  attempt->outputs = sp_alloc_n(mem, spn_path_t, sp_da_size(action->produces));
-  sp_da_for(action->produces, it) {
+  attempt->outputs = sp_alloc_n(mem, spn_path_t, si_da_size(action->produces));
+  si_da_for(action->produces, it) {
     const spn_dag_artifact_t* artifact = spn_dag_find_artifact(g, action->produces[it]);
     attempt->outputs[it] = spn_path_join(mem, staging, artifact->name);
     if (artifact->kind == SPN_DAG_ARTIFACT_KIND_TREE) {
@@ -652,7 +652,7 @@ static spn_err_t execute_attempt(sp_mem_t mem, si_dag_action_handle_t* attempt, 
     spn_dag_obs_canonicalize(obs->rows);
   }
 
-  sp_da_for(action->produces, it) {
+  si_da_for(action->produces, it) {
     const spn_dag_artifact_t* artifact = spn_dag_find_artifact(g, action->produces[it]);
     sp_path_t output = spn_path_at(g->roots, attempt->outputs[it]);
     err = SPN_ERR_DAG_MISSING_OUTPUT;
@@ -703,7 +703,7 @@ typedef struct {
 
 static void sched_init(sched_t* s, sp_mem_t mem, const spn_dag_run_t* run) {
   const spn_dag_t* g = run->g;
-  u64 n = sp_da_size(g->actions);
+  u64 n = si_da_size(g->actions);
   *s = (sched_t) {
     .run = run,
     .slots = sp_alloc_n(mem, slot_t, n ? n : 1),
@@ -711,15 +711,15 @@ static void sched_init(sched_t* s, sp_mem_t mem, const spn_dag_run_t* run) {
 
   // @rip sched: declared output paths were indexed here (by_path, below) so an observed row could find its producer
 
-  sp_da_for(g->actions, ai) {
+  si_da_for(g->actions, ai) {
     const spn_dag_action_t* action = &g->actions[ai];
     slot_t* slot = &s->slots[ai];
-    sp_da_for(action->consumes, ci) {
+    si_da_for(action->consumes, ci) {
       if (!spn_dag_digest_valid(spn_dag_run_artifact(run, action->consumes[ci])->digest)) {
         slot->pending++;
       }
     }
-    sp_da_for(action->orders, oi) {
+    si_da_for(action->orders, oi) {
       if (!spn_dag_digest_valid(spn_dag_run_artifact(run, action->orders[oi])->digest)) {
         slot->pending++;
       }
@@ -735,9 +735,9 @@ static void sched_finish(sched_t* s, sp_mem_t mem, spn_dag_id_t action) {
   s->completed++;
 
   const spn_dag_action_t* finished = spn_dag_find_action(g, action);
-  sp_da_for(finished->produces, pi) {
+  si_da_for(finished->produces, pi) {
     const spn_dag_artifact_t* produced = spn_dag_find_artifact(g, finished->produces[pi]);
-    sp_da_for(produced->consumers, cj) {
+    si_da_for(produced->consumers, cj) {
       slot_t* consumer = &s->slots[produced->consumers[cj].index];
       if (consumer->pending) {
         consumer->pending--;
@@ -777,7 +777,7 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
     return err;
   }
 
-  sp_da_for(g->artifacts, it) {
+  si_da_for(g->artifacts, it) {
     const spn_dag_artifact_t* artifact = &g->artifacts[it];
     switch (artifact->kind) {
       case SPN_DAG_ARTIFACT_KIND_VALUE: {
@@ -803,7 +803,7 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
     }
   }
 
-  u64 n = sp_da_size(g->actions);
+  u64 n = si_da_size(g->actions);
   sp_atomic_s32_store(&run->progress.total, (s32)n, SP_ATOMIC_SEQ_CST);
   sp_atomic_s32_store(&run->progress.completed, 0, SP_ATOMIC_SEQ_CST);
   sp_atomic_s32_store(&run->progress.hits, 0, SP_ATOMIC_SEQ_CST);
@@ -820,16 +820,16 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
   sched_init(&state->sched, mem, run);
 
   u64 outputs = 0;
-  sp_da_for(g->actions, ai) {
-    outputs += sp_da_size(g->actions[ai].produces);
+  si_da_for(g->actions, ai) {
+    outputs += si_da_size(g->actions[ai].produces);
   }
   spn_dag_digest_t* digests = sp_alloc_n(mem, spn_dag_digest_t, outputs);
-  sp_da_for(g->actions, ai) {
+  si_da_for(g->actions, ai) {
     state->flights[ai].attempt = (si_dag_action_handle_t) {
       .action = &g->actions[ai],
       .digests = digests,
     };
-    digests += sp_da_size(g->actions[ai].produces);
+    digests += si_da_size(g->actions[ai].produces);
   }
 
   run->state = state;
@@ -840,9 +840,9 @@ spn_err_t spn_dag_run_begin(spn_dag_run_t* run, sp_mem_t mem) {
   const spn_dag_t* g = run->g;
   sp_assert(run->discovery);
   sp_assert(!spn_path_empty(run->scratch));
-  sp_assert(sp_da_size(g->actions) < (1u << 30));
+  sp_assert(si_da_size(g->actions) < (1u << 30));
 
-  u64 artifacts = sp_da_size(g->artifacts);
+  u64 artifacts = si_da_size(g->artifacts);
   run->artifacts = sp_alloc_n(run->mem, spn_dag_artifact_state_t, artifacts ? artifacts : 1);
 
   run->diag = spn_dag_validate(g);
@@ -963,7 +963,7 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id) {
   if (!err && !attempt->hit) {
     // @rip sched: a discovered action's rows were matched to producers here; it parked on any still running and ran again if one had finished mid-flight
 
-    sp_da_for(action->produces, it) {
+    si_da_for(action->produces, it) {
       artifact_state(run, action->produces[it])->digest = attempt->digests[it];
     }
     switch (action->kind) {
@@ -1013,7 +1013,7 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id) {
 
 spn_err_t spn_dag_run_end(spn_dag_run_t* run) {
   si_dag_run_state_t* state = run->state;
-  if (!run->diag.err && state->sched.completed != sp_da_size(run->g->actions)) {
+  if (!run->diag.err && state->sched.completed != si_da_size(run->g->actions)) {
     run->diag = (spn_dag_diag_t) { .err = SPN_ERR_DAG_STALLED };
   }
   sp_fs_remove_dir_at(spn_path_at(run->g->roots, state->scratch));

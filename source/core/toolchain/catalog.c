@@ -5,9 +5,9 @@
 #include "toolchain/toolchain.h"
 #include "triple/triple.h"
 
-static void push_row(spn_toolchain_info_t* info, spn_toolchain_row_t row) {
+static void push_row(sp_mem_t mem, spn_toolchain_info_t* info, spn_toolchain_row_t row) {
   if (!spn_toolchain_row(info, row.triple)) {
-    sp_da_push(info->rows, row);
+    si_da_push(mem, info->rows, row);
   }
 }
 
@@ -21,9 +21,9 @@ static spn_path_t bind_path(spn_toolchain_catalog_t* catalog, spn_toolchain_supp
   sp_unreachable_return(sdk.path);
 }
 
-static si_da(spn_path_t) bind_files(spn_toolchain_catalog_t* catalog, spn_toolchain_support_t support, sp_da(spn_arg_t) declared) {
+static si_da(spn_path_t) bind_files(spn_toolchain_catalog_t* catalog, spn_toolchain_support_t support, si_da(spn_arg_t) declared) {
   si_da(spn_path_t) files = SP_NULLPTR;
-  sp_da_for(declared, it) {
+  si_da_for(declared, it) {
     si_da_push(catalog->mem, files, bind_path(catalog, support, declared[it]));
   }
   return files;
@@ -49,13 +49,13 @@ static void bind_target(spn_toolchain_catalog_t* catalog, spn_toolchain_info_t* 
       row.sdk.install = info->driver == SPN_CC_DRIVER_MSVC ? SPN_SDK_INSTALL_COMPILER : SPN_SDK_INSTALL_LIBS;
       spn_msvc_pick_t pick = sp_zero;
       if (si_msvc_match(&catalog->sdks.msvc, target.triple.arch, sp_zero_s(spn_msvc_request_t), row.sdk.install == SPN_SDK_INSTALL_COMPILER, &pick)) {
-        sp_da_push(info->unserved, target.triple);
+        si_da_push(catalog->mem, info->unserved, target.triple);
         return;
       }
       break;
     }
   }
-  sp_da_push(info->rows, row);
+  si_da_push(catalog->mem, info->rows, row);
 }
 
 static spn_sanitizer_set_t gcc_stock_sanitizers(spn_triple_t host) {
@@ -119,7 +119,7 @@ static void push_stock(spn_toolchain_catalog_t* catalog, spn_toolchain_info_t* i
   spn_toolchain_target_t stock = { .triple = host, .sdk.source = si_sdk_undeclared(host), .runtime.supported = stock_runtimes(decl->driver, host), .sanitizers.supported = stock_sanitizers(decl->driver, host) };
   spn_toolchain_sdk_t sdk = sp_zero;
   if ((si_toolchain_driver_caps(decl->driver) & SPN_CC_CAP_HOST_SYSROOT) && si_sdk_served(&catalog->sdks, catalog->host, host, &sdk)) {
-    sp_da_push(info->rows, ((spn_toolchain_row_t) { .triple = host, .sdk = sdk, .runtimes = stock.runtime.supported, .sanitizers = stock.sanitizers.supported }));
+    si_da_push(catalog->mem, info->rows, ((spn_toolchain_row_t) { .triple = host, .sdk = sdk, .runtimes = stock.runtime.supported, .sanitizers = stock.sanitizers.supported }));
     return;
   }
   bind_target(catalog, info, sp_zero_struct(spn_toolchain_support_t), stock);
@@ -141,25 +141,23 @@ static void push_hosted(spn_toolchain_info_t* info, spn_toolchain_catalog_t* cat
           row.sanitizers = stock_sanitizers(driver, row.triple);
         }
         if (si_sdk_served(&catalog->sdks, catalog->host, row.triple, &row.sdk)) {
-          push_row(info, row);
+          push_row(catalog->mem, info, row);
         }
       }
     }
   }
 }
 
-static void push_bare(spn_toolchain_info_t* info, spn_cc_driver_t driver, spn_triple_t host) {
+static void push_bare(sp_mem_t mem, spn_toolchain_info_t* info, spn_cc_driver_t driver, spn_triple_t host) {
   if (!(si_toolchain_driver_caps(driver) & SPN_CC_CAP_BARE) || spn_triple_object_format(host) != SPN_OBJ_ELF) {
     return;
   }
-  push_row(info, (spn_toolchain_row_t) { .triple = { host.arch, SPN_OS_FREESTANDING, SPN_ABI_BARE }, .runtimes = si_runtime_bit(SPN_RUNTIME_STATIC) });
-  push_row(info, (spn_toolchain_row_t) { .triple = { host.arch, SPN_OS_LINUX, SPN_ABI_BARE }, .runtimes = si_runtime_bit(SPN_RUNTIME_STATIC) });
+  push_row(mem, info, (spn_toolchain_row_t) { .triple = { host.arch, SPN_OS_FREESTANDING, SPN_ABI_BARE }, .runtimes = si_runtime_bit(SPN_RUNTIME_STATIC) });
+  push_row(mem, info, (spn_toolchain_row_t) { .triple = { host.arch, SPN_OS_LINUX, SPN_ABI_BARE }, .runtimes = si_runtime_bit(SPN_RUNTIME_STATIC) });
 }
 
 static void bind_rows(spn_toolchain_catalog_t* catalog, const spn_toolchain_decl_t* decl, spn_toolchain_support_t support, spn_toolchain_info_t* info) {
-  info->rows = sp_da_new(catalog->mem, spn_toolchain_row_t);
-  info->unserved = sp_da_new(catalog->mem, spn_triple_t);
-  sp_da_for(decl->targets, it) {
+  si_da_for(decl->targets, it) {
     bind_target(catalog, info, support, decl->targets[it]);
   }
   if (!decl->host_row) {
@@ -167,14 +165,14 @@ static void bind_rows(spn_toolchain_catalog_t* catalog, const spn_toolchain_decl
   }
 
   push_stock(catalog, info, decl);
-  push_bare(info, decl->driver, catalog->host);
+  push_bare(catalog->mem, info, decl->driver, catalog->host);
   if (spn_toolchain_driver_retargets(decl->driver)) {
     push_hosted(info, catalog, decl->driver);
   }
 }
 
-static const spn_toolchain_host_t* find_host(sp_da(spn_toolchain_host_t) hosts, spn_triple_t host) {
-  sp_da_for(hosts, it) {
+static const spn_toolchain_host_t* find_host(si_da(spn_toolchain_host_t) hosts, spn_triple_t host) {
+  si_da_for(hosts, it) {
     spn_triple_t entry = hosts[it].triple;
     if (entry.arch == host.arch && entry.os == host.os && (!entry.abi || entry.abi == host.abi)) {
       return &hosts[it];
@@ -186,7 +184,7 @@ static const spn_toolchain_host_t* find_host(sp_da(spn_toolchain_host_t) hosts, 
 static spn_toolchain_support_t bind_support(spn_toolchain_catalog_t* catalog, const spn_toolchain_decl_t* decl) {
   switch (decl->source) {
     case SPN_TOOLCHAIN_SOURCE_LOCAL: {
-      if (sp_da_empty(decl->hosts) || find_host(decl->hosts, catalog->host)) {
+      if (si_da_empty(decl->hosts) || find_host(decl->hosts, catalog->host)) {
         return (spn_toolchain_support_t) {
           .kind = SPN_TOOLCHAIN_SUPPORT_LOCAL
         };
@@ -260,7 +258,7 @@ spn_toolchain_info_t* spn_toolchain_catalog_get(spn_toolchain_catalog_t* catalog
 }
 
 const spn_toolchain_row_t* spn_toolchain_row(const spn_toolchain_info_t* info, spn_triple_t triple) {
-  sp_da_for(info->rows, it) {
+  si_da_for(info->rows, it) {
     if (spn_triple_equal(info->rows[it].triple, triple)) {
       return &info->rows[it];
     }
@@ -269,7 +267,7 @@ const spn_toolchain_row_t* spn_toolchain_row(const spn_toolchain_info_t* info, s
 }
 
 bool spn_toolchain_unserved(const spn_toolchain_info_t* info, spn_triple_t triple) {
-  sp_da_for(info->unserved, it) {
+  si_da_for(info->unserved, it) {
     if (spn_triple_equal(info->unserved[it], triple)) {
       return true;
     }

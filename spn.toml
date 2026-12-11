@@ -379,17 +379,13 @@ flags = ['-DTEST_EMBED="render.embed.h"']
 name = "fuzz_dag"
 source = [
   "test/fuzz/dag/main.c",
-  "test/fuzz/dag/cli.c",
-  "test/fuzz/dag/generator.c",
-  "test/fuzz/dag/lower.c",
-  "test/fuzz/dag/render.c",
-  "test/fuzz/dag/trace.c",
+  "test/fuzz/dag/simulate.c",
   "test/tools/dag/model.c",
   "test/tools/sim/sim.c",
   "test/tools/fuzz/fuzz.c",
   { path = "gen/codegen/test/fuzz.gen.c", tree = "work" },
 ]
-include = ["include", "source/core", "source/util", "test/fuzz/dag", "test/tools", { path = "gen/codegen/gen", tree = "work" }, { path = "gen/codegen/test", tree = "work" }]
+include = ["include", "source/core", "source/util", "test/tools", { path = "gen/codegen/gen", tree = "work" }, { path = "gen/codegen/test", tree = "work" }]
 deps = ["spn"]
 flags = []
 

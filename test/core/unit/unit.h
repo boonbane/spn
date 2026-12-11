@@ -162,4 +162,4 @@ spn_err_t           units_plan(units_t* u, si_da(spn_target_unit_t*) targets);
 spn_path_t          units_toolchain_file(units_t* u, const c8* file);
 sp_err_t            units_write_files(sp_test_t* t, units_t* u, const c8* const* files, u32 max);
 spn_target_unit_t*  units_find_target(units_t* u, const c8* name, spn_target_kind_t kind);
-sp_da(spn_event_t)  units_errs(units_t* u);
+si_da(spn_event_t)  units_errs(units_t* u);

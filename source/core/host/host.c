@@ -79,10 +79,10 @@ spn_path_t spn_ctx_collapse_path(spn_ctx_t* ctx, sp_str_t path) {
 spn_index_arr_t spn_get_indexes(sp_mem_t mem, spn_ctx_t* ctx) {
   spn_lock_t held = held_lock(mem, ctx);
   spn_index_arr_t indexes = {
-    .items = sp_alloc_n(mem, spn_index_desc_t, sp_da_size(ctx->indexes)),
-    .count = (u32)sp_da_size(ctx->indexes),
+    .items = sp_alloc_n(mem, spn_index_desc_t, si_da_size(ctx->indexes)),
+    .count = (u32)si_da_size(ctx->indexes),
   };
-  sp_da_for(ctx->indexes, it) {
+  si_da_for(ctx->indexes, it) {
     indexes.items[it] = describe_index(mem, ctx, &held, &ctx->indexes[it]);
   }
   return indexes;

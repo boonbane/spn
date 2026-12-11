@@ -333,12 +333,12 @@ sp_test_each(unit_errors, plan, test_t, tests, .setup = spn_test_ctx_setup, .tea
   }
   sp_must_eq(t, it->expect.err, err);
 
-  sp_da(spn_event_t) errs = units_errs(u);
+  si_da(spn_event_t) errs = units_errs(u);
   if (!err) {
-    sp_must_eq(t, 0, (u32)sp_da_size(errs));
+    sp_must_eq(t, 0, (u32)si_da_size(errs));
     return SP_OK;
   }
-  sp_must_eq(t, 1, (u32)sp_da_size(errs));
+  sp_must_eq(t, 1, (u32)si_da_size(errs));
   sp_expect_eq(t, err, errs[0].err.kind);
   switch (err) {
     case SPN_ERR_TARGET_LINKAGE: {

@@ -3,6 +3,7 @@
 
 #include "sp.h"
 #include "spn/core.h"
+#include "array/array.h"
 #include "core/types.h"
 #include "paths/types.h"
 
@@ -43,8 +44,8 @@ typedef struct {
 } spn_dag_glob_match_t;
 
 typedef struct {
-  sp_da(spn_dag_obs_t) obs;
-  sp_da(spn_dag_glob_match_t) matches;
+  si_da(spn_dag_obs_t) obs;
+  si_da(spn_dag_glob_match_t) matches;
 } spn_dag_glob_result_t;
 
 typedef struct {
@@ -74,8 +75,8 @@ typedef struct si_dag_run_state si_dag_run_state_t;
 
 typedef struct {
   si_dag_action_handle_t* handle;
-  const sp_da(spn_dag_id_t) consumes;
-  const sp_da(spn_dag_id_t) produces;
+  const si_da(spn_dag_id_t) consumes;
+  const si_da(spn_dag_id_t) produces;
   const spn_path_roots_t* roots;
   spn_path_t scratch;
   spn_dag_obs_set_t* obs;
@@ -97,7 +98,7 @@ typedef struct {
   spn_path_t path;
   spn_dag_digest_t digest;
   spn_dag_id_t producer;
-  sp_da(spn_dag_id_t) consumers;
+  si_da(spn_dag_id_t) consumers;
 } spn_dag_artifact_t;
 
 typedef enum {
@@ -112,9 +113,9 @@ struct spn_dag_action_t {
   spn_dag_digest_t identity;
   si_dag_fn_t execute;
   void* user_data;
-  sp_da(spn_dag_id_t) consumes;
-  sp_da(spn_dag_id_t) orders;
-  sp_da(spn_dag_id_t) produces;
+  si_da(spn_dag_id_t) consumes;
+  si_da(spn_dag_id_t) orders;
+  si_da(spn_dag_id_t) produces;
 };
 
 typedef struct {
@@ -129,8 +130,8 @@ struct spn_dag_t {
   sp_mem_arena_t* arena;
   sp_mem_t mem;
   const spn_path_roots_t* roots;
-  sp_da(spn_dag_artifact_t) artifacts;
-  sp_da(spn_dag_action_t) actions;
+  si_da(spn_dag_artifact_t) artifacts;
+  si_da(spn_dag_action_t) actions;
   sp_ht(spn_path_t, spn_dag_id_t) paths;
 };
 
@@ -168,7 +169,7 @@ typedef struct {
 } spn_dag_action_output_t;
 
 typedef struct {
-  sp_da(spn_dag_action_output_t) outputs;
+  si_da(spn_dag_action_output_t) outputs;
 } spn_dag_action_entry_t;
 
 typedef struct {
@@ -182,7 +183,7 @@ typedef struct {
 } spn_dag_action_cache_t;
 
 typedef struct {
-  sp_da(spn_dag_obs_t) obs;
+  si_da(spn_dag_obs_t) obs;
 } spn_dag_pathset_t;
 
 typedef struct {
@@ -197,7 +198,7 @@ typedef struct {
 
 struct spn_dag_obs_set_t {
   spn_dag_obs_table_t* table;
-  sp_da(spn_dag_obs_t) rows;
+  si_da(spn_dag_obs_t) rows;
 };
 
 typedef enum {

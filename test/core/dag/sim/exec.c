@@ -166,8 +166,8 @@ static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
   }
 
   ctx->env->dag.runs++;
-  u64 count = sp_da_size(c->produces);
-  sp_da_for(c->produces, it) {
+  u64 count = si_da_size(c->produces);
+  si_da_for(c->produces, it) {
     if (ctx->behavior == EXEC_BEHAVIOR_SKIP_LAST_OUTPUT && it + 1 == count) {
       continue;
     }

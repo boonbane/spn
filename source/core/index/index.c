@@ -270,8 +270,8 @@ void si_index_locate(spn_index_info_t* index, sp_mem_t mem, const spn_path_roots
   index->location.dir = spn_path_str(roots, mem, dir);
 }
 
-spn_index_info_t* spn_index_find(sp_da(spn_index_info_t)* indexes, spn_index_id_t id) {
-  sp_da_for(*indexes, it) {
+spn_index_info_t* spn_index_find(si_da(spn_index_info_t)* indexes, spn_index_id_t id) {
+  si_da_for(*indexes, it) {
     if ((*indexes)[it].id == id) {
       return &(*indexes)[it];
     }
@@ -279,18 +279,18 @@ spn_index_info_t* spn_index_find(sp_da(spn_index_info_t)* indexes, spn_index_id_
   return SP_NULLPTR;
 }
 
-void spn_index_assemble(sp_mem_t mem, spn_index_map_t* workspace, sp_da(spn_index_info_t) user, sp_da(spn_index_info_t)* indexes) {
-  *indexes = sp_da_new(mem, spn_index_info_t);
+void spn_index_assemble(sp_mem_t mem, spn_index_map_t* workspace, si_da(spn_index_info_t) user, si_da(spn_index_info_t)* indexes) {
+  *indexes = SP_NULLPTR;
 
   if (workspace) {
     si_om_for(*workspace, it) {
-      sp_da_push(*indexes, *si_om_at(*workspace, it));
+      si_da_push(mem, *indexes, *si_om_at(*workspace, it));
     }
   }
 
-  sp_da_for(user, it) {
+  si_da_for(user, it) {
     if (!spn_index_find(indexes, user[it].id)) {
-      sp_da_push(*indexes, user[it]);
+      si_da_push(mem, *indexes, user[it]);
     }
   }
 }

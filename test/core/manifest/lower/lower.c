@@ -2274,7 +2274,7 @@ static const test_t tests [] = {
 // EXECUTOR //
 //////////////
 static sp_err_t check_gated_list(sp_test_t* t, spn_gated_list_t actual, const gated_t* expected, u32 n) {
-  sp_must_eq(t, n, (u32)sp_da_size(actual));
+  sp_must_eq(t, n, (u32)si_da_size(actual));
   sp_for(i, n) {
     sp_expect_str_eq_c(t, actual[i].value, expected[i].value);
     sp_expect_str_eq_c(t, spn_when_to_str(sp_test_arena(t), &actual[i].when), expected[i].when ? expected[i].when : "always");
@@ -2282,8 +2282,8 @@ static sp_err_t check_gated_list(sp_test_t* t, spn_gated_list_t actual, const ga
   return SP_OK;
 }
 
-static sp_err_t check_publish_list(sp_test_t* t, sp_da(spn_gated_publish_t) actual, const publish_t* expected, u32 n) {
-  sp_must_eq(t, n, (u32)sp_da_size(actual));
+static sp_err_t check_publish_list(sp_test_t* t, si_da(spn_gated_publish_t) actual, const publish_t* expected, u32 n) {
+  sp_must_eq(t, n, (u32)si_da_size(actual));
   sp_for(it, n) {
     spn_tree_t tree = expected[it].tree ? expected[it].tree : SPN_TREE_SOURCE;
     sp_expect_eq(t, (u32)expected[it].root, (u32)actual[it].root);
@@ -2318,7 +2318,7 @@ static sp_err_t check_stage_list(sp_test_t* t, si_da(spn_stage_copy_t) actual, c
 } while (0)
 
 static sp_err_t check_gated_path_list(sp_test_t* t, spn_gated_path_list_t actual, const gated_t* expected, u32 n) {
-  sp_must_eq(t, n, (u32)sp_da_size(actual));
+  sp_must_eq(t, n, (u32)si_da_size(actual));
   sp_for(it, n) {
     spn_tree_t tree = expected[it].tree ? expected[it].tree : SPN_TREE_SOURCE;
     sp_expect_str_eq_c(t, actual[it].path, expected[it].value);
@@ -2328,8 +2328,8 @@ static sp_err_t check_gated_path_list(sp_test_t* t, spn_gated_path_list_t actual
   return SP_OK;
 }
 
-static sp_err_t check_arg_list(sp_test_t* t, sp_da(spn_arg_t) actual, const test_arg_t* expected, u32 n) {
-  sp_must_eq(t, n, (u32)sp_da_size(actual));
+static sp_err_t check_arg_list(sp_test_t* t, si_da(spn_arg_t) actual, const test_arg_t* expected, u32 n) {
+  sp_must_eq(t, n, (u32)si_da_size(actual));
   sp_for(it, n) {
     sp_try(test_check_arg(t, actual[it], expected[it]));
   }
@@ -2369,8 +2369,8 @@ static sp_err_t check_requires_list(sp_test_t* t, si_da(spn_gated_requirement_t)
   sp_try(check_requires_list(t, actual, kind, expected, num_requires)); \
 } while (0)
 
-static sp_err_t check_gated_source_list(sp_test_t* t, sp_da(spn_gated_source_t) actual, const source_t* expected, u32 n) {
-  sp_must_eq(t, n, (u32)sp_da_size(actual));
+static sp_err_t check_gated_source_list(sp_test_t* t, si_da(spn_gated_source_t) actual, const source_t* expected, u32 n) {
+  sp_must_eq(t, n, (u32)si_da_size(actual));
   sp_for(it, n) {
     spn_tree_t tree = expected[it].tree ? expected[it].tree : SPN_TREE_SOURCE;
     sp_expect_eq(t, (u32)expected[it].kind, (u32)actual[it].kind);
@@ -2429,7 +2429,7 @@ static sp_err_t check_targets(sp_test_t* t, si_pkg_info_t* pkg, const target_t* 
     check_requires(t, info->requires, SPN_REQUIREMENT_HOST, arr[i].host_deps);
     u32 num_deps = 0;
     sp_carr_detect_len(arr[i].deps, num_deps, arr[i].deps[num_deps].value);
-    sp_must_eq(t, num_deps, (u32)sp_da_size(info->deps));
+    sp_must_eq(t, num_deps, (u32)si_da_size(info->deps));
     sp_for(dt, num_deps) {
       sp_expect_str_eq_c(t, info->deps[dt].name.str, arr[i].deps[dt].value);
       sp_expect_str_eq_c(t, spn_when_to_str(sp_test_arena(t), &info->deps[dt].when), arr[i].deps[dt].when ? arr[i].deps[dt].when : "always");
@@ -2590,17 +2590,17 @@ sp_test_each(lower, cases, test_t, tests, .setup = spn_test_ctx_setup) {
     if (test_check_arg(t, tc->archiver.program, expected.archiver)) return SP_ERR;
     sp_expect_eq(t, expected.lld, tc->lld);
     sp_expect_eq(t, expected.host_row, tc->host_row);
-    sp_must_strs_eq(t, tc->link_args, sp_da_size(tc->link_args), expected.link_args);
+    sp_must_strs_eq(t, tc->link_args, si_da_size(tc->link_args), expected.link_args);
     if (test_check_arg(t, tc->cxx.program, expected.cxx)) return SP_ERR;
     if (expected.driver)   sp_expect_eq(t, (u32)expected.driver, (u32)tc->driver);
 
-    sp_must_strs_eq(t, tc->compiler.args, sp_da_size(tc->compiler.args), expected.args);
-    sp_must_strs_eq(t, tc->cxx.args, sp_da_size(tc->cxx.args), expected.cxx_args);
+    sp_must_strs_eq(t, tc->compiler.args, si_da_size(tc->compiler.args), expected.args);
+    sp_must_strs_eq(t, tc->cxx.args, si_da_size(tc->cxx.args), expected.cxx_args);
 
     sp_carr_for(expected.targets, r) {
       toolchain_target_t target = expected.targets[r];
       if (target.triple.arch == SPN_ARCH_NONE) break;
-      sp_must(t, r < sp_da_size(tc->targets));
+      sp_must(t, r < si_da_size(tc->targets));
       sp_expect(t, spn_triple_equal(target.triple, tc->targets[r].triple));
       if (target.runtime.supported) sp_expect_eq(t, target.runtime.supported, tc->targets[r].runtime.supported);
       check_args(t, tc->targets[r].runtime.c, target.runtime.c);
@@ -2612,7 +2612,7 @@ sp_test_each(lower, cases, test_t, tests, .setup = spn_test_ctx_setup) {
           at++;
         }
         if (at == si_sanitizer_count) {
-          sp_expect(t, sp_da_empty(tc->targets[r].sanitizers.files[slot]));
+          sp_expect(t, si_da_empty(tc->targets[r].sanitizers.files[slot]));
           continue;
         }
         check_args(t, tc->targets[r].sanitizers.files[slot], target.sanitizers.files[at].files);
@@ -2625,7 +2625,7 @@ sp_test_each(lower, cases, test_t, tests, .setup = spn_test_ctx_setup) {
     sp_carr_for(expected.hosts, r) {
       spn_triple_t triple = expected.hosts[r];
       if (triple.arch == SPN_ARCH_NONE) break;
-      sp_must(t, r < sp_da_size(tc->hosts));
+      sp_must(t, r < si_da_size(tc->hosts));
       sp_expect_eq(t, (u32)triple.arch, (u32)tc->hosts[r].triple.arch);
       sp_expect_eq(t, (u32)triple.os, (u32)tc->hosts[r].triple.os);
       sp_expect_eq(t, (u32)triple.abi, (u32)tc->hosts[r].triple.abi);

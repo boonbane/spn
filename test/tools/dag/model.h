@@ -3,10 +3,14 @@
 
 #include "sp.h"
 
+#include "array/array.h"
+
 typedef enum {
   SP_DAG_MODEL_VALUE,
   SP_DAG_MODEL_SOURCE,
   SP_DAG_MODEL_OUTPUT,
+  SP_DAG_MODEL_TREE,
+  SP_DAG_MODEL_PHANTOM,
 } sp_dag_model_kind_t;
 
 typedef struct {
@@ -15,62 +19,51 @@ typedef struct {
 } sp_dag_model_artifact_t;
 
 typedef struct {
-  bool probe;
   u64 artifact;
-  u64 phantom;
-} sp_dag_model_obs_t;
+  bool observed;
+} sp_dag_model_input_t;
 
 typedef struct {
   bool discover;
   u64 identity;
-  sp_da(u64) consumes;
-  sp_da(u64) orders;
-  sp_da(u64) produces;
-  sp_da(sp_dag_model_obs_t) obs;
+  si_da(sp_dag_model_input_t) inputs;
+  si_da(u64) orders;
+  si_da(u64) produces;
 } sp_dag_model_action_t;
 
 typedef struct {
-  sp_da(sp_dag_model_artifact_t) artifacts;
-  sp_da(sp_dag_model_action_t) actions;
-  sp_da(u64) order;
-  u64 phantoms;
+  si_da(sp_dag_model_artifact_t) artifacts;
+  si_da(sp_dag_model_action_t) actions;
+  si_da(u64) order;
 } sp_dag_model_graph_t;
 
 typedef struct {
   bool present;
-  sp_str_t bytes;
+  u64 content;
 } sp_dag_model_file_t;
 
 typedef struct {
-  u64 action;
-  sp_da(sp_str_t) consumed;
-  sp_da(bool) file;
-} sp_dag_model_pathset_t;
-
-typedef struct {
-  u64 action;
-  sp_da(sp_str_t) consumed;
-  sp_da(sp_dag_model_file_t) observed;
-  sp_da(sp_str_t) outputs;
-} sp_dag_model_entry_t;
-
-typedef struct {
-  u64 artifact;
-  sp_str_t bytes;
-} sp_dag_model_blob_t;
+  bool present;
+  union {
+    u64 content;
+    si_da(sp_dag_model_file_t) members;
+  };
+} sp_dag_model_state_t;
 
 typedef struct {
   sp_mem_t mem;
   const sp_dag_model_graph_t* graph;
-  sp_da(sp_dag_model_file_t) files;
-  sp_da(sp_dag_model_file_t) phantoms;
-  sp_da(sp_dag_model_pathset_t) pathsets;
-  sp_da(sp_dag_model_entry_t) entries;
-  sp_da(sp_dag_model_blob_t) blobs;
+  si_da(sp_dag_model_state_t) artifacts;
 } sp_dag_model_t;
 
-void     sp_dag_model_init(sp_dag_model_t* model, sp_mem_t mem, const sp_dag_model_graph_t* graph);
-sp_str_t sp_dag_model_output(sp_mem_t mem, u64 identity, const sp_str_t* inputs, u64 count, u64 artifact);
-void     sp_dag_model_run(sp_dag_model_t* model, bool* executed);
+si_da(u64) sp_dag_model_order(sp_mem_t mem, const sp_dag_model_graph_t* graph);
+sp_str_t   sp_dag_model_path(sp_mem_t mem, const sp_dag_model_graph_t* graph, u64 artifact);
+void       sp_dag_model_init(sp_dag_model_t* model, sp_mem_t mem, const sp_dag_model_graph_t* graph);
+u64        sp_dag_model_tree(const sp_dag_model_file_t* members, u64 count);
+si_da(sp_dag_model_state_t) sp_dag_model_produce(sp_mem_t mem, const sp_dag_model_graph_t* graph, u64 action, const sp_dag_model_file_t* inputs);
+u64        sp_dag_model_content(const sp_dag_model_t* model, u64 artifact);
+void       sp_dag_model_write(sp_dag_model_t* model, u64 artifact, u64 content);
+void       sp_dag_model_delete(sp_dag_model_t* model, u64 artifact);
+void       sp_dag_model_run(sp_dag_model_t* model);
 
 #endif

@@ -88,8 +88,8 @@ static void hash_publish(spn_digest_ctx_t* digest, const spn_path_roots_t* roots
 static void hash_invocation(spn_digest_ctx_t* digest, const spn_path_roots_t* roots, const spn_invocation_t* base) {
   spn_dag_hash_arg(digest, roots, base->program);
   spn_dag_hash_args(digest, roots, base->args);
-  spn_dag_hash_u64(digest, sp_da_size(base->env));
-  sp_da_for(base->env, et) {
+  spn_dag_hash_u64(digest, si_da_size(base->env));
+  si_da_for(base->env, et) {
     spn_dag_hash_u64(digest, base->env[et].key);
     spn_dag_hash_args(digest, roots, base->env[et].values);
   }
@@ -168,7 +168,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     }
   }
 
-  if (sp_da_empty(unit->objects)) {
+  if (si_da_empty(unit->objects)) {
     return SPN_OK;
   }
 
@@ -210,7 +210,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
   }
 
   si_da(spn_dag_id_t) object_ids = sp_zero;
-  sp_da_for_value(unit->objects, object) {
+  si_da_for_value(unit->objects, object) {
     si_compile_t* ctx = sp_alloc_type(b->mem, si_compile_t);
     *ctx = (si_compile_t) {
       .plan = &object->plan,
@@ -579,7 +579,7 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
     }
     spn_toolchain_unit_t* toolchain = build->toolchain;
     si_dag_build_ids_t* build_ids = si_ht_getp(b->ids.builds, build);
-    sp_da_for_value(target->objects, object) {
+    si_da_for_value(target->objects, object) {
       if (build_ids->stdinc[object->lang].occupied) {
         continue;
       }
@@ -715,7 +715,7 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
       if (embed->kind != SPN_EMBED_DIR) {
         continue;
       }
-      sp_da_for(g->artifacts, at) {
+      si_da_for(g->artifacts, at) {
         const spn_dag_artifact_t* artifact = &g->artifacts[at];
         if (spn_dag_output_overlaps(artifact, embed->path)) {
           spn_dag_action_add_input(g, it.val->action, artifact->id);
@@ -803,7 +803,7 @@ spn_dag_build_t* spn_dag_build_new(spn_op_t* op) {
 spn_err_t spn_dag_build_run(spn_dag_build_t* b, u32 workers) {
   spn_thread_pool_t pool = sp_zero;
   spn_thread_pool_init(&pool, spn.mem, (spn_thread_pool_config_t) {
-    .workers = sp_min(workers, (u32)sp_da_size(b->graph->actions)),
+    .workers = sp_min(workers, (u32)si_da_size(b->graph->actions)),
     .on_worker_exit = spn_wasm_thread_exit,
   });
 
@@ -829,7 +829,7 @@ spn_err_t spn_dag_build_run(spn_dag_build_t* b, u32 workers) {
   spn_dag_id_t artifact = diag->artifact;
   if (!artifact.occupied && diag->action.occupied) {
     const spn_dag_action_t* action = spn_dag_find_action(b->graph, diag->action);
-    if (!sp_da_empty(action->produces)) {
+    if (!si_da_empty(action->produces)) {
       artifact = action->produces[0];
     }
   }

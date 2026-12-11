@@ -34,7 +34,7 @@ typedef struct {
   spn_toolchain_launcher_t compiler;
   spn_toolchain_launcher_t cxx;
   spn_toolchain_launcher_t archiver;
-  sp_da(sp_str_t) link_args;
+  si_da(sp_str_t) link_args;
   spn_ar_driver_t archiver_driver;
   spn_path_t cache;
 } spn_cc_t;
@@ -125,14 +125,14 @@ typedef enum {
 
 typedef struct {
   spn_env_key_t key;
-  sp_da(spn_arg_t) values;
+  si_da(spn_arg_t) values;
 } spn_invocation_env_t;
 
 typedef struct {
   spn_arg_t program;
-  sp_da(spn_arg_t) args;
+  si_da(spn_arg_t) args;
   spn_path_t cwd;
-  sp_da(spn_invocation_env_t) env;
+  si_da(spn_invocation_env_t) env;
   spn_dir_list_t path;
   sp_opt(sp_str_t) echo;
 } spn_invocation_t;
@@ -173,7 +173,7 @@ typedef enum {
 typedef struct {
   spn_cc_driver_t driver;
   spn_invocation_t base;
-  sp_da(spn_arg_t) tail;
+  si_da(spn_arg_t) tail;
   spn_ld_dialect_t dialect;
   spn_cc_exports_format_t exports;
   spn_cc_soname_t soname;

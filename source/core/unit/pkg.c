@@ -74,7 +74,6 @@ static void init_package_unit(spn_units_t* u, spn_build_unit_t* build, const spn
       .patches = resolved->origin.source.git.patches.hash,
     };
   }
-  sp_da_init(mem, unit->user_nodes);
   unit->fingerprint = spn_unit_fingerprint(u, build, resolved);
 
   switch (resolved->source) {
@@ -161,7 +160,8 @@ spn_err_t si_add_package_unit_closure(spn_units_t* u, spn_build_unit_t* build, c
   }
   pkg->expanded = true;
 
-  sp_da_for_ptr(pkg->resolved->edges, edge) {
+  si_da_for(pkg->resolved->edges, it) {
+    const spn_resolved_dep_t* edge = &pkg->resolved->edges[it];
     if (edge->kind != SPN_DEP_KIND_PACKAGE) {
       continue;
     }
@@ -196,7 +196,6 @@ spn_err_t si_add_target_unit(spn_units_t* u, spn_pkg_unit_t* pkg, si_target_t* t
   unit->id = id;
   unit->pkg = pkg;
   unit->target = target;
-  sp_da_init(u->mem, unit->objects);
 
   switch (target->info->kind) {
     case SPN_TARGET_KIND_LIB: {
@@ -264,7 +263,8 @@ spn_err_t si_add_target_unit(spn_units_t* u, spn_pkg_unit_t* pkg, si_target_t* t
     si_da_push(u->mem, unit->edges, ((spn_pkg_edge_t) { .pkg = self }));
     si_da_push(u->mem, unit->includes, self);
   }
-  sp_da_for_ptr(pkg->resolved->edges, edge) {
+  si_da_for(pkg->resolved->edges, it) {
+    const spn_resolved_dep_t* edge = &pkg->resolved->edges[it];
     if (!(rule->take & (1u << edge->kind))) {
       continue;
     }

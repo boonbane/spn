@@ -19,12 +19,12 @@ spn_node_t* spn_add_node(spn_config_t* config, const c8* tag) {
   }
 
   sp_mem_t mem = spn.mem;
-  u32 index = sp_da_size(unit->user_nodes);
+  u32 index = si_da_size(unit->user_nodes);
   spn_user_node_t node = {
     .unit = unit,
     .tag = spn_intern_cstr(tag).str,
   };
-  sp_da_push(unit->user_nodes, node);
+  si_da_push(unit->units->mem, unit->user_nodes, node);
 
   spn_node_t* out = sp_alloc_type(mem, spn_node_t);
   *out = (spn_node_t) {

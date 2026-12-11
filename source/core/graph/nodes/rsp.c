@@ -13,9 +13,9 @@ static spn_err_t write_rsp(sp_mem_t mem, const si_dag_ctx_t* c, si_rsp_t* rsp) {
   }
   u8 buffer [65536] = sp_zero;
   sp_io_writer_set_buffer(&writer.base, buffer, sizeof(buffer));
-  sp_da(spn_arg_t) args = sp_da_new(mem, spn_arg_t);
+  si_da(spn_arg_t) args = sp_zero;
   si_da_for(rsp->objects, it) {
-    sp_da_push(args, spn_arg_path(si_dag_resolve_input(c, rsp->objects[it])));
+    si_da_push(mem, args, spn_arg_path(si_dag_resolve_input(c, rsp->objects[it])));
   }
   spn_rsp_render(&writer.base, c->roots, rsp->style, args);
   sp_io_file_writer_close(&writer);

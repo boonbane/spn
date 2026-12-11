@@ -78,11 +78,11 @@ static const test_t tests [] = {
 sp_test_each(rsp, render, test_t, tests, .setup = spn_test_ctx_setup) {
   sp_mem_t mem = sp_test_arena(t);
 
-  sp_da(spn_arg_t) args = sp_da_new(mem, spn_arg_t);
+  si_da(spn_arg_t) args = sp_zero;
   u32 len = 0;
   sp_carr_detect_len(it->args, len, it->args[len]);
   sp_for(at, len) {
-    sp_da_push(args, spn_arg_lit(sp_cstr_as_str(it->args[at])));
+    si_da_push(mem, args, spn_arg_lit(sp_cstr_as_str(it->args[at])));
   }
 
   sp_io_dyn_mem_writer_t buf = sp_zero;

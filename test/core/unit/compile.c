@@ -117,18 +117,18 @@ sp_test_each(unit_compile, args, test_t, tests, .setup = spn_test_ctx_setup, .te
   si_da(spn_target_unit_t*) targets = sp_zero;
   sp_must_eq(t, SPN_OK, units_add_roots(u, &it->root, 1, &targets));
   sp_must_eq(t, SPN_OK, units_plan(u, targets));
-  sp_must_eq(t, 1, (u32)sp_da_size(targets[0]->objects));
-  sp_da(spn_arg_t) args = targets[0]->objects[0]->plan.base.args;
+  sp_must_eq(t, 1, (u32)si_da_size(targets[0]->objects));
+  si_da(spn_arg_t) args = targets[0]->objects[0]->plan.base.args;
 
   u32 expected = 0;
   sp_carr_detect_len(it->expect.args, expected, it->expect.args[expected].prefix);
   u32 at = 0;
   sp_for(et, expected) {
     sp_test_kv_c(t, "arg", it->expect.args[et].prefix);
-    while (at < sp_da_size(args) && !arg_matches(args[at], it->expect.args[et])) {
+    while (at < si_da_size(args) && !arg_matches(args[at], it->expect.args[et])) {
       at++;
     }
-    sp_must(t, at < sp_da_size(args));
+    sp_must(t, at < si_da_size(args));
     at++;
   }
 
@@ -136,7 +136,7 @@ sp_test_each(unit_compile, args, test_t, tests, .setup = spn_test_ctx_setup, .te
   sp_carr_detect_len(it->expect.absent, absent, it->expect.absent[absent]);
   sp_for(et, absent) {
     sp_test_kv_c(t, "arg", it->expect.absent[et]);
-    sp_da_for(args, at) {
+    si_da_for(args, at) {
       sp_expect(t, !arg_matches(args[at], (arg_t) { .prefix = it->expect.absent[et] }));
     }
   }

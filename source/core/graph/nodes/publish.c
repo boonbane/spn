@@ -21,14 +21,14 @@ static spn_err_t publish_source(sp_mem_t mem, const si_dag_ctx_t* c, spn_path_t 
     case SPN_SOURCE_GLOB: {
       spn_dag_glob_result_t glob = sp_zero;
       spn_err_t err = spn_dag_glob(mem, roots, publish->source.path, &glob);
-      sp_da_for(glob.obs, it) {
+      si_da_for(glob.obs, it) {
         si_dag_observe(c, glob.obs[it]);
       }
       if (err) return err;
-      if (sp_da_empty(glob.matches)) {
+      if (si_da_empty(glob.matches)) {
         return SPN_ERROR;
       }
-      sp_da_for(glob.matches, it) {
+      si_da_for(glob.matches, it) {
         spn_try(spn_fs_update_file(spn_path_at(roots, glob.matches[it].path), sp_path_join(mem, dir, glob.matches[it].rel)));
       }
       return SPN_OK;

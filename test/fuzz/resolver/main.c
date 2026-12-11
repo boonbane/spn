@@ -421,7 +421,7 @@ typedef struct {
   s32 status;
 } fz_cli_t;
 
-static sp_cli_result_t fz_cli_run(sp_cli_t* cli) {
+static sp_cli_result_t on_cli(sp_cli_t* cli) {
   fz_cli_t* config = (fz_cli_t*)cli->user_data;
 
   spn.intern = sp_intern_new(sp_mem_os_new());
@@ -526,7 +526,7 @@ s32 main(s32 num_args, c8** args) {
     .env = {
       { .name = "SPN_FUZZ_ENABLE",     .kind = SP_CLI_OPT_CSTR, .summary = "Must be set for the fuzzer to run at all" },
     },
-    .handler = fz_cli_run,
+    .handler = on_cli,
   };
 
   switch (sp_cli_run((sp_cli_desc_t) {

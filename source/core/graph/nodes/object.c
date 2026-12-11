@@ -65,11 +65,11 @@ static spn_err_t compile_discover(sp_mem_t mem, const si_dag_ctx_t* c, si_compil
   }
 
   sp_str_t content = sp_zero;
-  sp_da(sp_str_t) prereqs = sp_zero;
+  si_da(sp_str_t) prereqs = sp_zero;
   if (sp_fs_read_at(mem, dep, &content) || spn_cc_parse_depfile(mem, compile->plan->driver, content, &prereqs)) {
     return SPN_ERR_DAG_DEPFILE;
   }
-  sp_da_for(prereqs, it) {
+  si_da_for(prereqs, it) {
     spn_path_t path = spn_path_resolve(mem, files.cwd, prereqs[it]);
     si_dag_observe(c, (spn_dag_obs_t) {
       .kind = SPN_DAG_OBS_FILE,

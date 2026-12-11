@@ -105,7 +105,7 @@ sp_test_each(wasm_script, lifecycle, test_t, tests, .setup = spn_test_ctx_setup)
   sp_expect_eq(t, it->expect.call, spn_wasm_script_call(&script, fn, SP_NULLPTR, 0));
   spn_wasm_script_close(&script);
 
-  sp_expect_eq(t, it->expect.obs ? 1u : 0u, (u32)sp_da_size(obs.rows));
+  sp_expect_eq(t, it->expect.obs ? 1u : 0u, (u32)si_da_size(obs.rows));
   if (it->expect.obs) {
     spn_path_t expected = spn_path_join(mem, sandbox, sp_cstr_as_str(it->expect.obs));
     sp_expect(t, spn_path_equal(obs.rows[0].path, expected));

@@ -151,9 +151,9 @@ sp_test_each(dag_glob, observe, test_t, tests) {
     return SP_OK;
   }
 
-  sp_da(seen_t) enums = sp_da_new(mem, seen_t);
-  sp_da(seen_t) file_obs = sp_da_new(mem, seen_t);
-  sp_da_for(glob.obs, ot) {
+  si_da(seen_t) enums = sp_zero;
+  si_da(seen_t) file_obs = sp_zero;
+  si_da_for(glob.obs, ot) {
     seen_t seen = {
       .path = spn_path_str(roots, mem, glob.obs[ot].path),
       .filter = glob.obs[ot].filter,
@@ -161,13 +161,13 @@ sp_test_each(dag_glob, observe, test_t, tests) {
       .root = glob.obs[ot].path.root,
     };
     switch (glob.obs[ot].kind) {
-      case SPN_DAG_OBS_ENUMERATION: sp_da_push(enums, seen);      break;
-      case SPN_DAG_OBS_FILE:        sp_da_push(file_obs, seen);   break;
+      case SPN_DAG_OBS_ENUMERATION: si_da_push(mem, enums, seen);      break;
+      case SPN_DAG_OBS_FILE:        si_da_push(mem, file_obs, seen);   break;
       case SPN_DAG_OBS_ABSENT:      break;
     }
   }
-  sp_da_sort(enums, obs_order);
-  sp_da_sort(file_obs, obs_order);
+  si_da_sort(enums, obs_order);
+  si_da_sort(file_obs, obs_order);
 
   u32 expect_enums = 0;
   sp_carr_for(it->expect.enums, et) {
@@ -176,7 +176,7 @@ sp_test_each(dag_glob, observe, test_t, tests) {
     }
     expect_enums++;
   }
-  sp_must_eq(t, expect_enums, (u32)sp_da_size(enums));
+  sp_must_eq(t, expect_enums, (u32)si_da_size(enums));
   sp_for(et, expect_enums) {
     sp_str_t dir = *it->expect.enums[et].dir
       ? sp_fs_join_path(mem, root, sp_cstr_as_str(it->expect.enums[et].dir))
@@ -194,8 +194,8 @@ sp_test_each(dag_glob, observe, test_t, tests) {
     }
     expect_matches++;
   }
-  sp_must_eq(t, expect_matches, (u32)sp_da_size(glob.matches));
-  sp_must_eq(t, expect_matches, (u32)sp_da_size(file_obs));
+  sp_must_eq(t, expect_matches, (u32)si_da_size(glob.matches));
+  sp_must_eq(t, expect_matches, (u32)si_da_size(file_obs));
   sp_for(mt, expect_matches) {
     sp_str_t sub = sp_cstr_as_str(it->expect.matches[mt].path);
     sp_expect_str_eq(t, glob.matches[mt].path.sub, sub);
@@ -335,7 +335,7 @@ static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   spn_dag_glob_result_t glob = sp_zero;
   spn_err_t err = spn_dag_glob(s.mem, c->roots, env->pattern, &glob);
-  sp_da_for(glob.obs, it) {
+  si_da_for(glob.obs, it) {
     si_dag_observe(c, glob.obs[it]);
   }
   sp_mem_end_scratch(s);

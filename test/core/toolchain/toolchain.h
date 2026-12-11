@@ -198,8 +198,8 @@ static spn_toolchain_target_t fixture_target(fixture_target_t target) {
   return (spn_toolchain_target_t) { .triple = target.triple, .sdk = { spn_arg_empty(sdk) ? si_sdk_undeclared(target.triple) : SPN_SDK_SOURCE_PATH, sdk }, .runtime.supported = target.runtimes ? target.runtimes : rt_static, .sanitizers.supported = target.sanitizers };
 }
 
-static sp_err_t fixture_check_triples(sp_test_t* t, sp_da(spn_triple_t) triples, const spn_triple_t* expect, u32 count) {
-  sp_must_eq(t, count, (u32)sp_da_size(triples));
+static sp_err_t fixture_check_triples(sp_test_t* t, const spn_triple_t* triples, u64 num_triples, const spn_triple_t* expect, u32 count) {
+  sp_must_eq(t, count, (u32)num_triples);
   sp_for(it, count) {
     sp_expect(t, spn_triple_equal(expect[it], triples[it]));
   }
@@ -234,13 +234,13 @@ static sp_err_t fixture_check_files(sp_test_t* t, const spn_toolchain_files_t* f
   return SP_OK;
 }
 
-static sp_err_t fixture_check_rows(sp_test_t* t, sp_da(spn_toolchain_row_t) rows, const fixture_row_t* expect) {
+static sp_err_t fixture_check_rows(sp_test_t* t, si_da(spn_toolchain_row_t) rows, const fixture_row_t* expect) {
   sp_mem_t mem = sp_test_arena(t);
   u32 count = 0;
   while (count < FIXTURE_MAX_TARGETS && !fixture_triple_empty(expect[count].triple)) {
     count++;
   }
-  sp_must_eq(t, count, (u32)sp_da_size(rows));
+  sp_must_eq(t, count, (u32)si_da_size(rows));
   sp_for(it, count) {
     sp_expect_str_eq(t, spn_triple_to_str(mem, rows[it].triple), spn_triple_to_str(mem, expect[it].triple));
     sp_expect_eq(t, expect[it].sanitizers, rows[it].sanitizers);
@@ -253,7 +253,7 @@ static sp_err_t fixture_check_rows(sp_test_t* t, sp_da(spn_toolchain_row_t) rows
   return SP_OK;
 }
 
-static sp_err_t fixture_decls(sp_test_t* t, const c8* file, sp_da(spn_toolchain_decl_t)* decls, sp_da(spn_toml_issue_t)* issues) {
+static sp_err_t fixture_decls(sp_test_t* t, const c8* file, si_da(spn_toolchain_decl_t)* decls, sp_da(spn_toml_issue_t)* issues) {
   sp_mem_t mem = sp_test_arena(t);
   sp_str_t path = sp_fs_join_path(mem, test_repo_path(mem, sp_str_lit(TOOLCHAINS_DIR)), sp_cstr_as_str(file));
   sp_str_t toml = sp_zero;
@@ -263,14 +263,14 @@ static sp_err_t fixture_decls(sp_test_t* t, const c8* file, sp_da(spn_toolchain_
 }
 
 static sp_err_t fixture_catalog(sp_test_t* t, spn_toolchain_catalog_t* catalog, const c8* file, spn_triple_t host, spn_sdk_host_t sdks) {
-  sp_da(spn_toolchain_decl_t) decls = SP_NULLPTR;
+  si_da(spn_toolchain_decl_t) decls = SP_NULLPTR;
   sp_da(spn_toml_issue_t) issues = SP_NULLPTR;
   if (fixture_decls(t, file, &decls, &issues)) {
     return SP_ERR;
   }
   sp_must(t, sp_da_empty(issues));
   spn_toolchain_catalog_init(catalog, host, sdks, sp_test_arena(t));
-  sp_da_for(decls, it) {
+  si_da_for(decls, it) {
     spn_toolchain_catalog_add(catalog, decls[it]);
   }
   return SP_OK;

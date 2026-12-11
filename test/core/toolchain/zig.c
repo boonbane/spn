@@ -60,8 +60,8 @@ sp_test(toolchain_zig, generation_unreadable_is_an_error, .setup = spn_test_ctx_
 
   sp_hash_t generation = 0;
   sp_expect_eq(t, (u32)spn_toolchain_generation(&roots, cache, &generation), (u32)SPN_ERR_FS_READ);
-  sp_da(spn_event_t) errs = spn_test_drain_errs(mem);
-  sp_must_eq(t, 1, sp_da_size(errs));
+  si_da(spn_event_t) errs = spn_test_drain_errs(mem);
+  sp_must_eq(t, 1, si_da_size(errs));
   sp_expect_eq(t, errs[0].err.kind, SPN_ERR_FS_READ);
   return SP_OK;
 }

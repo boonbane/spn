@@ -26,7 +26,7 @@ extern void (*spn_wasi_hook)(wasm_exec_env_t exec_env, s32 op, u32 fd,
 struct spn_wasi_t {
   sp_mem_t mem;
   const spn_path_roots_t* roots;
-  sp_da(spn_wasi_mount_t) mounts;
+  si_da(spn_wasi_mount_t) mounts;
   sp_ht(u32, sp_str_t) dirs;
   spn_dag_obs_set_t* obs;
 };
@@ -40,7 +40,7 @@ static sp_str_t wasi_guest_path(spn_wasi_t* w, sp_mem_t mem, u32 fd, const c8* p
 }
 
 static bool wasi_resolve(spn_wasi_t* w, sp_mem_t mem, sp_str_t guest, spn_path_t* host) {
-  sp_da_for(w->mounts, it) {
+  si_da_for(w->mounts, it) {
     sp_str_t prefix = sp_cstr_as_str(w->mounts[it].guest);
     if (!sp_str_starts_with(guest, prefix)) {
       continue;
@@ -205,11 +205,10 @@ spn_wasi_t* spn_wasi_new(sp_mem_t mem, const spn_path_roots_t* roots, const spn_
   w->mem = mem;
   w->roots = roots;
   w->obs = obs;
-  sp_da_init(mem, w->mounts);
   sp_ht_init(mem, w->dirs);
 
   sp_for(it, count) {
-    sp_da_push(w->mounts, ((spn_wasi_mount_t) {
+    si_da_push(mem, w->mounts, ((spn_wasi_mount_t) {
       .guest = sp_cstr_copy(mem, mounts[it].guest),
       .host = spn_path_canonicalize_head(mem, roots, mounts[it].host),
       .writable = mounts[it].writable,

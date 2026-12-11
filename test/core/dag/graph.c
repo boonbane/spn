@@ -218,7 +218,7 @@ sp_test_each(dag_graph, output_overlaps, overlap_t, overlaps) {
   sp_carr_detect_len(it->expect, expected, it->expect[expected]);
   spn_path_t path = spn_path_make(roots, sp_cstr_as_str(it->path));
   u32 found = 0;
-  sp_da_for(g->artifacts, at) {
+  si_da_for(g->artifacts, at) {
     spn_dag_artifact_t* artifact = &g->artifacts[at];
     if (!spn_dag_output_overlaps(artifact, path)) {
       continue;

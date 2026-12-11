@@ -1082,8 +1082,8 @@ sp_test_each(profile, resolve, test_t, tests, .setup = spn_test_ctx_setup) {
   spn_err_t err = si_profile_resolve(mem, &overrides, it->host, &project, &result);
   sp_must_eq(t, (u32)it->expect.err, (u32)err);
   if (err) {
-    sp_da(spn_event_t) errs = spn_test_drain_errs(mem);
-    sp_must_eq(t, 1, sp_da_size(errs));
+    si_da(spn_event_t) errs = spn_test_drain_errs(mem);
+    sp_must_eq(t, 1, si_da_size(errs));
     sp_expect_eq(t, errs[0].err.kind, err);
     return SP_OK;
   }
@@ -1154,8 +1154,8 @@ sp_test_each(profile, query, query_test_t, query_tests, .setup = spn_test_ctx_se
   spn_err_t err = si_profile_query(&profile, it->host, &query);
   sp_must_eq(t, (u32)it->expect.err, (u32)err);
   if (err) {
-    sp_da(spn_event_t) errs = spn_test_drain_errs(mem);
-    sp_must_eq(t, 1, sp_da_size(errs));
+    si_da(spn_event_t) errs = spn_test_drain_errs(mem);
+    sp_must_eq(t, 1, si_da_size(errs));
     sp_expect_eq(t, errs[0].err.kind, err);
     spn_err_profile_t* refused = &errs[0].err.profile;
     sp_expect_str_eq(t, refused->name, profile.name.str);

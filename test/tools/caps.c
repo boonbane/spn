@@ -52,7 +52,7 @@ static spn_triple_t host_for(const spn_toolchain_info_t* info) {
   if (spn_toolchain_row(info, host)) {
     return host;
   }
-  sp_da_for(info->rows, it) {
+  si_da_for(info->rows, it) {
     if (info->rows[it].triple.arch == host.arch && info->rows[it].triple.os == host.os) {
       return info->rows[it].triple;
     }
@@ -92,7 +92,7 @@ const c8* test_target_alternate(void) {
   const spn_toolchain_info_t* info = test_toolchain()->info;
   spn_triple_t host = test_host();
 
-  sp_da_for(info->rows, it) {
+  si_da_for(info->rows, it) {
     spn_triple_t target = info->rows[it].triple;
     if (target.os == SPN_OS_FREESTANDING) {
       continue;
@@ -163,7 +163,7 @@ static const lane_program_t lane_programs [] = {
 };
 
 static bool links_dialect(const spn_toolchain_info_t* info, spn_ld_dialect_t dialect) {
-  sp_da_for(info->rows, it) {
+  si_da_for(info->rows, it) {
     if (si_ld_dialect(info->rows[it].triple) == dialect) {
       return true;
     }

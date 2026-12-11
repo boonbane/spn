@@ -285,7 +285,6 @@ static spn_target_unit_t* add_lib(sp_mem_t mem, spn_pkg_unit_t* pkg, const c8* n
   lib->target = make_target(mem, spn_intern_cstr(name), SPN_TARGET_KIND_LIB, no_link);
   lib->pkg = pkg;
   lib->lib_kind = kind;
-  sp_da_init(mem, lib->deps);
   si_da_push(mem, pkg->libs, lib);
   return lib;
 }
@@ -322,12 +321,12 @@ static built_t build_graph(sp_mem_t mem, const graph_t* spec) {
 
   sp_for(it, g.count) {
     const pkg_t* pkg = &spec->pkgs[it];
-    sp_da(spn_pkg_edge_t) deps = sp_da_new(mem, spn_pkg_edge_t);
+    si_da(spn_pkg_edge_t) deps = sp_zero;
     sp_carr_for(pkg->deps, d) {
       if (!pkg->deps[d].name) {
         break;
       }
-      sp_da_push(deps, ((spn_pkg_edge_t) { .pkg = find_pkg(&g, pkg->deps[d].name), .public = pkg->deps[d].public }));
+      si_da_push(mem, deps, ((spn_pkg_edge_t) { .pkg = find_pkg(&g, pkg->deps[d].name), .public = pkg->deps[d].public }));
     }
     g.pkgs[it]->deps = deps;
     si_da_for_value(g.pkgs[it]->libs, lib) {
@@ -343,7 +342,7 @@ static built_t build_graph(sp_mem_t mem, const graph_t* spec) {
         if (!pkg->libs[lt].deps[d]) {
           break;
         }
-        sp_da_push(lib->deps, find_lib(&g, pkg->libs[lt].deps[d]));
+        si_da_push(mem, lib->deps, find_lib(&g, pkg->libs[lt].deps[d]));
       }
     }
   }
@@ -353,12 +352,11 @@ static built_t build_graph(sp_mem_t mem, const graph_t* spec) {
   exe->pkg = root;
   exe->target = make_target(mem, root->pkg.manifest->name, SPN_TARGET_KIND_EXE, false);
   exe->edges = root->deps;
-  sp_da_init(mem, exe->deps);
   sp_carr_for(spec->root_deps, it) {
     if (!spec->root_deps[it]) {
       break;
     }
-    sp_da_push(exe->deps, find_lib(&g, spec->root_deps[it]));
+    si_da_push(mem, exe->deps, find_lib(&g, spec->root_deps[it]));
   }
   g.root = exe;
   return g;

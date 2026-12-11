@@ -159,7 +159,7 @@ static void put_entry(spn_dag_obs_table_t* discovery, const entry_t* entry) {
 static sp_err_t expect_obs(sp_test_t* t, const spn_dag_pathset_t* set, const dag_test_obs_t* expect) {
   spn_dag_obs_t obs [DAG_TEST_MAX_INPUTS] = sp_zero;
   u32 count = dag_test_obs_build(expect, DAG_TEST_MAX_INPUTS, obs, SP_NULLPTR);
-  sp_must_eq(t, count, (u32)sp_da_size(set->obs));
+  sp_must_eq(t, count, (u32)si_da_size(set->obs));
   sp_for(it, count) {
     sp_expect_eq(t, obs[it].kind, set->obs[it].kind);
     sp_expect_eq(t, obs[it].path.root, set->obs[it].path.root);

@@ -29,22 +29,22 @@ static spn_arg_t lower_path(spn_toml_loader_t* ctx, spn_toolchain_source_t sourc
   return arg;
 }
 
-static sp_da(spn_arg_t) lower_files(spn_toml_loader_t* ctx, const c8* key, spn_toolchain_source_t source, spn_path_root_t base, sp_da(sp_str_t) files) {
-  sp_da(spn_arg_t) lowered = sp_da_new(ctx->mem, spn_arg_t);
+static si_da(spn_arg_t) lower_files(spn_toml_loader_t* ctx, const c8* key, spn_toolchain_source_t source, spn_path_root_t base, sp_da(sp_str_t) files) {
+  si_da(spn_arg_t) lowered = sp_zero;
   spn_toml_loader_push_key(ctx, key);
   sp_da_for(files, it) {
     spn_toml_loader_push_index(ctx, (u32)it);
-    sp_da_push(lowered, lower_path(ctx, source, base, files[it]));
+    si_da_push(ctx->mem, lowered, lower_path(ctx, source, base, files[it]));
     spn_toml_loader_pop(ctx);
   }
   spn_toml_loader_pop(ctx);
   return lowered;
 }
 
-static sp_da(sp_str_t) lower_strs(spn_toml_loader_t* ctx, sp_da(sp_str_t) values) {
-  sp_da(sp_str_t) out = sp_da_new(ctx->mem, sp_str_t);
+static si_da(sp_str_t) lower_strs(spn_toml_loader_t* ctx, sp_da(sp_str_t) values) {
+  si_da(sp_str_t) out = sp_zero;
   sp_da_for(values, it) {
-    sp_da_push(out, spn_toml_loader_intern(ctx, values[it]));
+    si_da_push(ctx->mem, out, spn_toml_loader_intern(ctx, values[it]));
   }
   return out;
 }
@@ -55,19 +55,17 @@ static spn_toolchain_launcher_t lower_launcher(spn_toml_loader_t* ctx, const c8*
     return launcher;
   }
 
-  sp_da(sp_str_t) parts = sp_str_split_c8(ctx->mem, str, ' ');
-  launcher.args = sp_da_new(ctx->mem, sp_str_t);
-  u32 first = 0;
-  while (first < sp_da_size(parts) && sp_str_empty(parts[first])) {
-    first++;
+  sp_str_split_it_t parts = sp_str_split_it(str, ' ');
+  sp_str_t part = sp_zero;
+  while (sp_str_empty(part)) {
+    if (!sp_str_split_it_next(&parts, &part)) {
+      return launcher;
+    }
   }
-  if (first == sp_da_size(parts)) {
-    return launcher;
-  }
-  launcher.program = lower_program(ctx, key, source, base, parts[first]);
-  sp_for_range(it, first + 1, sp_da_size(parts)) {
-    if (!sp_str_empty(parts[it])) {
-      sp_da_push(launcher.args, spn_toml_loader_intern(ctx, parts[it]));
+  launcher.program = lower_program(ctx, key, source, base, part);
+  while (sp_str_split_it_next(&parts, &part)) {
+    if (!sp_str_empty(part)) {
+      si_da_push(ctx->mem, launcher.args, spn_toml_loader_intern(ctx, part));
     }
   }
   return launcher;
@@ -116,8 +114,8 @@ static bool lower_linker(spn_toml_loader_t* ctx, spn_ld_family_t declared, spn_c
   return declared == SPN_LD_FAMILY_LLD;
 }
 
-static bool targeted(sp_da(spn_toolchain_target_t) targets, spn_triple_t triple) {
-  sp_da_for(targets, it) {
+static bool targeted(si_da(spn_toolchain_target_t) targets, spn_triple_t triple) {
+  si_da_for(targets, it) {
     if (spn_triple_equal(targets[it].triple, triple)) {
       return true;
     }
@@ -131,7 +129,7 @@ static void lower_hosts(spn_toml_loader_t* ctx, const spn_cg_toolchain_decl_t* d
     distributed |= !sp_str_empty(decl->host[it].value.url);
   }
   toolchain->source = distributed ? SPN_TOOLCHAIN_SOURCE_DISTRIBUTION : SPN_TOOLCHAIN_SOURCE_LOCAL;
-  toolchain->hosts = sp_da_new(ctx->mem, spn_toolchain_host_t);
+  toolchain->hosts = SP_NULLPTR;
   spn_toml_loader_push_key(ctx, "host");
   sp_da_for(decl->host, it) {
     const spn_cg_toolchain_decl_host_entry_t* cell = &decl->host[it];
@@ -149,7 +147,7 @@ static void lower_hosts(spn_toml_loader_t* ctx, const spn_cg_toolchain_decl_t* d
       spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_INVALID, cell->key);
     }
     else {
-      sp_da_push(toolchain->hosts, ((spn_toolchain_host_t) {
+      si_da_push(ctx->mem, toolchain->hosts, ((spn_toolchain_host_t) {
         .triple = host,
         .artifact = {
           .url = cell->value.url,
@@ -205,7 +203,7 @@ spn_toolchain_decl_t si_toolchain_lower(spn_toml_loader_t* ctx, u32 at, spn_path
   toolchain.host_row = sp_da_empty(decl->target);
   if (toolchain.driver) {
     toolchain.lld = lower_linker(ctx, sp_opt_is_null(decl->linker) ? SPN_LD_FAMILY_NONE : sp_opt_get(decl->linker), toolchain.driver);
-    sp_da(spn_toolchain_target_t) targets = sp_da_new(ctx->mem, spn_toolchain_target_t);
+    si_da(spn_toolchain_target_t) targets = sp_zero;
     spn_cc_driver_t driver = toolchain.driver;
     spn_toolchain_source_t source = toolchain.source;
     bool detected = source == SPN_TOOLCHAIN_SOURCE_DETECTED;
@@ -330,7 +328,7 @@ spn_toolchain_decl_t si_toolchain_lower(spn_toml_loader_t* ctx, u32 at, spn_path
           spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "sdk");
         }
       }
-      if (shared && target.triple.os == SPN_OS_WINDOWS && target.sdk.source != SPN_SDK_SOURCE_INSTALL && sp_da_empty(target.runtime.c) && sp_da_empty(target.runtime.cxx)) {
+      if (shared && target.triple.os == SPN_OS_WINDOWS && target.sdk.source != SPN_SDK_SOURCE_INSTALL && si_da_empty(target.runtime.c) && si_da_empty(target.runtime.cxx)) {
         sp_da(sp_str_t) others = sp_da_new(ctx->mem, sp_str_t);
         sp_da_push(others, sp_str_lit("cxx"));
         spn_toml_loader_push_key(ctx, "runtime");
@@ -357,7 +355,7 @@ spn_toolchain_decl_t si_toolchain_lower(spn_toml_loader_t* ctx, u32 at, spn_path
         };
       }
       spn_toml_loader_pop(ctx);
-      sp_da_push(targets, target);
+      si_da_push(ctx->mem, targets, target);
     }
     spn_toml_loader_pop(ctx);
     toolchain.targets = targets;
@@ -379,12 +377,12 @@ bool spn_toolchains_parse(spn_toml_loader_t* ctx, sp_str_t toml, spn_cg_config_t
   return true;
 }
 
-sp_da(spn_toolchain_decl_t) spn_toolchains_lower_list(spn_toml_loader_t* ctx, spn_path_root_t base, sp_da(spn_cg_toolchain_decl_t) toml) {
-  sp_da(spn_toolchain_decl_t) toolchains = sp_da_new(ctx->mem, spn_toolchain_decl_t);
+si_da(spn_toolchain_decl_t) spn_toolchains_lower_list(spn_toml_loader_t* ctx, spn_path_root_t base, sp_da(spn_cg_toolchain_decl_t) toml) {
+  si_da(spn_toolchain_decl_t) toolchains = sp_zero;
   sp_da_for(toml, i) {
     spn_toolchain_decl_t toolchain = si_toolchain_lower(ctx, i, base, &toml[i]);
 
-    sp_da_for(toolchains, j) {
+    si_da_for(toolchains, j) {
       if (toolchains[j].id == toolchain.id) {
         spn_toml_loader_push_key(ctx, "toolchain");
         spn_toml_loader_push_index(ctx, i);
@@ -397,12 +395,12 @@ sp_da(spn_toolchain_decl_t) spn_toolchains_lower_list(spn_toml_loader_t* ctx, sp
         spn_toml_loader_pop(ctx);
       }
     }
-    sp_da_push(toolchains, toolchain);
+    si_da_push(ctx->mem, toolchains, toolchain);
   }
   return toolchains;
 }
 
-sp_da(spn_toolchain_decl_t) spn_toolchains_lower(spn_toml_loader_t* ctx, sp_str_t toml, spn_path_root_t base) {
+si_da(spn_toolchain_decl_t) spn_toolchains_lower(spn_toml_loader_t* ctx, sp_str_t toml, spn_path_root_t base) {
   spn_cg_config_t config = sp_zero;
   spn_toolchains_parse(ctx, toml, &config);
   return spn_toolchains_lower_list(ctx, base, config.toolchain);

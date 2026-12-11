@@ -45,7 +45,7 @@ static spn_err_t write_compile_commands(sp_mem_t mem, spn_session_t* session, co
 
     si_da_for_value(lowered[lt].plan->targets, target) {
       si_dag_build_ids_t* build = si_ht_getp(b->ids.builds, target->pkg->build);
-      sp_da_for(target->objects, it) {
+      si_da_for(target->objects, it) {
         spn_compile_unit_t* unit = target->objects[it];
         si_da(sp_str_t)* stdinc = si_ht_getp(answers, build->stdinc[unit->lang]);
         spn_cc_compile_files_t files = { .source = unit->file };
@@ -57,7 +57,7 @@ static spn_err_t write_compile_commands(sp_mem_t mem, spn_session_t* session, co
           }
         }
         spn_invocation_t invocation = si_cc_render_compile_source(mem, &unit->plan, &files, stdinc ? *stdinc : SP_NULLPTR);
-        sp_da(sp_str_t) args = spn_invocation_args(roots, mem, &invocation);
+        si_da(sp_str_t) args = spn_invocation_args(roots, mem, &invocation);
 
         if (written++) {
           sp_io_write_c8(io, ',');
@@ -68,7 +68,7 @@ static spn_err_t write_compile_commands(sp_mem_t mem, spn_session_t* session, co
         spn_codegen_json_str(io, spn_path_str(roots, mem, unit->file));
         sp_io_write_cstr(io, ", \"arguments\": [", SP_NULLPTR);
         spn_codegen_json_str(io, spn_arg_str(roots, mem, invocation.program));
-        sp_da_for(args, arg) {
+        si_da_for(args, arg) {
           sp_io_write_cstr(io, ", ", SP_NULLPTR);
           spn_codegen_json_str(io, args[arg]);
         }

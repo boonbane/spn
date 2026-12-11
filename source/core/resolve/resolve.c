@@ -483,9 +483,8 @@ static spn_err_union_t resolve_local_package(spn_resolver_t* resolver, spn_resol
     },
   };
 
-  sp_da_init(resolver->mem, node.deps);
   si_da_for(pkg->manifest->deps, it) {
-    sp_da_push(node.deps, pkg->manifest->deps[it]);
+    si_da_push(resolver->mem, node.deps, pkg->manifest->deps[it]);
   }
 
   return solve_node(resolver, run, scope, name, &node);
@@ -519,9 +518,8 @@ static spn_err_union_t try_candidate(spn_resolver_t* resolver, spn_resolve_run_t
     }
   };
 
-  sp_da_init(resolver->mem, node.deps);
   sp_da_for(release->deps, it) {
-    sp_da_push(node.deps, ((spn_requested_dep_t) {
+    si_da_push(resolver->mem, node.deps, ((spn_requested_dep_t) {
       .name = release->deps[it].name,
       .source = SPN_PKG_SOURCE_INDEX,
       .kind = dep_kind_from_index(release->deps[it].kind),
@@ -648,13 +646,15 @@ static spn_err_union_t solve_node(spn_resolver_t* resolver, spn_resolve_run_t* r
   spn_options_env_set(&env, &merged.options);
 
   u64 kept = 0;
-  sp_da_for(node->deps, it) {
+  si_da_for(node->deps, it) {
     if (spn_when_eval(&node->deps[it].when, &env)) {
       node->deps[kept++] = node->deps[it];
     }
   }
-  sp_da_head(node->deps)->size = kept;
-  sp_da_sort(node->deps, sort_req_canonical);
+  if (!si_da_empty(node->deps)) {
+    si_da_head(node->deps)->size = kept;
+  }
+  si_da_sort(node->deps, sort_req_canonical);
 
   node->priority = run->picks++;
 
@@ -727,10 +727,10 @@ static void declare(spn_resolver_t* resolver, spn_resolve_run_t* run, spn_resolv
 static spn_err_union_t resolve_deps(spn_resolver_t* resolver, spn_resolve_run_t* run, spn_resolved_pkg_t* node) {
   sp_ht_insert(run->visited, node->id.name, (u8)true);
   u64 declared = sp_da_size(run->declared);
-  declare(resolver, run, node, node->deps, sp_da_size(node->deps));
+  declare(resolver, run, node, node->deps, si_da_size(node->deps));
 
   spn_err_union_t err = sp_zero;
-  sp_da_for(node->deps, it) {
+  si_da_for(node->deps, it) {
     err = resolve_dep(resolver, run, node, &node->deps[it]);
     if (err.kind) break;
   }
@@ -1017,7 +1017,7 @@ static void compute_processes(spn_resolve_run_t* run) {
 static sp_da(spn_node_edge_t) collect_node_edges(spn_resolver_t* resolver, spn_resolve_run_t* run, sp_mem_t mem, u32 scope_index, spn_resolved_pkg_t* node) {
   sp_da(spn_node_edge_t) edges = sp_da_new(mem, spn_node_edge_t);
 
-  sp_da_for(node->deps, it) {
+  si_da_for(node->deps, it) {
     spn_requested_dep_t* dep = &node->deps[it];
     spn_dep_edge_t edge = classify_dep(resolver, node, dep);
 
@@ -1189,14 +1189,13 @@ static void commit_instances(spn_resolver_t* resolver, spn_resolve_run_t* run, s
       if (node->source == SPN_PKG_SOURCE_ROOT) {
         run->query->root = id;
       }
-      sp_da_init(resolver->mem, instance.edges);
 
       sp_mem_arena_marker_t scratch = sp_mem_begin_scratch();
       sp_da(spn_node_edge_t) edges = collect_node_edges(resolver, run, scratch.mem, (u32)s, node);
       sp_da_for(edges, jt) {
         spn_pkg_id_t target = edges[jt].node->id;
         target.hash = sp_ht_getp(memo, ((spn_group_node_t) { .scope = edges[jt].scope, .name = edges[jt].name }))->hash;
-        sp_da_push(instance.edges, ((spn_resolved_dep_t) {
+        si_da_push(resolver->mem, instance.edges, ((spn_resolved_dep_t) {
           .id = target,
           .kind = edges[jt].kind,
           .edge = edges[jt].edge,

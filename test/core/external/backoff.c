@@ -56,8 +56,8 @@ sp_test_each(backoff, wait, test_t, tests, .setup = spn_test_ctx_setup) {
 
   u32 notices = 0;
   u32 remaining = 0;
-  sp_da(spn_event_t) events = spn_event_buffer_drain(sp_test_arena(t), spn.events);
-  sp_da_for(events, at) {
+  si_da(spn_event_t) events = spn_event_buffer_drain(sp_test_arena(t), spn.events);
+  si_da_for(events, at) {
     if (events[at].kind == SPN_EVENT_SYNC_RETRY) {
       notices++;
       remaining = events[at].sync_retry.remaining;

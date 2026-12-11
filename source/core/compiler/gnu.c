@@ -256,7 +256,7 @@ spn_cc_compile_plan_t si_gnu_render_compile(sp_mem_t mem, const spn_cc_t* toolch
   };
   spn_invocation_t* invocation = &plan.base;
   add_launcher(mem, toolchain, profile, lang, compile->min_os, invocation);
-  plan.launcher_argc = (u32)sp_da_size(invocation->args);
+  plan.launcher_argc = (u32)si_da_size(invocation->args);
   spn_cc_flags_t flags = sp_zero;
   render_flags(mem, toolchain, profile, &flags);
   if (lang == SPN_LANG_C) {
@@ -365,14 +365,14 @@ void spn_gnu_render_compile_locations(sp_mem_t mem, const spn_cc_compile_plan_t*
   }
 }
 
-spn_err_t spn_gnu_parse_depfile(sp_mem_t mem, sp_str_t content, sp_da(sp_str_t)* prereqs) {
+spn_err_t spn_gnu_parse_depfile(sp_mem_t mem, sp_str_t content, si_da(sp_str_t)* prereqs) {
   occ_parser_t parser = sp_zero;
   if (occ_init(&parser, content)) {
     return SPN_ERROR;
   }
   sp_str_t prereq = sp_zero;
   while (occ_next(&parser, &prereq)) {
-    sp_da_push(*prereqs, sp_str_copy(mem, prereq));
+    si_da_push(mem, *prereqs, sp_str_copy(mem, prereq));
   }
   return parser.err ? SPN_ERROR : SPN_OK;
 }
@@ -698,10 +698,10 @@ void si_gnu_render_link_locations(sp_mem_t mem, const spn_cc_link_plan_t* plan, 
   add_output(mem, files->output, invocation);
 }
 
-sp_da(spn_arg_t) spn_gnu_render_exports(sp_mem_t mem, si_da(spn_cc_export_t) symbols) {
-  sp_da(spn_arg_t) args = sp_da_new(mem, spn_arg_t);
+si_da(spn_arg_t) spn_gnu_render_exports(sp_mem_t mem, si_da(spn_cc_export_t) symbols) {
+  si_da(spn_arg_t) args = sp_zero;
   si_da_for(symbols, it) {
-    sp_da_push(args, spn_arg_lit(sp_fmt(mem, "-Wl,--export={}", sp_fmt_str(symbols[it].name)).value));
+    si_da_push(mem, args, spn_arg_lit(sp_fmt(mem, "-Wl,--export={}", sp_fmt_str(symbols[it].name)).value));
   }
   return args;
 }

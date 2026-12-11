@@ -118,14 +118,14 @@ static sp_err_t bring_up_runtime(void* user) {
   return SP_OK;
 }
 
-static void expect_obs(sp_test_t* t, sp_mem_t mem, const spn_path_roots_t* roots, sp_str_t root, const expect_t* expect, sp_da(spn_dag_obs_t) obs) {
+static void expect_obs(sp_test_t* t, sp_mem_t mem, const spn_path_roots_t* roots, sp_str_t root, const expect_t* expect, si_da(spn_dag_obs_t) obs) {
   u32 expected = 0;
   sp_carr_detect_len(expect->obs, expected, expect->obs[expected].path);
   sp_for(it, expected) {
     const obs_t* e = &expect->obs[it];
     sp_str_t host = sp_fs_join_path(mem, root, sp_cstr_as_str(e->path));
     bool found = false;
-    sp_da_for(obs, ot) {
+    si_da_for(obs, ot) {
       if (obs[ot].kind == e->kind && sp_str_equal(spn_path_str(roots, mem, obs[ot].path), host)) {
         found = true;
         break;
@@ -133,7 +133,7 @@ static void expect_obs(sp_test_t* t, sp_mem_t mem, const spn_path_roots_t* roots
     }
     sp_expect(t, found);
   }
-  sp_expect_eq(t, expected, (u32)sp_da_size(obs));
+  sp_expect_eq(t, expected, (u32)si_da_size(obs));
 }
 
 sp_test_each(dag_wasm, wasi, test_t, tests) {

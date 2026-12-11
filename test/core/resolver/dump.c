@@ -197,29 +197,29 @@ spn_cg_resolve_t spn_resolve_dump(sp_mem_t mem, sp_intern_t* intern, const spn_r
     return out;
   }
 
-  sp_da(spn_dump_pkg_t) pkgs = sp_da_new(mem, spn_dump_pkg_t);
+  si_da(spn_dump_pkg_t) pkgs = sp_zero;
   sp_ht_for_kv(query->result, it) {
-    sp_da_push(pkgs, ((spn_dump_pkg_t) {
+    si_da_push(mem, pkgs, ((spn_dump_pkg_t) {
       .key = dump_key(intern, it.val->id),
       .node = it.val,
     }));
   }
-  sp_da_sort(pkgs, sort_pkg);
+  si_da_sort(pkgs, sort_pkg);
 
-  sp_da_for(pkgs, it) {
+  si_da_for(pkgs, it) {
     const spn_resolved_pkg_t* node = pkgs[it].node;
 
-    sp_da(spn_dump_edge_t) edges = sp_da_new(mem, spn_dump_edge_t);
-    sp_da_for(node->edges, jt) {
+    si_da(spn_dump_edge_t) edges = sp_zero;
+    si_da_for(node->edges, jt) {
       const spn_resolved_dep_t* dep = &node->edges[jt];
-      sp_da_push(edges, ((spn_dump_edge_t) {
+      si_da_push(mem, edges, ((spn_dump_edge_t) {
         .key = dump_key(intern, dep->id),
         .kind = dep->kind,
         .edge = dep->edge,
         .public = dep->public,
       }));
     }
-    sp_da_sort(edges, sort_edge);
+    si_da_sort(edges, sort_edge);
 
     spn_cg_resolve_pkg_t pkg = {
       .name = pkgs[it].key.name,
@@ -230,7 +230,7 @@ spn_cg_resolve_t spn_resolve_dump(sp_mem_t mem, sp_intern_t* intern, const spn_r
       .edges = sp_da_new(mem, spn_cg_resolve_edge_t),
     };
 
-    sp_da_for(edges, jt) {
+    si_da_for(edges, jt) {
       spn_cg_resolve_edge_t edge = {
         .to = dump_ref(mem, &edges[jt].key),
         .kind = edges[jt].kind,

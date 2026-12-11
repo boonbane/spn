@@ -75,12 +75,11 @@ void spn_dag_glob_it_deinit(spn_dag_glob_it_t* it) {
 
 
 spn_err_t spn_dag_glob(sp_mem_t mem, const spn_path_roots_t* roots, spn_path_t pattern, spn_dag_glob_result_t* result) {
-  result->obs = sp_da_new(mem, spn_dag_obs_t);
-  result->matches = sp_da_new(mem, spn_dag_glob_match_t);
+  *result = (spn_dag_glob_result_t) sp_zero;
 
   sp_glob_meta_t glob = sp_glob_parse_meta(pattern.sub);
   spn_dag_glob_it_t it = spn_dag_glob_it_new(mem, roots, pattern);
-  sp_da_push(result->obs, ((spn_dag_obs_t) {
+  si_da_push(mem, result->obs, ((spn_dag_obs_t) {
     .kind = SPN_DAG_OBS_ENUMERATION,
     .path = spn_path_copy(mem, it.base),
     .filter = glob.name,
@@ -88,14 +87,14 @@ spn_err_t spn_dag_glob(sp_mem_t mem, const spn_path_roots_t* roots, spn_path_t p
   while (spn_dag_glob_it_next(&it)) {
     spn_path_t path = spn_path_join(mem, it.base, it.entry.rel);
     if (it.entry.kind == SP_FS_KIND_DIR) {
-      sp_da_push(result->obs, ((spn_dag_obs_t) { .kind = SPN_DAG_OBS_ENUMERATION, .path = path, .filter = glob.name }));
+      si_da_push(mem, result->obs, ((spn_dag_obs_t) { .kind = SPN_DAG_OBS_ENUMERATION, .path = path, .filter = glob.name }));
       continue;
     }
-    sp_da_push(result->obs, ((spn_dag_obs_t) {
+    si_da_push(mem, result->obs, ((spn_dag_obs_t) {
       .kind = SPN_DAG_OBS_FILE,
       .path = path
     }));
-    sp_da_push(result->matches, ((spn_dag_glob_match_t) {
+    si_da_push(mem, result->matches, ((spn_dag_glob_match_t) {
       .path = path,
       .rel = sp_str_suffix(path.sub, (s32)it.entry.rel.len),
     }));
@@ -103,6 +102,6 @@ spn_err_t spn_dag_glob(sp_mem_t mem, const spn_path_roots_t* roots, spn_path_t p
   spn_dag_glob_it_deinit(&it);
   spn_try(it.err);
 
-  sp_da_sort(result->matches, compare_matches);
+  si_da_sort(result->matches, compare_matches);
   return SPN_OK;
 }

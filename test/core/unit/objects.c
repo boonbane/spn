@@ -91,7 +91,7 @@ sp_test_each(unit_objects, create, test_t, tests, .setup = spn_test_ctx_setup, .
 
   u32 count = 0;
   sp_carr_detect_len(it->expect, count, it->expect[count]);
-  sp_must_eq(t, count, (u32)sp_da_size(unit->objects));
+  sp_must_eq(t, count, (u32)si_da_size(unit->objects));
   sp_for(ot, count) {
     sp_test_kv_c(t, "object", it->expect[ot]);
     sp_expect_str_eq_c(t, unit->objects[ot]->name, it->expect[ot]);

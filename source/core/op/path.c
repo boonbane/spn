@@ -21,7 +21,7 @@ spn_err_t spn_op_source_path(spn_op_t* op) {
   if (kind == SPN_DEP_KIND_PACKAGE && name.id == session->root->name.id) {
     pkg = session->root;
   }
-  sp_da_for_ptr(session->root->edges, edge) {
+  si_da_for_ptr(session->root->edges, edge) {
     if (edge->id.name == name.id && edge->kind == kind) {
       pkg = sp_ht_getp(session->resolve, edge->id);
       break;

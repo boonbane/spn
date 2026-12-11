@@ -112,13 +112,13 @@ static const test_t tests [] = {
   },
 };
 
-static sp_da(spn_arg_t) declare(sp_mem_t mem, const c8* const* files) {
-  sp_da(spn_arg_t) declared = sp_da_new(mem, spn_arg_t);
+static si_da(spn_arg_t) declare(sp_mem_t mem, const c8* const* files) {
+  si_da(spn_arg_t) declared = sp_zero;
   sp_for(it, FIXTURE_MAX_ARGS) {
     if (!files[it]) {
       break;
     }
-    sp_da_push(declared, spn_arg_path((spn_path_t) { .sub = sp_cstr_as_str(files[it]) }));
+    si_da_push(mem, declared, spn_arg_path((spn_path_t) { .sub = sp_cstr_as_str(files[it]) }));
   }
   return declared;
 }
@@ -138,8 +138,7 @@ sp_test_each(select_files, staged, test_t, tests, .setup = spn_test_ctx_setup) {
       }
     }
   }
-  toolchain.targets = sp_da_new(mem, spn_toolchain_target_t);
-  sp_da_push(toolchain.targets, target);
+  si_da_push(mem, toolchain.targets, target);
 
   spn_toolchain_catalog_t catalog = sp_zero;
   spn_toolchain_catalog_init(&catalog, (spn_triple_t) HOST_X64_LINUX, fixture_sdks(mem, it->sdks), mem);
@@ -157,8 +156,8 @@ sp_test_each(select_files, staged, test_t, tests, .setup = spn_test_ctx_setup) {
   spn_toolchain_selection_t selection = sp_zero;
   sp_must_eq(t, (u32)it->expect.err, (u32)si_toolchain_select(&catalog, query, &selection));
   if (it->expect.err) {
-    sp_da(spn_event_t) errs = spn_test_drain_errs(mem);
-    sp_must_eq(t, 1, sp_da_size(errs));
+    si_da(spn_event_t) errs = spn_test_drain_errs(mem);
+    sp_must_eq(t, 1, si_da_size(errs));
     sp_expect_str_eq_c(t, errs[0].err.toolchain_file.toolchain, "A");
     sp_expect(t, spn_triple_equal(errs[0].err.toolchain_file.target, (spn_triple_t) TARGET_WIN_MSVC));
     sp_expect_str_eq_c(t, errs[0].err.toolchain_file.path.sub, it->expect.missing);

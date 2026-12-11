@@ -36,7 +36,7 @@ static spn_err_t consume(const si_dag_ctx_t* c, void* user_data) {
   spn_path_t output = si_dag_resolve_output(c, env->output);
   env->seen.roots_match = c->roots == &env->dag.roots;
   env->seen.output_under_scratch = spn_path_equal(spn_path_parent(output), c->scratch);
-  env->seen.arrays_match = sp_da_size(c->consumes) == 1 && sp_da_size(c->produces) == 1
+  env->seen.arrays_match = si_da_size(c->consumes) == 1 && si_da_size(c->produces) == 1
     && spn_path_equal(si_dag_resolve_input(c, c->consumes[0]), input)
     && spn_path_equal(si_dag_resolve_output(c, c->produces[0]), output);
   env->seen.output_name = sp_str_copy(env->dag.mem, sp_fs_get_name(output.sub));

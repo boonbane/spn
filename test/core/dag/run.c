@@ -285,7 +285,7 @@ static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
     ctx->env->runs++;
     return SPN_OK;
   }
-  sp_da_for(c->consumes, it) {
+  si_da_for(c->consumes, it) {
     sp_sys_file_meta_t meta = sp_zero;
     if (sp_fs_get_path_metadata_at(dag_test_at(ctx->env, si_dag_resolve_input(c, c->consumes[it])), &meta)) {
       return SPN_ERR_DAG_ACTION;

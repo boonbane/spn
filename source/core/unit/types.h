@@ -21,8 +21,8 @@ struct spn_build_unit_t {
   spn_profile_info_t profile;
   spn_toolchain_unit_t* toolchain;
   bool script;
-  sp_da(spn_path_t) include;
-  sp_da(sp_str_t) define;
+  si_da(spn_path_t) include;
+  si_da(sp_str_t) define;
   struct {
     spn_path_t root;
   } paths;
@@ -172,7 +172,7 @@ struct spn_target_unit {
   si_da(spn_pkg_edge_t) edges;
   si_da(spn_pkg_unit_t*) includes;
 
-  sp_da(spn_compile_unit_t*) objects;
+  si_da(spn_compile_unit_t*) objects;
   si_da(spn_requirement_t) requires;
   spn_link_plan_t link;
   spn_target_emit_t emit;
@@ -213,7 +213,7 @@ struct spn_pkg_unit_t {
   spn_units_t* units;
   spn_target_unit_t* reactor;
   spn_target_unit_t* metaprogram;
-  sp_da(spn_user_node_t) user_nodes;
+  si_da(spn_user_node_t) user_nodes;
 };
 
 struct spn_toolchain_unit_t {
@@ -238,7 +238,7 @@ struct spn_units_t {
 };
 
 static inline spn_user_node_t* spn_node_deref(spn_node_ref_t ref) {
-  SP_ASSERT(ref.index < sp_da_size(ref.pkg->user_nodes));
+  SP_ASSERT(ref.index < si_da_size(ref.pkg->user_nodes));
   return &ref.pkg->user_nodes[ref.index];
 }
 

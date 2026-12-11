@@ -12,9 +12,8 @@
 #include "triple/triple.h"
 
 void spn_cc_push(sp_mem_t mem, spn_invocation_t* invocation, spn_arg_t arg) {
-  if (!invocation->args) sp_da_init(mem, invocation->args);
   if (!spn_arg_empty(arg)) {
-    sp_da_push(invocation->args, arg);
+    si_da_push(mem, invocation->args, arg);
   }
 }
 
@@ -47,29 +46,28 @@ void spn_cc_push_wrapped(sp_mem_t mem, spn_invocation_t* invocation, const c8* p
   spn_cc_push(mem, invocation, spn_arg_wrap(sp_cstr_as_str(prefix), path, sp_cstr_as_str(suffix)));
 }
 
-void spn_cc_push_strs(sp_mem_t mem, spn_invocation_t* invocation, sp_da(sp_str_t) values) {
-  sp_da_for(values, it) {
+void spn_cc_push_strs(sp_mem_t mem, spn_invocation_t* invocation, si_da(sp_str_t) values) {
+  si_da_for(values, it) {
     spn_cc_push(mem, invocation, spn_arg_lit(values[it]));
   }
 }
 
-void spn_cc_push_paths(sp_mem_t mem, spn_invocation_t* invocation, sp_da(spn_path_t) paths) {
-  sp_da_for(paths, it) {
+void spn_cc_push_paths(sp_mem_t mem, spn_invocation_t* invocation, si_da(spn_path_t) paths) {
+  si_da_for(paths, it) {
     spn_cc_push(mem, invocation, spn_arg_path(paths[it]));
   }
 }
 
-void spn_cc_push_args(sp_mem_t mem, spn_invocation_t* invocation, sp_da(spn_arg_t) args) {
-  sp_da_for(args, it) {
+void spn_cc_push_args(sp_mem_t mem, spn_invocation_t* invocation, si_da(spn_arg_t) args) {
+  si_da_for(args, it) {
     spn_cc_push(mem, invocation, args[it]);
   }
 }
 
 void spn_cc_push_env(sp_mem_t mem, spn_invocation_t* invocation, spn_env_key_t key, spn_arg_t value) {
-  spn_invocation_env_t env = { .key = key, .values = sp_da_new(mem, spn_arg_t) };
-  sp_da_push(env.values, value);
-  if (!invocation->env) sp_da_init(mem, invocation->env);
-  sp_da_push(invocation->env, env);
+  spn_invocation_env_t env = { .key = key };
+  si_da_push(mem, env.values, value);
+  si_da_push(mem, invocation->env, env);
 }
 
 void spn_cc_push_search(sp_mem_t mem, spn_invocation_t* invocation, const c8* flag, spn_dir_list_t dirs) {
@@ -79,20 +77,19 @@ void spn_cc_push_search(sp_mem_t mem, spn_invocation_t* invocation, const c8* fl
 }
 
 void spn_cc_push_env_paths(sp_mem_t mem, spn_invocation_t* invocation, spn_env_key_t key, const spn_path_t* paths, u32 count) {
-  spn_invocation_env_t env = { .key = key, .values = sp_da_new(mem, spn_arg_t) };
+  spn_invocation_env_t env = { .key = key };
   sp_for(it, count) {
-    sp_da_push(env.values, spn_arg_path(paths[it]));
+    si_da_push(mem, env.values, spn_arg_path(paths[it]));
   }
-  if (!invocation->env) sp_da_init(mem, invocation->env);
-  sp_da_push(invocation->env, env);
+  si_da_push(mem, invocation->env, env);
 }
 
 bool spn_cc_has(const spn_cc_t* toolchain, spn_cc_cap_t cap) {
   return (si_toolchain_driver_caps(toolchain->driver) & cap) == (spn_cc_cap_set_t)cap;
 }
 
-spn_err_t spn_cc_parse_depfile(sp_mem_t mem, spn_cc_driver_t driver, sp_str_t content, sp_da(sp_str_t)* prereqs) {
-  sp_da_init(mem, *prereqs);
+spn_err_t spn_cc_parse_depfile(sp_mem_t mem, spn_cc_driver_t driver, sp_str_t content, si_da(sp_str_t)* prereqs) {
+  *prereqs = SP_NULLPTR;
   switch (driver) {
     case SPN_CC_DRIVER_GCC:
     case SPN_CC_DRIVER_CLANG:
@@ -158,14 +155,12 @@ static spn_invocation_t invocation_from_base(sp_mem_t mem, const spn_invocation_
     .path = base->path,
     .echo = base->echo,
   };
-  sp_da_init(mem, invocation.args);
-  sp_da_reserve(invocation.args, sp_da_size(base->args) + 1);
-  sp_da_for(base->args, it) {
-    sp_da_push(invocation.args, base->args[it]);
+  si_da_reserve(mem, invocation.args, si_da_size(base->args) + 1);
+  si_da_for(base->args, it) {
+    si_da_push(mem, invocation.args, base->args[it]);
   }
-  sp_da_init(mem, invocation.env);
-  sp_da_for(base->env, it) {
-    sp_da_push(invocation.env, base->env[it]);
+  si_da_for(base->env, it) {
+    si_da_push(mem, invocation.env, base->env[it]);
   }
   return invocation;
 }
@@ -181,7 +176,7 @@ spn_invocation_t si_cc_render_compile_source(sp_mem_t mem, const spn_cc_compile_
   si_da_for(stdinc, it) {
     spn_cc_push_str(mem, &invocation, stdinc[it]);
   }
-  sp_for_range(it, plan->launcher_argc, sp_da_size(plan->base.args)) {
+  sp_for_range(it, plan->launcher_argc, si_da_size(plan->base.args)) {
     spn_cc_push(mem, &invocation, plan->base.args[it]);
   }
   switch (plan->driver) {

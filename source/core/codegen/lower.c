@@ -688,8 +688,8 @@ static void lower_targets(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, c
 }
 
 static void lower_toolchains(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, spn_project_t* project) {
-  sp_da(spn_toolchain_decl_t) toolchains = spn_toolchains_lower_list(ctx, SPN_PATH_ROOT_PROJECT, cg->toolchain);
-  sp_da_for(toolchains, it) {
+  si_da(spn_toolchain_decl_t) toolchains = spn_toolchains_lower_list(ctx, SPN_PATH_ROOT_PROJECT, cg->toolchain);
+  si_da_for(toolchains, it) {
     si_om_insert(ctx->mem, project->toolchains, toolchains[it].id, toolchains[it]);
   }
 }
@@ -884,7 +884,7 @@ static void lower_patches(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, s
     }
 
     spn_pkg_patch_t patch = { .name = name };
-    si_da_for_value(cg->patch[it].value.files, file) {
+    sp_da_for_value(cg->patch[it].value.files, file) {
       si_da_push(ctx->mem, patch.files, spn_path_resolve(ctx->mem, ctx->dir, file));
     }
     si_da_push(ctx->mem, project->patches, patch);

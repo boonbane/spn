@@ -3,6 +3,7 @@
 
 #include "sp.h"
 #include "queue/queue.h"
+#include "array/array.h"
 #include "spn/core.h"
 
 #include "event/types.h"
@@ -22,9 +23,9 @@ struct spn_ctx_t {
   spn_session_t* session;
   sp_atomic_s32_t error;
   sp_atomic_ptr_t progress;
-  sp_da(spn_index_info_t) indexes;
+  si_da(spn_index_info_t) indexes;
   struct {
-    sp_da(spn_index_info_t) indexes;
+    si_da(spn_index_info_t) indexes;
     spn_cache_config_t cache;
   } config;
   spn_event_buffer_t* events;

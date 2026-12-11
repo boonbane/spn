@@ -9,13 +9,13 @@
 #include "triple/triple.h"
 #include "when/when.h"
 
-static sp_da(sp_str_t) strs(sp_mem_t mem, const c8* const* items, u32 max) {
-  sp_da(sp_str_t) list = sp_da_new(mem, sp_str_t);
+static si_da(sp_str_t) strs(sp_mem_t mem, const c8* const* items, u32 max) {
+  si_da(sp_str_t) list = SP_NULLPTR;
   sp_for(it, max) {
     if (!items[it]) {
       break;
     }
-    sp_da_push(list, sp_cstr_as_str(items[it]));
+    si_da_push(mem, list, sp_cstr_as_str(items[it]));
   }
   return list;
 }
@@ -154,7 +154,6 @@ static void declare_target(sp_mem_t mem, si_pkg_info_t* manifest, const graph_ta
 }
 
 static void declare_options(sp_mem_t mem, si_pkg_info_t* manifest, spn_resolved_pkg_t* resolved, const graph_pkg_t* spec) {
-  sp_da_init(mem, resolved->options.values);
   sp_carr_for(spec->options, it) {
     const graph_option_t* option = &spec->options[it];
     if (!option->name) {
@@ -167,7 +166,7 @@ static void declare_options(sp_mem_t mem, si_pkg_info_t* manifest, spn_resolved_
       .public = option->public,
       .define = option->define ? sp_cstr_as_str(option->define) : sp_str_lit(""),
     }));
-    sp_da_push(resolved->options.values, ((spn_resolved_option_t) {
+    si_da_push(mem, resolved->options.values, ((spn_resolved_option_t) {
       .name = name,
       .value = spn_option_value_bool(option->value),
       .is_default = option->is_default,
@@ -325,13 +324,11 @@ units_t* units_new(sp_test_t* t, const graph_t* g) {
     }
     sp_intern_str_t name = spn_intern_cstr(g->catalog[it].name);
     spn_toolchain_decl_t decl = { .id = name.id, .name = name, .driver = SPN_CC_DRIVER_GCC, .host_row = g->catalog[it].host_row };
-    sp_da_init(mem, decl.targets);
     if (!decl.host_row) {
-      sp_da_push(decl.targets, ((spn_toolchain_target_t) { .triple = profile.target, .exceptions.declared = g->catalog[it].exceptions }));
+      si_da_push(mem, decl.targets, ((spn_toolchain_target_t) { .triple = profile.target, .exceptions.declared = g->catalog[it].exceptions }));
     }
-    sp_da_init(mem, decl.hosts);
     if (g->catalog[it].foreign) {
-      sp_da_push(decl.hosts, ((spn_toolchain_host_t) { .triple = { SPN_ARCH_ARM64, SPN_OS_MACOS } }));
+      si_da_push(mem, decl.hosts, ((spn_toolchain_host_t) { .triple = { SPN_ARCH_ARM64, SPN_OS_MACOS } }));
     }
     spn_toolchain_catalog_add(&u->ctx.catalog, decl);
   }
@@ -347,7 +344,6 @@ units_t* units_new(sp_test_t* t, const graph_t* g) {
     .paths = { .root = spn_path_join(mem, project, sp_str_lit("build/debug")) },
     .define = spn_when_facts_to_defines(mem, spn_profile_facts(&profile)),
   };
-  sp_da_init(mem, program->include);
   spn_build_unit_t* metabuild = sp_alloc_type(mem, spn_build_unit_t);
   *metabuild = (spn_build_unit_t) {
     .id = 2,
@@ -357,7 +353,6 @@ units_t* units_new(sp_test_t* t, const graph_t* g) {
     .paths = { .root = spn_path_join(mem, project, sp_str_lit("build/wasm32-wasi")) },
     .define = spn_when_facts_to_defines(mem, spn_profile_facts(&metaprogram)),
   };
-  sp_da_init(mem, metabuild->include);
   u->session.builds.program = program;
   u->session.builds.metaprogram = metabuild;
   bind_cc(program->toolchain);
@@ -404,12 +399,11 @@ units_t* units_new(sp_test_t* t, const graph_t* g) {
       resolved.profile_dep = entry;
     }
     declare_options(mem, manifest, &resolved, spec);
-    sp_da_init(mem, resolved.edges);
     sp_carr_for(spec->deps, dt) {
       if (!spec->deps[dt].to) {
         break;
       }
-      sp_da_push(resolved.edges, ((spn_resolved_dep_t) {
+      si_da_push(mem, resolved.edges, ((spn_resolved_dep_t) {
         .id = pkg_id(spec->deps[dt].to),
         .kind = spec->deps[dt].kind,
         .public = spec->deps[dt].public,
@@ -438,7 +432,7 @@ static void add_nodes(spn_pkg_unit_t* unit, const graph_pkg_t* spec) {
       break;
     }
     spn_user_node_t made = { .unit = unit, .tag = sp_cstr_as_str(node->tag) };
-    sp_da_push(unit->user_nodes, made);
+    si_da_push(unit->units->mem, unit->user_nodes, made);
   }
 }
 
@@ -511,12 +505,12 @@ spn_target_unit_t* units_find_target(units_t* u, const c8* name, spn_target_kind
   return SP_NULLPTR;
 }
 
-sp_da(spn_event_t) units_errs(units_t* u) {
-  sp_da(spn_event_t) errs = sp_da_new(u->mem, spn_event_t);
-  sp_da(spn_event_t) events = spn_event_buffer_drain(u->mem, u->ctx.events);
-  sp_da_for(events, it) {
+si_da(spn_event_t) units_errs(units_t* u) {
+  si_da(spn_event_t) errs = sp_zero;
+  si_da(spn_event_t) events = spn_event_buffer_drain(u->mem, u->ctx.events);
+  si_da_for(events, it) {
     if (events[it].kind == SPN_EVENT_ERR) {
-      sp_da_push(errs, events[it]);
+      si_da_push(u->mem, errs, events[it]);
     }
   }
   return errs;

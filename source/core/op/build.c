@@ -38,7 +38,7 @@ static spn_err_t stage_rows(sp_mem_t scratch, spn_dag_build_t* b, si_da(spn_dag_
         break;
       }
       case SPN_DAG_ARTIFACT_KIND_TREE: {
-        sp_da(spn_dag_action_output_t) entries = sp_zero;
+        si_da(spn_dag_action_output_t) entries = sp_zero;
         spn_err_t listed = spn_dag_tree_entries(b->run.store, state->digest, scratch, &entries);
         if (listed) {
           return spn_err_emit(b->session->ctx, (spn_err_union_t) {
@@ -46,7 +46,7 @@ static spn_err_t stage_rows(sp_mem_t scratch, spn_dag_build_t* b, si_da(spn_dag_
             .dag = { .path = spn_path_str(b->graph->roots, b->session->ctx->events->mem, stage->to) },
           });
         }
-        sp_da_for(entries, et) {
+        si_da_for(entries, et) {
           si_da_push(scratch, *rows, ((spn_stage_t) {
             .key = stage->key,
             .to = spn_path_join(scratch, stage->to, entries[et].name),
@@ -322,7 +322,7 @@ spn_err_t spn_op_build(spn_op_t* op) {
       .success = !failed,
       .hits = hits,
       .misses = misses,
-      .total = (u32)sp_da_size(b->graph->actions),
+      .total = (u32)si_da_size(b->graph->actions),
       .time = elapsed,
       .profile = profile->name.str,
       .hashed_files = sp_atomic_u32_load(&session->dag.stats.hashed_files, SP_ATOMIC_SEQ_CST),

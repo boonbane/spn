@@ -78,7 +78,6 @@ sp_test_each(options_session, apply, session_test_t, tests, .setup = spn_test_ct
     .id = root_id,
     .name = root->name,
     .source = SPN_PKG_SOURCE_ROOT,
-    .edges = sp_da_new(mem, spn_resolved_dep_t),
     .manifest = root,
   };
 
@@ -107,13 +106,13 @@ sp_test_each(options_session, apply, session_test_t, tests, .setup = spn_test_ct
   sp_expect_eq(t, session.gates.resolves, it->expect.resolves);
   sp_expect_eq(t, reresolve, it->expect.reresolve);
 
-  sp_da(spn_event_t) errs = spn_test_drain_errs(mem);
+  si_da(spn_event_t) errs = spn_test_drain_errs(mem);
   if (!it->expect.err) {
-    sp_must_eq(t, sp_da_size(errs), 0);
+    sp_must_eq(t, si_da_size(errs), 0);
     return SP_OK;
   }
 
-  sp_must_eq(t, sp_da_size(errs), 1);
+  sp_must_eq(t, si_da_size(errs), 1);
   spn_err_option_t* option = &errs[0].err.option;
   sp_expect_eq(t, errs[0].err.kind, it->expect.err);
   sp_expect(t, sp_str_equal_cstr(option->pkg, it->expect.pkg));

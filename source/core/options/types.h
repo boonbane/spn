@@ -19,7 +19,7 @@ typedef struct {
   const spn_when_t* options;
 } spn_option_request_t;
 
-typedef sp_da(spn_option_request_t) spn_option_requests_t;
+typedef si_da(spn_option_request_t) spn_option_requests_t;
 typedef sp_ht(sp_intern_id_t, spn_option_requests_t) spn_option_seeds_t;
 
 typedef struct {
@@ -34,7 +34,7 @@ typedef struct {
   bool is_default;
 } spn_resolved_option_t;
 
-typedef sp_da(spn_resolved_option_t) spn_resolved_options_t;
+typedef si_da(spn_resolved_option_t) spn_resolved_options_t;
 
 typedef enum {
   SPN_OPTION_ERR_UNDECLARED,
@@ -55,7 +55,7 @@ typedef struct {
   spn_option_setter_t b;
 } spn_option_violation_t;
 
-typedef sp_da(spn_option_violation_t) spn_option_violations_t;
+typedef si_da(spn_option_violation_t) spn_option_violations_t;
 
 typedef struct {
   spn_resolved_options_t options;
