@@ -814,9 +814,9 @@ spn_err_t spn_dag_build_run(spn_dag_build_t* b, u32 workers) {
   sp_mem_t mem = b->session->ctx->events->mem;
   spn_dag_id_t artifact = diag->artifact;
   if (!artifact.occupied && diag->action.occupied) {
-    const spn_dag_action_t* action = spn_dag_find_action(b->graph, diag->action);
-    if (!si_da_empty(action->produces)) {
-      artifact = action->produces[0];
+    spn_dag_action_t action = spn_dag_find_action(b->graph, diag->action);
+    if (!si_da_empty(action.produces)) {
+      artifact = action.produces[0];
     }
   }
 

@@ -713,15 +713,15 @@ spn_dag_id_t spn_dag_run_next(spn_dag_run_t* run) {
 }
 
 spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
-  const spn_dag_action_t* action = spn_dag_find_action(run->g, id);
-  u64 count = si_da_size(action->produces);
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
-  output_t* outputs = sp_alloc_n(s.mem, output_t, count);
 
   sp_mutex_lock(&run->mutex);
+  spn_dag_action_t action = spn_dag_find_action(run->g, id);
   spn_dag_digest_t weak = spn_dag_weak_key(run->g, run->artifacts, id);
+  u64 count = si_da_size(action.produces);
+  output_t* outputs = sp_alloc_n(s.mem, output_t, count);
   sp_for(it, count) {
-    outputs[it].artifact = spn_dag_find_artifact(run->g, action->produces[it]);
+    outputs[it].artifact = spn_dag_find_artifact(run->g, action.produces[it]);
   }
   spn_path_t scratch = run->state->scratch;
   sp_mutex_unlock(&run->mutex);
@@ -729,7 +729,7 @@ spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
   spn_dag_digest_t key = weak;
   bool keyed = false;
   if (!run->force) {
-    switch (action->kind) {
+    switch (action.kind) {
       case SPN_DAG_ACTION_STATIC: {
         keyed = true;
         break;
@@ -778,7 +778,7 @@ spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
     sp_path_t dir = spn_path_at(run->g->roots, staging);
     diag = sp_fs_create_dir_at(dir)
       ? (spn_dag_diag_t) { .err = SPN_ERR_DAG_SCRATCH }
-      : execute(s.mem, run, action, outputs, weak, staging);
+      : execute(s.mem, run, &action, outputs, weak, staging);
     diag.action = id;
     sp_fs_remove_dir_at(dir);
   }
@@ -815,9 +815,9 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id, spn_dag_diag_t di
   sp_atomic_s32_add(&run->progress.completed, 1, SP_ATOMIC_SEQ_CST);
   progress_wake(run);
 
-  const spn_dag_action_t* action = spn_dag_find_action(run->g, id);
-  si_da_for(action->produces, i) {
-    si_da_for_value(state->waiters[action->produces[i].index], waiter) {
+  spn_dag_action_t action = spn_dag_find_action(run->g, id);
+  si_da_for(action.produces, i) {
+    si_da_for_value(state->waiters[action.produces[i].index], waiter) {
       if (!--state->pending[waiter.index]) {
         si_da_push(state->mem, state->ready, waiter);
       }
