@@ -210,29 +210,14 @@ struct si_dag_action_handle {
   const spn_path_t* outputs;
 };
 
-typedef struct {
-  spn_dag_run_t* run;
-  const spn_dag_action_t* action;
-  u32 pending;
-  spn_dag_diag_t diag;
-} slot_t;
-
 struct si_dag_run_state {
-  slot_t* slots;
-  si_da(spn_dag_id_t)* waiters;
-  struct {
-    spn_dag_id_t* ids;
-    u64 count;
-  } ready;
+  sp_mem_t mem;
+  si_da(u32) pending;
+  si_da(si_da(spn_dag_id_t)) waiters;
+  si_da(spn_dag_id_t) ready;
   u64 completed;
   spn_path_t scratch;
 };
-
-static slot_t* slot_at(spn_dag_run_t* run, spn_dag_id_t id) {
-  sp_assert(id.occupied);
-  sp_assert(id.graph == run->g->id);
-  return &run->state->slots[id.index];
-}
 
 static void progress_wake(spn_dag_run_t* run) {
   if (run->wake) {
@@ -625,8 +610,12 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
     return err;
   }
 
+  si_dag_run_state_t* state = sp_alloc_type(mem, si_dag_run_state_t);
+  *state = (si_dag_run_state_t) { .mem = mem, .scratch = scratch };
+
   si_da_for(g->artifacts, it) {
     const spn_dag_artifact_t* artifact = &g->artifacts[it];
+    si_da_push(mem, state->waiters, SP_NULLPTR);
     switch (artifact->kind) {
       case SPN_DAG_ARTIFACT_KIND_VALUE: {
         run->artifacts[it].digest = artifact->digest;
@@ -650,42 +639,33 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
     }
   }
 
-  u64 n = si_da_size(g->actions);
-  sp_atomic_s32_store(&run->progress.total, (s32)n, SP_ATOMIC_SEQ_CST);
+  sp_atomic_s32_store(&run->progress.total, (s32)si_da_size(g->actions), SP_ATOMIC_SEQ_CST);
   sp_atomic_s32_store(&run->progress.completed, 0, SP_ATOMIC_SEQ_CST);
   sp_atomic_s32_store(&run->progress.hits, 0, SP_ATOMIC_SEQ_CST);
   sp_atomic_s32_store(&run->progress.misses, 0, SP_ATOMIC_SEQ_CST);
   sp_atomic_u64_store(&run->progress.warm, 0, SP_ATOMIC_SEQ_CST);
   progress_wake(run);
 
-  u64 artifacts = si_da_size(g->artifacts);
-  si_dag_run_state_t* state = sp_alloc_type(mem, si_dag_run_state_t);
-  *state = (si_dag_run_state_t) {
-    .slots = sp_alloc_n(mem, slot_t, n ? n : 1),
-    .waiters = sp_alloc_n(mem, si_da(spn_dag_id_t), artifacts ? artifacts : 1),
-    .ready.ids = sp_alloc_n(mem, spn_dag_id_t, n ? n : 1),
-    .scratch = scratch,
-  };
   si_da_for(g->actions, ai) {
     const spn_dag_action_t* action = &g->actions[ai];
-    slot_t* slot = &state->slots[ai];
-    *slot = (slot_t) { .run = run, .action = action };
+    u32 pending = 0;
     si_da_for(action->consumes, ci) {
       spn_dag_id_t consumed = action->consumes[ci];
       if (spn_dag_find_artifact(g, consumed)->producer.occupied) {
         si_da_push(mem, state->waiters[consumed.index], action->id);
-        slot->pending++;
+        pending++;
       }
     }
     si_da_for(action->orders, oi) {
       spn_dag_id_t ordered = action->orders[oi];
       if (spn_dag_find_artifact(g, ordered)->producer.occupied) {
         si_da_push(mem, state->waiters[ordered.index], action->id);
-        slot->pending++;
+        pending++;
       }
     }
-    if (!slot->pending) {
-      state->ready.ids[state->ready.count++] = action->id;
+    si_da_push(mem, state->pending, pending);
+    if (!pending) {
+      si_da_push(mem, state->ready, action->id);
     }
   }
 
@@ -731,15 +711,16 @@ spn_dag_id_t spn_dag_run_next(spn_dag_run_t* run) {
     run->diag = (spn_dag_diag_t) { .err = SPN_ERR_DAG_CANCELLED };
   }
 
-  if (run->diag.err || !state->ready.count) {
+  if (run->diag.err || si_da_empty(state->ready)) {
     return (spn_dag_id_t) sp_zero;
   }
-  return state->ready.ids[--state->ready.count];
+  spn_dag_id_t id = *si_da_back(state->ready);
+  si_da_pop(state->ready);
+  return id;
 }
 
-void spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
-  slot_t* slot = slot_at(run, id);
-  const spn_dag_action_t* action = slot->action;
+spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
+  const spn_dag_action_t* action = spn_dag_find_action(run->g, id);
   spn_dag_digest_t weak = spn_dag_weak_key(run->g, run->artifacts, id);
 
   spn_dag_digest_t key = weak;
@@ -781,7 +762,7 @@ void spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
     }
     if (hit) {
       sp_atomic_s32_add(&run->progress.hits, 1, SP_ATOMIC_SEQ_CST);
-      return;
+      return (spn_dag_diag_t) sp_zero;
     }
     if (present) {
       spn_dag_action_cache_remove(run->cache, key);
@@ -791,23 +772,23 @@ void spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   spn_path_t staging = spn_path_join(s.mem, run->state->scratch, sp_fmt(s.mem, "{}", sp_fmt_uint(id.index)).value);
   sp_path_t dir = spn_path_at(run->g->roots, staging);
-  slot->diag = sp_fs_create_dir_at(dir)
+  spn_dag_diag_t diag = sp_fs_create_dir_at(dir)
     ? (spn_dag_diag_t) { .err = SPN_ERR_DAG_SCRATCH }
     : execute(s.mem, run, action, weak, staging);
-  slot->diag.action = id;
+  diag.action = id;
   sp_fs_remove_dir_at(dir);
   sp_mem_end_scratch(s);
+  return diag;
 }
 
-void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id) {
+void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id, spn_dag_diag_t diag) {
   si_dag_run_state_t* state = run->state;
-  const slot_t* slot = slot_at(run, id);
 
   if (run->diag.err) {
     return;
   }
-  if (slot->diag.err) {
-    run->diag = slot->diag;
+  if (diag.err) {
+    run->diag = diag;
     return;
   }
 
@@ -815,10 +796,11 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id) {
   sp_atomic_s32_add(&run->progress.completed, 1, SP_ATOMIC_SEQ_CST);
   progress_wake(run);
 
-  si_da_for(slot->action->produces, i) {
-    si_da_for_value(state->waiters[slot->action->produces[i].index], waiter) {
-      if (!--state->slots[waiter.index].pending) {
-        state->ready.ids[state->ready.count++] = waiter;
+  const spn_dag_action_t* action = spn_dag_find_action(run->g, id);
+  si_da_for(action->produces, i) {
+    si_da_for_value(state->waiters[action->produces[i].index], waiter) {
+      if (!--state->pending[waiter.index]) {
+        si_da_push(state->mem, state->ready, waiter);
       }
     }
   }
@@ -834,9 +816,15 @@ spn_err_t spn_dag_run_end(spn_dag_run_t* run) {
   return run->diag.err;
 }
 
+typedef struct {
+  spn_dag_run_t* run;
+  spn_dag_id_t id;
+  spn_dag_diag_t diag;
+} job_t;
+
 static void on_job(void* data) {
-  slot_t* slot = (slot_t*)data;
-  spn_dag_run_step(slot->run, slot->action->id);
+  job_t* job = (job_t*)data;
+  job->diag = spn_dag_run_step(job->run, job->id);
 }
 
 spn_err_t spn_dag_run(spn_dag_run_t* run, spn_thread_pool_t* pool) {
@@ -850,15 +838,17 @@ spn_err_t spn_dag_run(spn_dag_run_t* run, spn_thread_pool_t* pool) {
   u32 running = 0;
   while (true) {
     for (spn_dag_id_t id = spn_dag_run_next(run); id.occupied; id = spn_dag_run_next(run)) {
+      job_t* job = sp_alloc_type(s.mem, job_t);
+      *job = (job_t) { .run = run, .id = id };
       running++;
-      spn_thread_pool_submit(pool, (spn_thread_pool_job_t) { .fn = on_job, .data = slot_at(run, id) });
+      spn_thread_pool_submit(pool, (spn_thread_pool_job_t) { .fn = on_job, .data = job });
     }
     if (!running) {
       break;
     }
-    spn_thread_pool_job_t job = spn_thread_pool_poll(pool);
+    const job_t* job = (const job_t*)spn_thread_pool_poll(pool).data;
     running--;
-    spn_dag_run_complete(run, ((slot_t*)job.data)->action->id);
+    spn_dag_run_complete(run, job->id, job->diag);
   }
 
   err = spn_dag_run_end(run);
