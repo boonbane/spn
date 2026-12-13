@@ -219,6 +219,7 @@ typedef struct {
 
 struct si_dag_run_state {
   slot_t* slots;
+  si_da(spn_dag_id_t)* waiters;
   struct {
     spn_dag_id_t* ids;
     u64 count;
@@ -657,9 +658,11 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
   sp_atomic_u64_store(&run->progress.warm, 0, SP_ATOMIC_SEQ_CST);
   progress_wake(run);
 
+  u64 artifacts = si_da_size(g->artifacts);
   si_dag_run_state_t* state = sp_alloc_type(mem, si_dag_run_state_t);
   *state = (si_dag_run_state_t) {
     .slots = sp_alloc_n(mem, slot_t, n ? n : 1),
+    .waiters = sp_alloc_n(mem, si_da(spn_dag_id_t), artifacts ? artifacts : 1),
     .ready.ids = sp_alloc_n(mem, spn_dag_id_t, n ? n : 1),
     .scratch = scratch,
   };
@@ -668,12 +671,16 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
     slot_t* slot = &state->slots[ai];
     *slot = (slot_t) { .run = run, .action = action };
     si_da_for(action->consumes, ci) {
-      if (spn_dag_find_artifact(g, action->consumes[ci])->producer.occupied) {
+      spn_dag_id_t consumed = action->consumes[ci];
+      if (spn_dag_find_artifact(g, consumed)->producer.occupied) {
+        si_da_push(mem, state->waiters[consumed.index], action->id);
         slot->pending++;
       }
     }
     si_da_for(action->orders, oi) {
-      if (spn_dag_find_artifact(g, action->orders[oi])->producer.occupied) {
+      spn_dag_id_t ordered = action->orders[oi];
+      if (spn_dag_find_artifact(g, ordered)->producer.occupied) {
+        si_da_push(mem, state->waiters[ordered.index], action->id);
         slot->pending++;
       }
     }
@@ -809,10 +816,9 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id) {
   progress_wake(run);
 
   si_da_for(slot->action->produces, i) {
-    const spn_dag_artifact_t* produced = spn_dag_find_artifact(run->g, slot->action->produces[i]);
-    si_da_for_value(produced->consumers, consumer) {
-      if (!--state->slots[consumer.index].pending) {
-        state->ready.ids[state->ready.count++] = consumer;
+    si_da_for_value(state->waiters[slot->action->produces[i].index], waiter) {
+      if (!--state->slots[waiter.index].pending) {
+        state->ready.ids[state->ready.count++] = waiter;
       }
     }
   }

@@ -112,17 +112,11 @@ spn_dag_id_t spn_dag_add_action(spn_dag_t* g, spn_dag_action_config_t config) {
 }
 
 void spn_dag_action_add_input(spn_dag_t* g, spn_dag_id_t action_id, spn_dag_id_t artifact_id) {
-  spn_dag_action_t* action = find_action_mut(g, action_id);
-  spn_dag_artifact_t* artifact = find_artifact_mut(g, artifact_id);
-  si_da_push(g->mem, action->consumes, artifact_id);
-  si_da_push(g->mem, artifact->consumers, action_id);
+  si_da_push(g->mem, find_action_mut(g, action_id)->consumes, artifact_id);
 }
 
 void spn_dag_action_add_order(spn_dag_t* g, spn_dag_id_t action_id, spn_dag_id_t artifact_id) {
-  spn_dag_action_t* action = find_action_mut(g, action_id);
-  spn_dag_artifact_t* artifact = find_artifact_mut(g, artifact_id);
-  si_da_push(g->mem, action->orders, artifact_id);
-  si_da_push(g->mem, artifact->consumers, action_id);
+  si_da_push(g->mem, find_action_mut(g, action_id)->orders, artifact_id);
 }
 
 spn_err_t spn_dag_action_add_output(spn_dag_t* g, spn_dag_id_t action_id, spn_dag_id_t artifact_id) {

@@ -99,7 +99,6 @@ typedef struct {
   spn_path_t path;
   spn_dag_digest_t digest;
   spn_dag_id_t producer;
-  si_da(spn_dag_id_t) consumers;
 } spn_dag_artifact_t;
 
 typedef enum {
