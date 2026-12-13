@@ -98,7 +98,7 @@ sp_test_each(unit_lower_stdinc, actions, test_t, tests, .setup = spn_test_ctx_se
     sp_carr_detect_len(expect->consumes, consumes, expect->consumes[consumes]);
     sp_must_eq(t, consumes, (u32)si_da_size(action->consumes));
     sp_for(ct, consumes) {
-      sp_expect_str_eq_c(t, spn_dag_find_artifact(b->graph, action->consumes[ct])->name, expect->consumes[ct]);
+      sp_expect_str_eq_c(t, spn_dag_find_artifact(b->graph, action->consumes[ct]).name, expect->consumes[ct]);
     }
   }
   return SP_OK;

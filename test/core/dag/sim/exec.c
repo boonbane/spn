@@ -234,9 +234,8 @@ static sp_err_t run_action(sp_test_t* t, env_t* env, const action_t* spec, const
       if (!op->unavailable[it]) {
         break;
       }
-      const spn_dag_artifact_t* artifact = spn_dag_find_artifact(g, a->produces[it]);
       outputs[it] = (spn_dag_action_output_t) {
-        .name = artifact->name,
+        .name = spn_dag_find_artifact(g, a->produces[it]).name,
         .digest = dag_test_digest(op->unavailable[it])
       };
       count++;

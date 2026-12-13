@@ -331,8 +331,8 @@ static const c8* node_name(node_t kind) {
 }
 
 static sp_str_t label(const spn_dag_t* g, spn_dag_id_t id) {
-  const spn_dag_artifact_t* artifact = spn_dag_find_artifact(g, id);
-  return spn_path_empty(artifact->path) ? artifact->name : artifact->path.sub;
+  spn_dag_artifact_t artifact = spn_dag_find_artifact(g, id);
+  return spn_path_empty(artifact.path) ? artifact.name : artifact.path.sub;
 }
 
 

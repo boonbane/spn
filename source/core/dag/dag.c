@@ -22,11 +22,11 @@ spn_dag_t* spn_dag_new(sp_mem_t mem, const spn_path_roots_t* roots) {
   return g;
 }
 
-const spn_dag_artifact_t* spn_dag_find_artifact(const spn_dag_t* g, spn_dag_id_t id) {
+spn_dag_artifact_t spn_dag_find_artifact(const spn_dag_t* g, spn_dag_id_t id) {
   sp_assert(id.occupied);
   sp_assert(id.graph == g->id);
   sp_assert(id.index < si_da_size(g->artifacts));
-  return g->artifacts + id.index;
+  return g->artifacts[id.index];
 }
 
 const spn_dag_action_t* spn_dag_find_action(const spn_dag_t* g, spn_dag_id_t id) {
@@ -34,10 +34,6 @@ const spn_dag_action_t* spn_dag_find_action(const spn_dag_t* g, spn_dag_id_t id)
   sp_assert(id.graph == g->id);
   sp_assert(id.index < si_da_size(g->actions));
   return g->actions + id.index;
-}
-
-static spn_dag_artifact_t* find_artifact_mut(spn_dag_t* g, spn_dag_id_t id) {
-  return sp_ptr_cast(spn_dag_artifact_t*, spn_dag_find_artifact(g, id));
 }
 
 static spn_dag_action_t* find_action_mut(spn_dag_t* g, spn_dag_id_t id) {
@@ -57,7 +53,7 @@ static spn_dag_id_t add_artifact(spn_dag_t* g, spn_dag_artifact_t artifact) {
 spn_dag_id_t spn_dag_add_path(spn_dag_t* g, spn_path_t path, spn_dag_artifact_kind_t kind) {
   sp_assert(!spn_path_empty(path));
   spn_dag_id_t* existing = sp_ht_getp(g->paths, path);
-  if (existing && spn_dag_find_artifact(g, *existing)->kind == kind) {
+  if (existing && spn_dag_find_artifact(g, *existing).kind == kind) {
     return *existing;
   }
 
@@ -121,26 +117,27 @@ void spn_dag_action_add_order(spn_dag_t* g, spn_dag_id_t action_id, spn_dag_id_t
 
 spn_err_t spn_dag_action_add_output(spn_dag_t* g, spn_dag_id_t action_id, spn_dag_id_t artifact_id) {
   spn_dag_action_t* action = find_action_mut(g, action_id);
-  spn_dag_artifact_t* artifact = find_artifact_mut(g, artifact_id);
-  if (artifact->producer.occupied) {
+  spn_dag_artifact_t artifact = spn_dag_find_artifact(g, artifact_id);
+  if (artifact.producer.occupied) {
     return SPN_ERR_DAG_DUPLICATE_OUTPUT;
   }
-  sp_assert(spn_path_empty(artifact->path) || artifact->path.root != SPN_PATH_ROOT_NONE);
-  if (sp_str_empty(artifact->name)) {
-    artifact->name = sp_fs_get_name(artifact->path.sub);
+  sp_assert(spn_path_empty(artifact.path) || artifact.path.root != SPN_PATH_ROOT_NONE);
+  if (sp_str_empty(artifact.name)) {
+    artifact.name = sp_fs_get_name(artifact.path.sub);
   }
-  if (sp_str_empty(artifact->name)) {
+  if (sp_str_empty(artifact.name)) {
     return SPN_ERR_DAG_OUTPUT_NAME;
   }
-  if (sp_str_find_c8(artifact->name, '/') != SP_STR_NO_MATCH) {
+  if (sp_str_find_c8(artifact.name, '/') != SP_STR_NO_MATCH) {
     return SPN_ERR_DAG_OUTPUT_NAME;
   }
   si_da_for(action->produces, it) {
-    if (sp_str_equal(spn_dag_find_artifact(g, action->produces[it])->name, artifact->name)) {
+    if (sp_str_equal(spn_dag_find_artifact(g, action->produces[it]).name, artifact.name)) {
       return SPN_ERR_DAG_DUPLICATE_OUTPUT;
     }
   }
-  artifact->producer = action_id;
+  artifact.producer = action_id;
+  g->artifacts[artifact_id.index] = artifact;
   si_da_push(g->mem, action->produces, artifact_id);
   return SPN_OK;
 }
@@ -243,18 +240,18 @@ spn_dag_digest_t spn_dag_weak_key(const spn_dag_t* g, const spn_dag_artifact_sta
 
   spn_dag_hash_u64(&ctx, si_da_size(action->consumes));
   si_da_for(action->consumes, it) {
-    const spn_dag_artifact_t* artifact = spn_dag_find_artifact(g, action->consumes[it]);
-    spn_dag_digest_t digest = artifacts[artifact->id.index].digest;
+    spn_dag_artifact_t artifact = spn_dag_find_artifact(g, action->consumes[it]);
+    spn_dag_digest_t digest = artifacts[artifact.id.index].digest;
     sp_assert(spn_dag_digest_valid(digest));
-    spn_dag_hash_u8(&ctx, (u8)artifact->kind);
+    spn_dag_hash_u8(&ctx, (u8)artifact.kind);
     spn_dag_hash_digest(&ctx, digest);
   }
 
   spn_dag_hash_u64(&ctx, si_da_size(action->produces));
   si_da_for(action->produces, it) {
-    const spn_dag_artifact_t* artifact = spn_dag_find_artifact(g, action->produces[it]);
-    spn_dag_hash_u8(&ctx, (u8)artifact->kind);
-    spn_dag_hash_str(&ctx, artifact->name);
+    spn_dag_artifact_t artifact = spn_dag_find_artifact(g, action->produces[it]);
+    spn_dag_hash_u8(&ctx, (u8)artifact.kind);
+    spn_dag_hash_str(&ctx, artifact.name);
   }
 
   return spn_dag_hash_final(&ctx);

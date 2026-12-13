@@ -32,7 +32,7 @@ static void claim_spn_files(sp_mem_t mem, spn_project_t* project, spn_build_plan
 static spn_err_t stage_rows(sp_mem_t scratch, spn_dag_build_t* b, si_da(spn_dag_stage_t) stages, si_da(spn_stage_t)* rows) {
   si_da_for_ptr(stages, stage) {
     spn_dag_artifact_state_t state = spn_dag_run_artifact(&b->run, stage->artifact);
-    switch (spn_dag_find_artifact(b->graph, stage->artifact)->kind) {
+    switch (spn_dag_find_artifact(b->graph, stage->artifact).kind) {
       case SPN_DAG_ARTIFACT_KIND_FILE: {
         si_da_push(scratch, *rows, ((spn_stage_t) { .key = stage->key, .to = stage->to, .digest = state.digest, .location = state.location }));
         break;

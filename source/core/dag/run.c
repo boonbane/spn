@@ -642,14 +642,14 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
     u32 pending = 0;
     si_da_for(action->consumes, ci) {
       spn_dag_id_t consumed = action->consumes[ci];
-      if (spn_dag_find_artifact(g, consumed)->producer.occupied) {
+      if (spn_dag_find_artifact(g, consumed).producer.occupied) {
         si_da_push(mem, state->waiters[consumed.index], action->id);
         pending++;
       }
     }
     si_da_for(action->orders, oi) {
       spn_dag_id_t ordered = action->orders[oi];
-      if (spn_dag_find_artifact(g, ordered)->producer.occupied) {
+      if (spn_dag_find_artifact(g, ordered).producer.occupied) {
         si_da_push(mem, state->waiters[ordered.index], action->id);
         pending++;
       }
@@ -721,7 +721,7 @@ spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
   sp_mutex_lock(&run->mutex);
   spn_dag_digest_t weak = spn_dag_weak_key(run->g, run->artifacts, id);
   sp_for(it, count) {
-    outputs[it].artifact = *spn_dag_find_artifact(run->g, action->produces[it]);
+    outputs[it].artifact = spn_dag_find_artifact(run->g, action->produces[it]);
   }
   spn_path_t scratch = run->state->scratch;
   sp_mutex_unlock(&run->mutex);

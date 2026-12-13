@@ -825,8 +825,8 @@ spn_err_t spn_dag_build_run(spn_dag_build_t* b, u32 workers) {
     path = spn_path_str(roots, mem, diag->path);
   }
   else if (artifact.occupied) {
-    const spn_dag_artifact_t* at = spn_dag_find_artifact(b->graph, artifact);
-    path = spn_path_empty(at->path) ? at->name : spn_path_str(roots, mem, at->path);
+    spn_dag_artifact_t at = spn_dag_find_artifact(b->graph, artifact);
+    path = spn_path_empty(at.path) ? at.name : spn_path_str(roots, mem, at.path);
   }
 
   return spn_err_emit(b->session->ctx, (spn_err_union_t) {
