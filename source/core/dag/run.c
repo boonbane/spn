@@ -195,19 +195,21 @@ spn_err_t spn_dag_file_cache_seed(spn_dag_file_cache_t* c, spn_path_t path, spn_
   return SPN_OK;
 }
 
-const spn_dag_artifact_state_t* spn_dag_run_artifact(const spn_dag_run_t* run, spn_dag_id_t id) {
+spn_dag_artifact_state_t spn_dag_run_artifact(const spn_dag_run_t* run, spn_dag_id_t id) {
   sp_assert(id.occupied);
   sp_assert(id.graph == run->g->id);
-  return run->artifacts + id.index;
+  return run->artifacts[id.index];
 }
 
-static spn_dag_artifact_state_t* artifact_state(spn_dag_run_t* run, spn_dag_id_t id) {
-  return sp_ptr_cast(spn_dag_artifact_state_t*, spn_dag_run_artifact(run, id));
-}
+typedef struct {
+  spn_dag_artifact_t artifact;
+  spn_path_t staged;
+  spn_dag_artifact_state_t state;
+} output_t;
 
 struct si_dag_action_handle {
   spn_dag_run_t* run;
-  const spn_path_t* outputs;
+  const output_t* outputs;
 };
 
 struct si_dag_run_state {
@@ -225,14 +227,11 @@ static void progress_wake(spn_dag_run_t* run) {
   }
 }
 
-static spn_dag_diag_t diag_at(spn_dag_run_t* run, spn_err_t err, const spn_dag_artifact_t* artifact, spn_path_t path) {
-  sp_mutex_lock(&run->mutex);
-  spn_path_t copy = spn_path_copy(run->mem, path);
-  sp_mutex_unlock(&run->mutex);
+static spn_dag_diag_t diag_at(spn_err_t err, const spn_dag_artifact_t* artifact, spn_path_t path) {
   return (spn_dag_diag_t) {
     .err = err,
     .artifact = artifact->id,
-    .path = copy,
+    .path = path,
   };
 }
 
@@ -250,110 +249,98 @@ typedef struct {
   sp_fs_kind_t kind;
 } extra_entry_t;
 
-static spn_dag_diag_t settle_tree(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_artifact_t* artifact) {
+static spn_dag_diag_t settle(sp_mem_t mem, spn_dag_run_t* run, output_t* outputs, u64 count) {
   const spn_path_roots_t* roots = run->g->roots;
 
-  si_da(spn_dag_action_output_t) entries = sp_zero;
-  spn_err_t err = spn_dag_tree_entries(run->store, spn_dag_run_artifact(run, artifact->id)->digest, mem, &entries);
-  if (err) {
-    return diag_at(run, err, artifact, artifact->path);
-  }
-
-  sp_path_t dir = spn_path_at(roots, artifact->path);
-  sp_sys_file_meta_t meta = sp_zero;
-  if (!sp_sys_get_path_metadata_s(dir.dir, dir.sub, &meta) && meta.kind == SP_FS_KIND_DIR) {
-    si_str_ht(bool) keep_files = SP_NULLPTR;
-    si_str_ht(bool) keep_dirs = SP_NULLPTR;
-    si_da_for(entries, it) {
-      si_str_ht_insert(mem, keep_files, entries[it].name, true);
-      sp_str_t parent = entries[it].name;
-      for (s32 sep = sp_str_find_c8_reverse(parent, '/'); sep != SP_STR_NO_MATCH; sep = sp_str_find_c8_reverse(parent, '/')) {
-        parent = sp_str_prefix(parent, sep);
-        si_str_ht_insert(mem, keep_dirs, parent, true);
-      }
-    }
-
-    sp_sys_dir_t handle = sp_zero;
-    if (sp_fs_open_dir_at(dir, &handle)) {
-      return diag_at(run, SPN_ERR_DAG_STORE_READ, artifact, artifact->path);
-    }
-    si_da(extra_entry_t) extra = sp_zero;
-    sp_fs_it_t walk = sp_fs_it(mem, handle);
-    sp_fs_it_entry_t entry = sp_zero;
-    while (sp_fs_it_next(&walk, &entry)) {
-      if (entry.kind == SP_FS_KIND_DIR ? si_str_ht_get(keep_dirs, entry.path) : si_str_ht_get(keep_files, entry.path)) {
-        continue;
-      }
-      if (entry.kind == SP_FS_KIND_DIR) {
-        sp_fs_it_skip(&walk);
-      }
-      si_da_push(mem, extra, ((extra_entry_t) { .rel = sp_str_copy(mem, entry.path), .kind = entry.kind }));
-    }
-    sp_fs_it_deinit(&walk);
-    sp_fs_close_dir(handle);
-    if (walk.err) {
-      return diag_at(run, SPN_ERR_DAG_STORE_READ, artifact, artifact->path);
-    }
-
-    si_da_for(extra, it) {
-      spn_path_t path = spn_path_join(mem, artifact->path, extra[it].rel);
-      sp_path_t at = spn_path_at(roots, path);
-      if (extra[it].kind == SP_FS_KIND_DIR ? sp_fs_remove_dir_at(at) : sp_fs_remove_file_at(at)) {
-        return diag_at(run, SPN_ERR_DAG_STORE_WRITE, artifact, path);
-      }
-      spn_dag_file_cache_invalidate(run->files, path);
-    }
-  }
-  else if (sp_fs_create_dir_at(dir)) {
-    return diag_at(run, SPN_ERR_DAG_STORE_WRITE, artifact, artifact->path);
-  }
-
-  si_da_for(entries, it) {
-    spn_path_t path = spn_path_join(mem, artifact->path, entries[it].name);
-    spn_dag_store_touch(run->store, entries[it].digest);
-    err = settle_file(run, path, entries[it].name, entries[it].digest);
-    if (err) {
-      return diag_at(run, err, artifact, path);
-    }
-  }
-  return (spn_dag_diag_t) sp_zero;
-}
-
-static spn_dag_diag_t settle(spn_dag_run_t* run, const spn_dag_action_t* action) {
-  si_da_for(action->produces, it) {
-    const spn_dag_artifact_t* artifact = spn_dag_find_artifact(run->g, action->produces[it]);
-    spn_dag_artifact_state_t* produced = artifact_state(run, artifact->id);
+  sp_for(ot, count) {
+    const spn_dag_artifact_t* artifact = &outputs[ot].artifact;
+    spn_dag_artifact_state_t* produced = &outputs[ot].state;
     spn_dag_store_touch(run->store, produced->digest);
     if (spn_path_empty(artifact->path)) {
-      sp_mutex_lock(&run->mutex);
-      spn_err_t located = spn_dag_store_locate(run->store, run->mem, produced->digest, artifact->name, &produced->location);
-      sp_mutex_unlock(&run->mutex);
+      spn_err_t located = spn_dag_store_locate(run->store, mem, produced->digest, artifact->name, &produced->location);
       if (located) {
-        return diag_at(run, located, artifact, artifact->path);
+        return diag_at(located, artifact, artifact->path);
       }
       continue;
     }
 
+    produced->location = artifact->path;
     switch (artifact->kind) {
-      case SPN_DAG_ARTIFACT_KIND_TREE: {
-        sp_mem_arena_marker_t s = sp_mem_begin_scratch();
-        spn_dag_diag_t diag = settle_tree(s.mem, run, artifact);
-        sp_mem_end_scratch(s);
-        if (diag.err) {
-          return diag;
-        }
-        break;
-      }
       case SPN_DAG_ARTIFACT_KIND_VALUE:
       case SPN_DAG_ARTIFACT_KIND_FILE: {
         spn_err_t err = settle_file(run, artifact->path, artifact->name, produced->digest);
         if (err) {
-          return diag_at(run, err, artifact, artifact->path);
+          return diag_at(err, artifact, artifact->path);
+        }
+        break;
+      }
+      case SPN_DAG_ARTIFACT_KIND_TREE: {
+        si_da(spn_dag_action_output_t) entries = sp_zero;
+        spn_err_t err = spn_dag_tree_entries(run->store, produced->digest, mem, &entries);
+        if (err) {
+          return diag_at(err, artifact, artifact->path);
+        }
+
+        sp_path_t dir = spn_path_at(roots, artifact->path);
+        sp_sys_file_meta_t meta = sp_zero;
+        if (!sp_sys_get_path_metadata_s(dir.dir, dir.sub, &meta) && meta.kind == SP_FS_KIND_DIR) {
+          si_str_ht(bool) keep_files = SP_NULLPTR;
+          si_str_ht(bool) keep_dirs = SP_NULLPTR;
+          si_da_for(entries, it) {
+            si_str_ht_insert(mem, keep_files, entries[it].name, true);
+            sp_str_t parent = entries[it].name;
+            for (s32 sep = sp_str_find_c8_reverse(parent, '/'); sep != SP_STR_NO_MATCH; sep = sp_str_find_c8_reverse(parent, '/')) {
+              parent = sp_str_prefix(parent, sep);
+              si_str_ht_insert(mem, keep_dirs, parent, true);
+            }
+          }
+
+          sp_sys_dir_t handle = sp_zero;
+          if (sp_fs_open_dir_at(dir, &handle)) {
+            return diag_at(SPN_ERR_DAG_STORE_READ, artifact, artifact->path);
+          }
+          si_da(extra_entry_t) extra = sp_zero;
+          sp_fs_it_t walk = sp_fs_it(mem, handle);
+          sp_fs_it_entry_t entry = sp_zero;
+          while (sp_fs_it_next(&walk, &entry)) {
+            if (entry.kind == SP_FS_KIND_DIR ? si_str_ht_get(keep_dirs, entry.path) : si_str_ht_get(keep_files, entry.path)) {
+              continue;
+            }
+            if (entry.kind == SP_FS_KIND_DIR) {
+              sp_fs_it_skip(&walk);
+            }
+            si_da_push(mem, extra, ((extra_entry_t) { .rel = sp_str_copy(mem, entry.path), .kind = entry.kind }));
+          }
+          sp_fs_it_deinit(&walk);
+          sp_fs_close_dir(handle);
+          if (walk.err) {
+            return diag_at(SPN_ERR_DAG_STORE_READ, artifact, artifact->path);
+          }
+
+          si_da_for(extra, it) {
+            spn_path_t path = spn_path_join(mem, artifact->path, extra[it].rel);
+            sp_path_t at = spn_path_at(roots, path);
+            if (extra[it].kind == SP_FS_KIND_DIR ? sp_fs_remove_dir_at(at) : sp_fs_remove_file_at(at)) {
+              return diag_at(SPN_ERR_DAG_STORE_WRITE, artifact, path);
+            }
+            spn_dag_file_cache_invalidate(run->files, path);
+          }
+        }
+        else if (sp_fs_create_dir_at(dir)) {
+          return diag_at(SPN_ERR_DAG_STORE_WRITE, artifact, artifact->path);
+        }
+
+        si_da_for(entries, it) {
+          spn_path_t path = spn_path_join(mem, artifact->path, entries[it].name);
+          spn_dag_store_touch(run->store, entries[it].digest);
+          err = settle_file(run, path, entries[it].name, entries[it].digest);
+          if (err) {
+            return diag_at(err, artifact, path);
+          }
         }
         break;
       }
     }
-    produced->location = artifact->path;
   }
   return (spn_dag_diag_t) sp_zero;
 }
@@ -471,13 +458,17 @@ static bool strong_key(spn_dag_run_t* run, spn_dag_digest_t weak, si_da(spn_dag_
 }
 
 spn_path_t si_dag_resolve_input(const si_dag_ctx_t* c, spn_dag_id_t id) {
-  return spn_dag_run_artifact(c->handle->run, id)->location;
+  spn_dag_run_t* run = c->handle->run;
+  sp_mutex_lock(&run->mutex);
+  spn_path_t location = spn_dag_run_artifact(run, id).location;
+  sp_mutex_unlock(&run->mutex);
+  return location;
 }
 
 spn_path_t si_dag_resolve_output(const si_dag_ctx_t* c, spn_dag_id_t id) {
   si_da_for(c->produces, it) {
     if (c->produces[it].index == id.index) {
-      return c->handle->outputs[it];
+      return c->handle->outputs[it].staged;
     }
   }
   sp_unreachable_return(sp_zero_s(spn_path_t));
@@ -505,15 +496,14 @@ void si_dag_add_warm(const si_dag_ctx_t* c, s64 delta) {
   progress_wake(run);
 }
 
-static spn_dag_diag_t execute(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_action_t* action, spn_dag_digest_t weak, spn_path_t staging) {
-  const spn_dag_t* g = run->g;
+static spn_dag_diag_t execute(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_action_t* action, output_t* outputs, spn_dag_digest_t weak, spn_path_t staging) {
+  const spn_path_roots_t* roots = run->g->roots;
+  u64 count = si_da_size(action->produces);
 
-  spn_path_t* outputs = sp_alloc_n(mem, spn_path_t, si_da_size(action->produces));
-  si_da_for(action->produces, it) {
-    const spn_dag_artifact_t* artifact = spn_dag_find_artifact(g, action->produces[it]);
-    outputs[it] = spn_path_join(mem, staging, artifact->name);
-    if (artifact->kind == SPN_DAG_ARTIFACT_KIND_TREE) {
-      sp_fs_create_dir_at(spn_path_at(g->roots, outputs[it]));
+  sp_for(it, count) {
+    outputs[it].staged = spn_path_join(mem, staging, outputs[it].artifact.name);
+    if (outputs[it].artifact.kind == SPN_DAG_ARTIFACT_KIND_TREE) {
+      sp_fs_create_dir_at(spn_path_at(roots, outputs[it].staged));
     }
   }
 
@@ -523,7 +513,7 @@ static spn_dag_diag_t execute(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_ac
     .handle = &handle,
     .consumes = action->consumes,
     .produces = action->produces,
-    .roots = g->roots,
+    .roots = roots,
     .scratch = staging,
     .obs = action->kind == SPN_DAG_ACTION_DISCOVERED ? &obs : SP_NULLPTR,
     .children = run->children,
@@ -533,27 +523,26 @@ static spn_dag_diag_t execute(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_ac
     return (spn_dag_diag_t) { .err = err };
   }
 
-  si_da_for(action->produces, it) {
-    const spn_dag_artifact_t* artifact = spn_dag_find_artifact(g, action->produces[it]);
-    spn_dag_digest_t* digest = &artifact_state(run, artifact->id)->digest;
-    sp_path_t output = spn_path_at(g->roots, outputs[it]);
+  sp_for(it, count) {
+    const spn_dag_artifact_t* artifact = &outputs[it].artifact;
+    sp_path_t output = spn_path_at(roots, outputs[it].staged);
     err = SPN_ERR_DAG_MISSING_OUTPUT;
     sp_sys_file_meta_t meta = sp_zero;
     if (!sp_fs_get_path_metadata_at(output, &meta)) {
       switch (artifact->kind) {
         case SPN_DAG_ARTIFACT_KIND_TREE: {
-          err = spn_dag_store_put_tree(run->store, output, digest);
+          err = spn_dag_store_put_tree(run->store, output, &outputs[it].state.digest);
           break;
         }
         case SPN_DAG_ARTIFACT_KIND_VALUE:
         case SPN_DAG_ARTIFACT_KIND_FILE: {
-          err = spn_dag_store_put_file(run->store, output, artifact->name, digest);
+          err = spn_dag_store_put_file(run->store, output, artifact->name, &outputs[it].state.digest);
           break;
         }
       }
     }
     if (err) {
-      return diag_at(run, err, artifact, artifact->path);
+      return diag_at(err, artifact, artifact->path);
     }
   }
 
@@ -561,7 +550,7 @@ static spn_dag_diag_t execute(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_ac
   bool keyed = true;
   switch (action->kind) {
     case SPN_DAG_ACTION_UNCACHEABLE: {
-      return settle(run, action);
+      return settle(mem, run, outputs, count);
     }
     case SPN_DAG_ACTION_STATIC: {
       break;
@@ -583,17 +572,17 @@ static spn_dag_diag_t execute(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_ac
     }
   }
 
-  spn_dag_diag_t diag = settle(run, action);
+  spn_dag_diag_t diag = settle(mem, run, outputs, count);
   if (diag.err) {
     return diag;
   }
 
   if (keyed) {
     si_da(spn_dag_action_output_t) recorded = sp_zero;
-    si_da_for(action->produces, it) {
+    sp_for(it, count) {
       si_da_push(mem, recorded, ((spn_dag_action_output_t) {
-        .name = spn_dag_find_artifact(g, action->produces[it])->name,
-        .digest = spn_dag_run_artifact(run, action->produces[it])->digest
+        .name = outputs[it].artifact.name,
+        .digest = outputs[it].state.digest
       }));
     }
     spn_dag_action_cache_put(run->cache, key, recorded, (u32)si_da_size(recorded));
@@ -615,19 +604,19 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
 
   si_da_for(g->artifacts, it) {
     const spn_dag_artifact_t* artifact = &g->artifacts[it];
-    si_da_push(mem, state->waiters, SP_NULLPTR);
+    spn_dag_artifact_state_t settled = sp_zero;
     switch (artifact->kind) {
       case SPN_DAG_ARTIFACT_KIND_VALUE: {
-        run->artifacts[it].digest = artifact->digest;
+        settled.digest = artifact->digest;
         break;
       }
       case SPN_DAG_ARTIFACT_KIND_FILE: {
         if (artifact->producer.occupied) {
           break;
         }
-        run->artifacts[it].location = artifact->path;
+        settled.location = artifact->path;
         sp_sys_file_meta_t sys = sp_zero;
-        if (spn_dag_file_cache_stat(run->files, artifact->path, &sys) || sys.kind == SP_FS_KIND_DIR || spn_dag_file_cache_digest(run->files, artifact->path, &run->artifacts[it].digest)) {
+        if (spn_dag_file_cache_stat(run->files, artifact->path, &sys) || sys.kind == SP_FS_KIND_DIR || spn_dag_file_cache_digest(run->files, artifact->path, &settled.digest)) {
           run->diag = (spn_dag_diag_t) { .err = SPN_ERR_DAG_MISSING_INPUT, .artifact = artifact->id, .path = artifact->path };
           return SPN_ERR_DAG_MISSING_INPUT;
         }
@@ -637,6 +626,8 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
         break;
       }
     }
+    run->artifacts[it] = settled;
+    si_da_push(mem, state->waiters, SP_NULLPTR);
   }
 
   sp_atomic_s32_store(&run->progress.total, (s32)si_da_size(g->actions), SP_ATOMIC_SEQ_CST);
@@ -679,8 +670,10 @@ spn_err_t spn_dag_run_begin(spn_dag_run_t* run, sp_mem_t mem) {
   sp_assert(!spn_path_empty(run->scratch));
   sp_assert(si_da_size(g->actions) < (1u << 30));
 
-  u64 artifacts = si_da_size(g->artifacts);
-  run->artifacts = sp_alloc_n(run->mem, spn_dag_artifact_state_t, artifacts ? artifacts : 1);
+  si_da_clear(run->artifacts);
+  si_da_for(g->artifacts, it) {
+    si_da_push(run->mem, run->artifacts, sp_zero_s(spn_dag_artifact_state_t));
+  }
 
   run->diag = spn_dag_validate(g);
   if (run->diag.err) {
@@ -721,7 +714,17 @@ spn_dag_id_t spn_dag_run_next(spn_dag_run_t* run) {
 
 spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
   const spn_dag_action_t* action = spn_dag_find_action(run->g, id);
+  u64 count = si_da_size(action->produces);
+  sp_mem_arena_marker_t s = sp_mem_begin_scratch();
+  output_t* outputs = sp_alloc_n(s.mem, output_t, count);
+
+  sp_mutex_lock(&run->mutex);
   spn_dag_digest_t weak = spn_dag_weak_key(run->g, run->artifacts, id);
+  sp_for(it, count) {
+    outputs[it].artifact = *spn_dag_find_artifact(run->g, action->produces[it]);
+  }
+  spn_path_t scratch = run->state->scratch;
+  sp_mutex_unlock(&run->mutex);
 
   spn_dag_digest_t key = weak;
   bool keyed = false;
@@ -742,13 +745,14 @@ spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
     }
   }
 
+  bool hit = false;
   if (keyed) {
     spn_dag_action_entry_t entry = sp_zero;
     bool present = spn_dag_action_cache_get(run->cache, key, &entry);
-    bool hit = present && si_da_size(entry.outputs) == si_da_size(action->produces);
+    hit = present && si_da_size(entry.outputs) == count;
     if (hit) {
       si_da_for(entry.outputs, it) {
-        if (!sp_str_equal(entry.outputs[it].name, spn_dag_find_artifact(run->g, action->produces[it])->name)) {
+        if (!sp_str_equal(entry.outputs[it].name, outputs[it].artifact.name)) {
           hit = false;
           break;
         }
@@ -756,27 +760,42 @@ spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
     }
     if (hit) {
       si_da_for(entry.outputs, it) {
-        artifact_state(run, action->produces[it])->digest = entry.outputs[it].digest;
+        outputs[it].state.digest = entry.outputs[it].digest;
       }
-      hit = !settle(run, action).err;
+      hit = !settle(s.mem, run, outputs, count).err;
     }
-    if (hit) {
-      sp_atomic_s32_add(&run->progress.hits, 1, SP_ATOMIC_SEQ_CST);
-      return (spn_dag_diag_t) sp_zero;
-    }
-    if (present) {
+    if (present && !hit) {
       spn_dag_action_cache_remove(run->cache, key);
     }
   }
 
-  sp_mem_arena_marker_t s = sp_mem_begin_scratch();
-  spn_path_t staging = spn_path_join(s.mem, run->state->scratch, sp_fmt(s.mem, "{}", sp_fmt_uint(id.index)).value);
-  sp_path_t dir = spn_path_at(run->g->roots, staging);
-  spn_dag_diag_t diag = sp_fs_create_dir_at(dir)
-    ? (spn_dag_diag_t) { .err = SPN_ERR_DAG_SCRATCH }
-    : execute(s.mem, run, action, weak, staging);
-  diag.action = id;
-  sp_fs_remove_dir_at(dir);
+  spn_dag_diag_t diag = sp_zero;
+  if (hit) {
+    sp_atomic_s32_add(&run->progress.hits, 1, SP_ATOMIC_SEQ_CST);
+  }
+  else {
+    spn_path_t staging = spn_path_join(s.mem, scratch, sp_fmt(s.mem, "{}", sp_fmt_uint(id.index)).value);
+    sp_path_t dir = spn_path_at(run->g->roots, staging);
+    diag = sp_fs_create_dir_at(dir)
+      ? (spn_dag_diag_t) { .err = SPN_ERR_DAG_SCRATCH }
+      : execute(s.mem, run, action, outputs, weak, staging);
+    diag.action = id;
+    sp_fs_remove_dir_at(dir);
+  }
+
+  sp_mutex_lock(&run->mutex);
+  if (diag.err) {
+    diag.path = spn_path_copy(run->mem, diag.path);
+  }
+  else {
+    sp_for(it, count) {
+      run->artifacts[outputs[it].artifact.id.index] = (spn_dag_artifact_state_t) {
+        .digest = outputs[it].state.digest,
+        .location = spn_path_copy(run->mem, outputs[it].state.location),
+      };
+    }
+  }
+  sp_mutex_unlock(&run->mutex);
   sp_mem_end_scratch(s);
   return diag;
 }

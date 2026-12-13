@@ -25,7 +25,7 @@ static spn_err_t write_compile_commands(sp_mem_t mem, spn_session_t* session, co
     si_ht(spn_dag_id_t, si_da(sp_str_t)) answers = sp_zero;
     si_ht_for_kv(b->ids.stdinc, it) {
       spn_dag_id_t id = *it.val;
-      spn_path_t location = spn_dag_run_artifact(&b->run, id)->location;
+      spn_path_t location = spn_dag_run_artifact(&b->run, id).location;
       if (spn_path_empty(location)) {
         continue;
       }
@@ -51,7 +51,7 @@ static spn_err_t write_compile_commands(sp_mem_t mem, spn_session_t* session, co
         spn_cc_compile_files_t files = { .source = unit->file };
         spn_dag_embed_ids_t* embed = sp_ht_getp(b->ids.embeds, target);
         if (embed) {
-          spn_path_t header = spn_dag_run_artifact(&b->run, embed->header)->location;
+          spn_path_t header = spn_dag_run_artifact(&b->run, embed->header).location;
           if (!spn_path_empty(header)) {
             files.include = spn_path_parent(header);
           }

@@ -267,7 +267,7 @@ static sp_err_t run_action(sp_test_t* t, env_t* env, const action_t* spec, const
     }
 
     const spn_dag_action_t* a = spn_dag_find_action(g, action);
-    spn_dag_digest_t digest = spn_dag_run_artifact(&env->dag.run, a->produces[it])->digest;
+    spn_dag_digest_t digest = spn_dag_run_artifact(&env->dag.run, a->produces[it]).digest;
     sp_must(t, spn_dag_digest_valid(digest));
     sp_expect(t, spn_dag_digest_equal(digest, dag_test_digest(op->expect.contents[it])));
   }

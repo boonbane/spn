@@ -290,7 +290,7 @@ typedef struct {
   spn_wake_t* wake;
   bool force;
 
-  spn_dag_artifact_state_t* artifacts;
+  si_da(spn_dag_artifact_state_t) artifacts;
   si_dag_run_state_t* state;
   spn_dag_diag_t diag;
   spn_dag_progress_t progress;

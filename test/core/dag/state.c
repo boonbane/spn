@@ -77,21 +77,21 @@ static sp_err_t check_fact(sp_test_t* t, spn_dag_store_kind_t kind, const fact_t
   }
   sp_must(t, id.occupied);
 
-  const spn_dag_artifact_state_t* artifact = spn_dag_run_artifact(&env.run, id);
-  sp_expect(t, spn_dag_digest_equal(artifact->digest, dag_test_digest(fact->expect.content)));
+  spn_dag_artifact_state_t artifact = spn_dag_run_artifact(&env.run, id);
+  sp_expect(t, spn_dag_digest_equal(artifact.digest, dag_test_digest(fact->expect.content)));
   switch (fact->expect.location[kind]) {
     case LOCATION_NONE: {
-      sp_expect(t, spn_path_empty(artifact->location));
+      sp_expect(t, spn_path_empty(artifact.location));
       break;
     }
     case LOCATION_DECLARED: {
-      sp_expect(t, spn_path_equal(artifact->location, dag_test_env_rooted(&env, sp_cstr_as_str(fact->artifact))));
+      sp_expect(t, spn_path_equal(artifact.location, dag_test_env_rooted(&env, sp_cstr_as_str(fact->artifact))));
       break;
     }
     case LOCATION_STORE: {
       spn_path_t blob = sp_zero;
-      sp_must_eq(t, SPN_OK, spn_dag_store_locate(&env.store, env.mem, artifact->digest, sp_cstr_as_str(fact->artifact), &blob));
-      sp_expect(t, spn_path_equal(artifact->location, blob));
+      sp_must_eq(t, SPN_OK, spn_dag_store_locate(&env.store, env.mem, artifact.digest, sp_cstr_as_str(fact->artifact), &blob));
+      sp_expect(t, spn_path_equal(artifact.location, blob));
       break;
     }
   }

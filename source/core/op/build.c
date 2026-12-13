@@ -31,15 +31,15 @@ static void claim_spn_files(sp_mem_t mem, spn_project_t* project, spn_build_plan
 
 static spn_err_t stage_rows(sp_mem_t scratch, spn_dag_build_t* b, si_da(spn_dag_stage_t) stages, si_da(spn_stage_t)* rows) {
   si_da_for_ptr(stages, stage) {
-    const spn_dag_artifact_state_t* state = spn_dag_run_artifact(&b->run, stage->artifact);
+    spn_dag_artifact_state_t state = spn_dag_run_artifact(&b->run, stage->artifact);
     switch (spn_dag_find_artifact(b->graph, stage->artifact)->kind) {
       case SPN_DAG_ARTIFACT_KIND_FILE: {
-        si_da_push(scratch, *rows, ((spn_stage_t) { .key = stage->key, .to = stage->to, .digest = state->digest, .location = state->location }));
+        si_da_push(scratch, *rows, ((spn_stage_t) { .key = stage->key, .to = stage->to, .digest = state.digest, .location = state.location }));
         break;
       }
       case SPN_DAG_ARTIFACT_KIND_TREE: {
         si_da(spn_dag_action_output_t) entries = sp_zero;
-        spn_err_t listed = spn_dag_tree_entries(b->run.store, state->digest, scratch, &entries);
+        spn_err_t listed = spn_dag_tree_entries(b->run.store, state.digest, scratch, &entries);
         if (listed) {
           return spn_err_emit(b->session->ctx, (spn_err_union_t) {
             .kind = listed,
@@ -51,7 +51,7 @@ static spn_err_t stage_rows(sp_mem_t scratch, spn_dag_build_t* b, si_da(spn_dag_
             .key = stage->key,
             .to = spn_path_join(scratch, stage->to, entries[et].name),
             .digest = entries[et].digest,
-            .location = spn_path_join(scratch, state->location, entries[et].name),
+            .location = spn_path_join(scratch, state.location, entries[et].name),
           }));
         }
         break;
@@ -99,14 +99,14 @@ static spn_err_t emit_warnings(spn_dag_build_t* b, u32* warned) {
   spn_dag_digest_t silent = spn_dag_digest("", 0);
 
   si_da_for_ptr(b->logs, log) {
-    const spn_dag_artifact_state_t* state = spn_dag_run_artifact(&b->run, log->artifact);
-    if (spn_dag_digest_equal(state->digest, silent)) {
+    spn_dag_artifact_state_t state = spn_dag_run_artifact(&b->run, log->artifact);
+    if (spn_dag_digest_equal(state.digest, silent)) {
       continue;
     }
 
     sp_str_t output = sp_zero;
-    if (sp_fs_read_at(ctx->events->mem, spn_path_at(roots, state->location), &output)) {
-      return spn_err_emit(ctx, (spn_err_union_t) { .kind = SPN_ERR_FS_READ, .fs = { .path = state->location } });
+    if (sp_fs_read_at(ctx->events->mem, spn_path_at(roots, state.location), &output)) {
+      return spn_err_emit(ctx, (spn_err_union_t) { .kind = SPN_ERR_FS_READ, .fs = { .path = state.location } });
     }
 
     switch (log->kind) {
@@ -232,7 +232,7 @@ spn_err_t spn_op_build(spn_op_t* op) {
     }
     spn_dag_target_ids_t* ids = sp_ht_getp(reactors->ids.targets, pkg->reactor);
     sp_assert(ids);
-    spn_try(spn_wasm_configure(pkg, spn_dag_run_artifact(&reactors->run, ids->link)->location));
+    spn_try(spn_wasm_configure(pkg, spn_dag_run_artifact(&reactors->run, ids->link).location));
   }
 
   spn_try(spn_plan_new(&units, root, targets, &session->plan));

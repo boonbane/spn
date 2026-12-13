@@ -6,7 +6,7 @@
 #include "dag/types.h"
 #include "thread_pool/types.h"
 
-const spn_dag_artifact_state_t* spn_dag_run_artifact(const spn_dag_run_t* run, spn_dag_id_t id);
+spn_dag_artifact_state_t spn_dag_run_artifact(const spn_dag_run_t* run, spn_dag_id_t id);
 
 spn_err_t      spn_dag_run_begin(spn_dag_run_t* run, sp_mem_t mem);
 spn_dag_id_t   spn_dag_run_next(spn_dag_run_t* run);
