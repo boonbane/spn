@@ -154,15 +154,6 @@ spn_err_t spn_dag_action_add_output(spn_dag_t* g, spn_dag_id_t action_id, spn_da
   return SPN_OK;
 }
 
-bool spn_dag_output_overlaps(const spn_dag_artifact_t* artifact, spn_path_t path) {
-  if (!artifact->producer.occupied) {
-    return false;
-  }
-  bool below = spn_path_within(path, artifact->path).within;
-  bool above = artifact->kind == SPN_DAG_ARTIFACT_KIND_TREE && spn_path_within(artifact->path, path).within;
-  return below || above;
-}
-
 spn_dag_diag_t spn_dag_validate(const spn_dag_t* g) {
   sp_str_buf_t buf = sp_zero;
   // @rip claims: a claim that covered an artifact, lay under a tree output, held a build root or overlapped another claim was rejected here
@@ -185,15 +176,7 @@ spn_dag_diag_t spn_dag_validate(const spn_dag_t* g) {
     else if (tree && spn_path_roots_intersect(g->roots, spn_path_str(g->roots, sp_str_buf_as_mem(&buf), artifact->path))) {
       err = SPN_ERR_DAG_TREE_ROOT;
     }
-    else if (artifact->path.root != SPN_PATH_ROOT_NONE) {
-      for (spn_path_t dir = spn_path_parent(artifact->path); !sp_str_empty(dir.sub); dir = spn_path_parent(dir)) {
-        spn_dag_id_t* above = sp_ht_getp(g->paths, dir);
-        if (above && spn_dag_find_artifact(g, *above)->kind == SPN_DAG_ARTIFACT_KIND_TREE) {
-          err = artifact->producer.occupied ? SPN_ERR_DAG_NESTED_OUTPUT : SPN_ERR_DAG_NESTED_INPUT;
-          break;
-        }
-      }
-    }
+    // @rip overlap: an artifact below a tree output was rejected here, as a nested output if an action produced it and a nested input if not
 
     if (err) {
       violation = (spn_dag_diag_t) { .err = err, .artifact = artifact->id, .path = artifact->path };

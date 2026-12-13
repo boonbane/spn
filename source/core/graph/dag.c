@@ -708,21 +708,7 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
     spn_try(err);
   }
 
-  sp_ht_for_kv(b->ids.embeds, it) {
-    spn_target_unit_t* target = *it.key;
-    si_da_for(target->target->embed, et) {
-      spn_embed_t* embed = &target->target->embed[et];
-      if (embed->kind != SPN_EMBED_DIR) {
-        continue;
-      }
-      si_da_for(g->artifacts, at) {
-        const spn_dag_artifact_t* artifact = &g->artifacts[at];
-        if (spn_dag_output_overlaps(artifact, embed->path)) {
-          spn_dag_action_add_input(g, it.val->action, artifact->id);
-        }
-      }
-    }
-  }
+  // @rip overlap: every output below an embedded directory, and any tree output holding it, was made an input of the embed action here
 
   // @rip claims: plan->claims was fed to the graph here; nothing consumes it now
   // @rip node-outputs: a planned [stage] copy became a checkout row here, sourced from the declared output it named

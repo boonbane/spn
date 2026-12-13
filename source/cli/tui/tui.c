@@ -171,6 +171,9 @@ static void write_issue(sp_tty_t* w, const spn_toml_issue_t* issue) {
     case SPN_ERR_CODEGEN_USE_UNKNOWN:
       sp_tty_fmt(w, "Unknown config {.red} at {.cyan}", SP_FMT_STR(issue->detail), SP_FMT_STR(field));
       break;
+    case SPN_ERR_CODEGEN_IN_BUILD:
+      sp_tty_fmt(w, "Path {.red} at {.cyan} is inside the build directory", SP_FMT_STR(issue->detail), SP_FMT_STR(field));
+      break;
     default:
       sp_unreachable_case();
   }
@@ -1930,14 +1933,6 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
         }
         case SPN_ERR_DAG_TREE_INPUT: {
           sp_tty_fmt(&w, "{.cyan} is a directory, but no build action produces it", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
-          break;
-        }
-        case SPN_ERR_DAG_NESTED_OUTPUT: {
-          sp_tty_fmt(&w, "{.cyan} is a build action output, but it is inside a directory that is itself a build action output", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
-          break;
-        }
-        case SPN_ERR_DAG_NESTED_INPUT: {
-          sp_tty_fmt(&w, "{.cyan} is a build input, but it is inside a directory produced by a build action", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
           break;
         }
         case SPN_ERR_DAG_MISSING_INPUT: {

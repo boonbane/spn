@@ -531,6 +531,28 @@ static const test_t tests [] = {
     },
   },
   {
+    .name = "validate_build_path",
+    .manifest = "validate_build_path",
+    .issues = {
+      { SPN_ERR_CODEGEN_IN_BUILD, "package.include[0]" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "package.publish.include[0].from" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "lib[0].source[0]" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "lib[0].linker_script[0]" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "lib[0].embed[0]" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "lib[1].publish.include[0].from" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "lib[2].include[0]" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "lib[3].shared[0].path" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "lib[3].shared[0].stub" },
+    },
+    .libs = {
+      {
+        .name = "B",
+        .linkages = { .shared = true },
+        .source = { { "builder/b.c" }, { "build/b.c", .tree = SPN_TREE_WORK } },
+      },
+    }
+  },
+  {
     .name = "validate_name_package",
     .manifest = "validate_name_package",
     .issues = {
