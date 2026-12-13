@@ -8,7 +8,7 @@ import Stub from '@spn/docs/components/Stub.astro'
 
 <Offline />
 
-Any field in your package can be keyed on any fact of the build (target OS, architecture, ABI, build mode, optimization level, sanitizer settings) by using a `when` clause in TOML. Clauses are structured data, not a DSL[^1], and an entry with multiple clauses gets them ANDed together. Here's some common examples:
+Anything in your build can be enabled, disabled, or changed based on a fact of the build (e.g. target OS, architecture, ABI, build mode, optimization level, sanitizers):
 
 ```toml
 source = [
@@ -31,16 +31,7 @@ deps = [
 
 ## `when` clauses
 
-A `when` is a table on an entry. Each key is either a [build fact](/docs/conditions#fact-keys) or one of the package's own [options](/docs/conditions#options), and each value is a string, a bool, or `{ not = value }`. Anything else is an error, so a typo can't quietly never match.
-
-There's no "or". Every key in a `when` has to match, so the way to say "x86 or ARM" is to repeat the entry:
-
-```toml
-define = [
-  { value = "USE_SIMD", when = { arch = "x86_64" } },
-  { value = "USE_SIMD", when = { arch = "aarch64" } },
-]
-```
+A `when` is a table on an entry. Each key is either a [build fact](/docs/conditions#fact-keys) or one of the package's own [options](/docs/conditions#options), and each value is a string, a bool, or `{ not = value }`. Keys are `AND`ed together.
 
 There's no `when` on a target itself, either; gate its sources instead.
 
@@ -65,7 +56,7 @@ The bundled Zig toolchain is `driver = "zig"`, so `driver = "clang"` won't match
 
 ## Options
 
-Packages provide options. Options can be enumerations or booleans; enums are mutually exclusive, and an unresolvable conflict is a build error. Booleans are additive. For example:
+Packages can provide options, which are enums or booleans that can toggle fields of your build. For example, here's a snippet that provides a configurable TLS backend with different default values per-OS:
 
 ```toml
 [options.tls]
@@ -76,13 +67,21 @@ default = [
   { when = { os = { not = "wasi" } }, value = "openssl" },
   { value = "off" },
 ]
-
-[options.zstd]
-type = "bool"
-default = false
 ```
 
-Consumers can then [set these options](/docs/dependencies#options)
+A few semantics
+- Enums are mutually exclusive
+- Booleans are additive; if one library turns off an option in a shared dependency, and another turns it on, it will be on
+- An unresolvable conflict is a build error
+
+Consumers can then [set these options](/docs/dependencies#options).
+
+### Setting your options
+
+```toml
+[profile.minimal]
+options = { tls = "off", simd = false }
+```
 
 ### Options as keys
 
@@ -101,6 +100,20 @@ source = [
 ]
 deps = [
   { pkg = "freetype", when = { freetype = true } },
+]
+```
+
+### Mutually exclusive conditions
+
+`when` clauses are always `AND`ed together. When you'd like to do something across two mutually exclusive conditions, you can bundle them into an option. For example, you may want to enable SIMD on `x86_64` and `aarch64`:
+
+```toml
+[options.simd]
+type = "bool"
+default = [
+  { when = { arch = "x86_64" }, value = true },
+  { when = { arch = "aarch64" }, value = true },
+  { value = false },
 ]
 ```
 
@@ -124,5 +137,6 @@ options = { tls = "openssl" }
 [deps.package]
 foo = { version = "6.9.0", options = { zstd = true } }
 ```
+
 
 [^1]: I'm just gonna preempt any "ACKSHUALLY THIS IS JUST A DSL TOO"

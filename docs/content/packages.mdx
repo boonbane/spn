@@ -110,9 +110,11 @@ The `source` field lists a target's sources. Each entry is either a plain string
 Paths are always relative, must use forward slashes, and cannot contain `.` or `..` segments. Code outside the package's directory
 
 Finally, language is inferred from the entry's extension:
-- `.cpp`, `.cc`, `.cxx`, `.c++`, and `.C` compile as C++
+- `.c` and `.m` compile as C
+- `.cpp`, `.cc`, `.cxx`, and `.c++` compile as C++
 - `.s`, `.S`, and `.asm` compile as assembly
-- Everything else compiles as C (e.g. `.m` files)
+
+Any other extension is an error. A target also needs at least one source in every build it is part of; if `when` gates all of them off, the build fails.
 
 ### Globs
 
@@ -123,6 +125,8 @@ Paths can be written as globs. `spn` implements shell-style globs, plus `**`. Th
 - There's no escaping. `\` is just rewritten to `/`
 - Matching is byte-exact on every OS, so e.g. `*.c` doesn't match `FOO.C`
 - Unlike `.gitignore`, where `foo/` matches `a/b/foo`, our patterns are checked from the top level
+
+A glob has to end in one of the extensions above, so `src/*.c` is fine, but `src/*` and `src/*.{c,cpp}` are not. A glob that matches no files fails the build.
 
 ### Trees
 

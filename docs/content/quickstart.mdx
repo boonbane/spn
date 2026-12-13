@@ -9,11 +9,13 @@ import Offline from '@spn/docs/components/Offline.astro'
 
 ## Install
 
-`spn` doesn't provide any packages for OS package managers at the moment. Install by grabbing and running the latest install script, which you [can and should read](/docs/quickstart#installer):
+Install by downloading and running the latest install script, which you [can and should read](/docs/quickstart#installer):
 
 <Install />
 
 This launches a short, interactive installer which will put `spn` on your `PATH` and configure your shell(s). Set `SPN_INSTALL_AUTO` for unattended installation. By default, it is installed to `$HOME/.spn/bin` everywhere.
+
+If you'd rather not use a curl | sh installer, simply place `spn` anywhere on your path.
 
 ## Hello, world!
 
@@ -108,11 +110,17 @@ In addition to executables, the build directory for a given profile (e.g. `build
 `spn` generates `compile_commands.json` out of the box, no configuration needed.
 
 
-## Installer
+## Uninstalling
+
+`spn self uninstall` removes `spn` from your system.
+
+## Installer source code
 
 The installer comes as either a [shell script](https://github.com/boonbane/spn/blob/main/tools/install/install.sh) or a [PowerShell script](https://github.com/boonbane/spn/blob/main/tools/install/install.ps1). Both of these scripts are extremely thin programs which mostly just download and verify the appropriate `spn` executable. Any logic is implemented in `spn` itself, and exposed via `spn self`.
 
-The entry point for that code is [here](https://github.com/boonbane/spn/blob/main/source/cli/commands/self.c), roughly. I encourage you (or your helpful digital assistant) to read these sources. If you find anything in the installer difficult, insecure, or in any way wrong, I'd be happy to hear from you on [our Discord](link:discord.public) or personally over [email](link:email).
+The entry point for that code is [here](https://github.com/boonbane/spn/blob/main/source/cli/commands/self.c), roughly. I encourage you (or your faithful digital dog) to read these sources.
+
+If you find anything in the installer difficult, insecure, or in any way wrong, I'd be happy to hear from you on [our Discord](link:discord.public) or personally over [email](link:email).
 
 
 ## What's next?
