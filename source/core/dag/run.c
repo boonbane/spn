@@ -411,16 +411,15 @@ done:
   return err;
 }
 
-static bool strong_key(spn_dag_run_t* run, spn_dag_digest_t weak, si_da(spn_dag_obs_t) rows, spn_dag_digest_t* strong) {
+static spn_err_t strong_key(spn_dag_run_t* run, spn_dag_digest_t weak, si_da(spn_dag_obs_t) rows, spn_dag_digest_t* strong) {
   const spn_path_roots_t* roots = run->g->roots;
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   u32 count = (u32)si_da_size(rows);
   spn_dag_digest_t* digests = sp_alloc_n(s.mem, spn_dag_digest_t, count);
 
-  bool resolved = true;
+  spn_err_t err = SPN_OK;
   sp_for(it, count) {
     const spn_dag_obs_t* row = &rows[it];
-    spn_err_t err = SPN_OK;
     switch (row->kind) {
       case SPN_DAG_OBS_ENUMERATION: {
         err = membership_digest(spn_path_at(roots, row->path), row->filter, &digests[it]);
@@ -446,15 +445,14 @@ static bool strong_key(spn_dag_run_t* run, spn_dag_digest_t weak, si_da(spn_dag_
       }
     }
     if (err) {
-      resolved = false;
       break;
     }
   }
-  if (resolved) {
+  if (!err) {
     *strong = spn_dag_strong_key(roots, weak, rows, digests, count);
   }
   sp_mem_end_scratch(s);
-  return resolved;
+  return err;
 }
 
 spn_path_t si_dag_resolve_input(const si_dag_ctx_t* c, spn_dag_id_t id) {
@@ -567,7 +565,7 @@ static spn_dag_diag_t execute(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_ac
         si_da_head(obs.rows)->size = unique;
       }
       spn_dag_obs_set_put(&obs, weak);
-      keyed = strong_key(run, weak, obs.rows, &key);
+      keyed = !strong_key(run, weak, obs.rows, &key);
       break;
     }
   }
@@ -736,7 +734,7 @@ spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
       }
       case SPN_DAG_ACTION_DISCOVERED: {
         spn_dag_pathset_t stored = sp_zero;
-        keyed = spn_dag_obs_table_get(run->discovery, weak, &stored) && strong_key(run, weak, stored.obs, &key);
+        keyed = spn_dag_obs_table_get(run->discovery, weak, &stored) && !strong_key(run, weak, stored.obs, &key);
         break;
       }
       case SPN_DAG_ACTION_UNCACHEABLE: {
