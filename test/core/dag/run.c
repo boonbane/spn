@@ -231,7 +231,6 @@ static const test_t tests [] = {
       { .sources = { { "S", "A" }, { "M", "B" } }, .remove_dirs = { "D" }, .expect_runs = 2 },
     }
   },
-  // @rip sched: listing_waits_for_producer_below and build_listing_waits_for_producer_below were here
   {
     .name = "root_listing_ignores_build_producer",
     .actions = {
@@ -253,7 +252,6 @@ static const test_t tests [] = {
       { .sources = { { "M", "A" }, { "H", "C" } }, .expect_runs = 2 },
     }
   },
-  // @rip claims: observing_claimed_file_fails, observing_under_claimed_tree_fails, hit_observing_claimed_file_fails and claim_beside_observed_file_ok were here
 };
 
 static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {

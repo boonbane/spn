@@ -840,7 +840,6 @@ static sp_cli_result_t run(sp_cli_t* cli) {
         break;
       }
     }
-    // Any run can take the fault. When the last one does, the run after it recovers and the one after that finds nothing to do.
     if (fault.kind != FAULT_NONE && profile.faults) {
       si_da(u64) runs = sp_zero;
       si_da_for(scenario.steps, i) {

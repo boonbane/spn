@@ -48,7 +48,6 @@ static sp_str_t content_str(sp_mem_t mem, u64 content) {
   return sp_fmt(mem, "{:0>16x}", sp_fmt_uint(content)).value;
 }
 
-// A faulted run can leave any bytes on disk, and they still have to read back as some content
 static u64 content_of(sp_str_t bytes) {
   u64 content = 0;
   if (bytes.len <= 16 && sp_parse_hex_ex(bytes, &content)) {
@@ -456,7 +455,7 @@ err_t simulate(sp_mem_t mem, const scenario_t* scenario, si_da(u64)* points) {
               u64 pick = sp_fuzz_below(&schedule, n);
               spn_dag_id_t id = ids[pick];
               ids[pick] = ids[--n];
-              spn_dag_run_attempt(&dag_run, id);
+              spn_dag_run_step(&dag_run, id);
               spn_dag_run_complete(&dag_run, id);
             }
             run.err = spn_dag_run_end(&dag_run);

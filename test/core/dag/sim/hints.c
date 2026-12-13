@@ -152,5 +152,3 @@ sp_test(dag_hints, refreshed_on_hit) {
   sp_expect(t, sp_str_contains(hints, mtime));
   return SP_OK;
 }
-
-// @rip pinned: pinned_obs_not_recorded was here

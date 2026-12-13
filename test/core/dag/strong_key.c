@@ -85,7 +85,6 @@ static const test_t tests [] = {
     .a = { .prelim = "publish", .obs = { { "inc", "M1", SPN_DAG_OBS_ENUMERATION, "*.h" } } },
     .b = { .prelim = "publish", .obs = { { "inc", "M2", SPN_DAG_OBS_ENUMERATION, "*.h" } } },
   },
-  // @rip pinned: pinned_digest_changes_key and pinned_digest_matches were here
 };
 
 static spn_dag_digest_t build_key(const action_t* spec) {

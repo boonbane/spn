@@ -28,7 +28,6 @@ void dag_test_env_init(dag_test_env_t* env, sp_test_t* t, dag_test_env_config_t 
     sp_fs_create_dir_at(storage);
     spn_path_roots_set(&env->roots, env->mem, SPN_PATH_ROOT_STORAGE, storage);
   }
-  // @rip pinned: config.pinned registered a pinned root under storage here
   spn_dag_store_init(&env->store, (spn_dag_store_config_t) {
     .kind = config.store,
     .mem = env->mem,

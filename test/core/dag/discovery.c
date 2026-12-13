@@ -143,7 +143,6 @@ static const test_t tests [] = {
       }
     }
   },
-  // @rip pinned: pinned_rows_partitioned, pinned_dir_keeps_its_siblings and reload_preserves_pinned_digest were here
 };
 
 static void put_entry(spn_dag_obs_table_t* discovery, const entry_t* entry) {
@@ -176,7 +175,6 @@ static sp_err_t check_expectations(sp_test_t* t, spn_dag_obs_table_t* discovery,
     return SP_OK;
   }
 
-  // @rip pinned: the stored set's pinned digest was checked against the entry's rows here
   return expect_obs(t, &set, test->expect.obs);
 }
 
@@ -185,7 +183,6 @@ sp_test_each(dag_discovery, table, test_t, tests) {
   sp_path_t sandbox = sp_test_dir(t);
   spn_path_roots_t roots = sp_zero;
   spn_path_roots_set(&roots, mem, SPN_PATH_ROOT_PROJECT, sandbox);
-  // @rip pinned: a case's pinned dir was registered under storage here
   spn_path_t dir = { .root = SPN_PATH_ROOT_PROJECT, .sub = sp_str_lit("manifests") };
 
   spn_dag_obs_table_t discovery = sp_zero;

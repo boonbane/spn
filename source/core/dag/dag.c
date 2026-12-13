@@ -131,10 +131,7 @@ spn_err_t spn_dag_action_add_output(spn_dag_t* g, spn_dag_id_t action_id, spn_da
   if (artifact->producer.occupied) {
     return SPN_ERR_DAG_DUPLICATE_OUTPUT;
   }
-  if (!spn_path_empty(artifact->path)) {
-    sp_assert(artifact->path.root != SPN_PATH_ROOT_NONE);
-    // @rip pinned: an output declared under a pinned root was rejected here
-  }
+  sp_assert(spn_path_empty(artifact->path) || artifact->path.root != SPN_PATH_ROOT_NONE);
   if (sp_str_empty(artifact->name)) {
     artifact->name = sp_fs_get_name(artifact->path.sub);
   }
@@ -156,9 +153,6 @@ spn_err_t spn_dag_action_add_output(spn_dag_t* g, spn_dag_id_t action_id, spn_da
 
 spn_dag_diag_t spn_dag_validate(const spn_dag_t* g) {
   sp_str_buf_t buf = sp_zero;
-  // @rip claims: a claim that covered an artifact, lay under a tree output, held a build root or overlapped another claim was rejected here
-
-  spn_dag_diag_t violation = sp_zero;
   si_da_for(g->artifacts, it) {
     const spn_dag_artifact_t* artifact = &g->artifacts[it];
     if (spn_path_empty(artifact->path)) {
@@ -176,14 +170,12 @@ spn_dag_diag_t spn_dag_validate(const spn_dag_t* g) {
     else if (tree && spn_path_roots_intersect(g->roots, spn_path_str(g->roots, sp_str_buf_as_mem(&buf), artifact->path))) {
       err = SPN_ERR_DAG_TREE_ROOT;
     }
-    // @rip overlap: an artifact below a tree output was rejected here, as a nested output if an action produced it and a nested input if not
 
     if (err) {
-      violation = (spn_dag_diag_t) { .err = err, .artifact = artifact->id, .path = artifact->path };
-      break;
+      return (spn_dag_diag_t) { .err = err, .artifact = artifact->id, .path = artifact->path };
     }
   }
-  return violation;
+  return (spn_dag_diag_t) sp_zero;
 }
 
 void spn_dag_hash_bytes(spn_digest_ctx_t* ctx, const void* data, u64 len) {
@@ -221,13 +213,6 @@ void spn_dag_hash_path(spn_digest_ctx_t* ctx, const spn_path_roots_t* roots, spn
   sp_mem_end_scratch(s);
 }
 
-void spn_dag_hash_paths(spn_digest_ctx_t* ctx, const spn_path_roots_t* roots, si_da(spn_path_t) paths) {
-  spn_dag_hash_u64(ctx, si_da_size(paths));
-  si_da_for(paths, it) {
-    spn_dag_hash_path(ctx, roots, paths[it]);
-  }
-}
-
 void spn_dag_hash_strs(spn_digest_ctx_t* ctx, si_da(sp_str_t) strs) {
   spn_dag_hash_u64(ctx, si_da_size(strs));
   si_da_for(strs, it) {
@@ -260,7 +245,6 @@ spn_dag_digest_t spn_dag_weak_key(const spn_dag_t* g, const spn_dag_artifact_sta
   spn_digest_ctx_t ctx = sp_zero;
   spn_digest_init(&ctx);
   spn_dag_hash_str(&ctx, sp_str_lit("spn.dag.action.v7"));
-  // @rip pinned: the list of pinned roots was hashed into every weak key here
   spn_dag_hash_digest(&ctx, action->identity);
 
   spn_dag_hash_u64(&ctx, si_da_size(action->consumes));
@@ -282,21 +266,16 @@ spn_dag_digest_t spn_dag_weak_key(const spn_dag_t* g, const spn_dag_artifact_sta
   return spn_dag_hash_final(&ctx);
 }
 
-static void hash_located_row(spn_digest_ctx_t* ctx, const spn_path_roots_t* roots, const spn_dag_obs_t* obs) {
-  spn_dag_hash_u8(ctx, (u8)obs->kind);
-  spn_dag_hash_path(ctx, roots, obs->path);
-  spn_dag_hash_str(ctx, obs->filter);
-}
-
 spn_dag_digest_t spn_dag_strong_key(const spn_path_roots_t* roots, spn_dag_digest_t weak, const spn_dag_obs_t* obs, const spn_dag_digest_t* digests, u32 count) {
   spn_digest_ctx_t ctx = sp_zero;
   spn_digest_init(&ctx);
   spn_dag_hash_str(&ctx, sp_str_lit("spn.dag.strong.v10"));
   spn_dag_hash_digest(&ctx, weak);
-  // @rip pinned: the digest of the pinned rows was hashed here
   spn_dag_hash_u64(&ctx, count);
   sp_for(it, count) {
-    hash_located_row(&ctx, roots, &obs[it]);
+    spn_dag_hash_u8(&ctx, (u8)obs[it].kind);
+    spn_dag_hash_path(&ctx, roots, obs[it].path);
+    spn_dag_hash_str(&ctx, obs[it].filter);
     spn_dag_hash_digest(&ctx, digests[it]);
   }
 
@@ -307,14 +286,6 @@ spn_dag_digest_t spn_dag_digest(const void* data, u64 len) {
   spn_dag_digest_t digest = sp_zero;
   spn_digest(data, len, digest.bytes);
   return digest;
-}
-
-spn_dag_digest_t spn_dag_path_digest(const spn_path_roots_t* roots, spn_path_t path) {
-  spn_digest_ctx_t ctx = sp_zero;
-  spn_digest_init(&ctx);
-  spn_dag_hash_str(&ctx, sp_str_lit("spn.dag.path.v2"));
-  spn_dag_hash_path(&ctx, roots, path);
-  return spn_dag_hash_final(&ctx);
 }
 
 bool spn_dag_digest_equal(spn_dag_digest_t a, spn_dag_digest_t b) {

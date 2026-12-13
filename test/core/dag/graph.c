@@ -43,7 +43,6 @@ static const test_t tests [] = {
     .outputs = { { "/R/T", .tree = true }, { "/R/U/X", .action = 1 } },
     .inputs = { { "/R/S/Y" } },
   },
-  // @rip overlap: file_under_tree_rejected, file_under_own_tree_rejected, tree_under_tree_rejected, deep_file_under_tree_rejected and input_under_tree_rejected were here
   {
     .name = "path_claimed_as_file_and_tree_rejected",
     .outputs = { { "/R/P" }, { "/R/P", .tree = true, .action = 1 } },
@@ -59,7 +58,6 @@ static const test_t tests [] = {
     .outputs = { { "/R/C", .tree = true } },
     .expect = { .err = SPN_ERR_DAG_TREE_ROOT, .path = "/R/C" },
   },
-  // @rip claims: claim_beside_artifacts_ok, claim_on_source_rejected, source_under_claimed_tree_rejected, claim_under_tree_output_rejected, claim_over_root_rejected, duplicate_claim_rejected and claim_under_claimed_tree_rejected were here
 };
 
 sp_test_each(dag_graph, validate, test_t, tests) {
@@ -94,5 +92,3 @@ sp_test_each(dag_graph, validate, test_t, tests) {
   }
   return SP_OK;
 }
-
-// @rip overlap: the output_overlaps cases (exact_tree, exact_file, nested_file, nested_tree, path_inside_tree, path_inside_file_excluded, shared_prefix_below_excluded, shared_prefix_above_excluded, multiple_producers, source_input_excluded) were here

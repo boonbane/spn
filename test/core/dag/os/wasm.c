@@ -50,7 +50,6 @@ static const test_t tests [] = {
     .name = "open_write",
     .ops = { { WASM_EMIT_OPEN_WRITE, "O" } }
   },
-  // @rip wasi-writes: write_then_read and write_then_read_alias were here
   {
     .name = "stat_file",
     .files = { { "work/H" } },
@@ -97,7 +96,6 @@ static const test_t tests [] = {
     },
     .expect = { .obs = { { .path = "source/H" }, { .path = "manifest/H" } } }
   },
-  // @rip wasi-writes: rename_then_read, mkdir_then_stat, unlink_then_stat and rmdir_then_stat were here
   {
     .name = "escape",
     .ops = { { WASM_EMIT_OPEN_READ, "../H" } },

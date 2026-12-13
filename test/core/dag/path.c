@@ -39,7 +39,10 @@ static const test_t tests [] = {
 static spn_dag_digest_t build_digest(const location_t* location) {
   spn_path_roots_t storage = sp_zero;
   const spn_path_roots_t* roots = paths_test_roots_build(location->roots, &storage);
-  return spn_dag_path_digest(roots, (spn_path_t) { .root = location->root, .sub = sp_cstr_as_str(location->sub) });
+  spn_digest_ctx_t ctx = sp_zero;
+  spn_digest_init(&ctx);
+  spn_dag_hash_path(&ctx, roots, (spn_path_t) { .root = location->root, .sub = sp_cstr_as_str(location->sub) });
+  return spn_dag_hash_final(&ctx);
 }
 
 sp_test_each(dag_path, digest, test_t, tests) {

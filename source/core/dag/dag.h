@@ -29,18 +29,14 @@ void                spn_dag_hash_cstr(spn_digest_ctx_t* ctx, const c8* str);
 void                spn_dag_hash_str(spn_digest_ctx_t* ctx, sp_str_t str);
 void                spn_dag_hash_digest(spn_digest_ctx_t* ctx, spn_dag_digest_t digest);
 void                spn_dag_hash_path(spn_digest_ctx_t* ctx, const spn_path_roots_t* roots, spn_path_t path);
-void                spn_dag_hash_paths(spn_digest_ctx_t* ctx, const spn_path_roots_t* roots, si_da(spn_path_t) paths);
 void                spn_dag_hash_strs(spn_digest_ctx_t* ctx, si_da(sp_str_t) strs);
 void                spn_dag_hash_arg(spn_digest_ctx_t* ctx, const spn_path_roots_t* roots, spn_arg_t arg);
 void                spn_dag_hash_args(spn_digest_ctx_t* ctx, const spn_path_roots_t* roots, si_da(spn_arg_t) args);
 spn_dag_digest_t    spn_dag_hash_final(spn_digest_ctx_t* ctx);
 
-
 spn_dag_digest_t    spn_dag_weak_key(const spn_dag_t* g, const spn_dag_artifact_state_t* artifacts, spn_dag_id_t action);
 spn_dag_digest_t    spn_dag_strong_key(const spn_path_roots_t* roots, spn_dag_digest_t weak, const spn_dag_obs_t* obs, const spn_dag_digest_t* digests, u32 count);
-void                spn_dag_obs_canonicalize(si_da(spn_dag_obs_t) obs);
 spn_dag_digest_t    spn_dag_digest(const void* data, u64 len);
-spn_dag_digest_t    spn_dag_path_digest(const spn_path_roots_t* roots, spn_path_t path);
 bool                spn_dag_digest_equal(spn_dag_digest_t a, spn_dag_digest_t b);
 bool                spn_dag_digest_valid(spn_dag_digest_t digest);
 sp_str_t            spn_dag_digest_hex(sp_mem_t mem, spn_dag_digest_t digest);
@@ -68,7 +64,7 @@ bool                spn_dag_action_cache_remove(spn_dag_action_cache_t* c, spn_d
 void                spn_dag_obs_table_init(spn_dag_obs_table_t* t, sp_mem_t mem, const spn_path_roots_t* roots, spn_path_t dir);
 bool                spn_dag_obs_table_get(spn_dag_obs_table_t* t, spn_dag_digest_t key, spn_dag_pathset_t* set);
 void                spn_dag_observe(spn_dag_obs_set_t* set, spn_dag_obs_t obs);
-spn_dag_pathset_t   spn_dag_obs_set_put(spn_dag_obs_set_t* set, spn_dag_digest_t key);
+void                spn_dag_obs_set_put(spn_dag_obs_set_t* set, spn_dag_digest_t key);
 
 void                spn_dag_file_cache_init(spn_dag_file_cache_t* c, sp_mem_t mem, const spn_path_roots_t* roots);
 void                spn_dag_file_cache_fence(spn_dag_file_cache_t* c, sp_sys_timespec_t fence);

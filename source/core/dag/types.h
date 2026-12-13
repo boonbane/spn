@@ -4,6 +4,7 @@
 #include "sp.h"
 #include "spn/core.h"
 #include "array/array.h"
+#include "hash_table/hash_table.h"
 #include "core/types.h"
 #include "paths/types.h"
 
@@ -154,10 +155,10 @@ typedef struct {
   sp_mem_t mem;
   sp_mutex_t mutex;
   const spn_path_roots_t* roots;
-  sp_ht(spn_dag_file_id_t, spn_dag_file_meta_t) entries;
-  sp_ht(spn_path_t, sp_sys_file_meta_t) metadata;
-  sp_ht(spn_path_t, spn_dag_file_meta_t) hints;
-  sp_ht(spn_path_t, spn_path_t) canonical;
+  si_ht(spn_dag_file_id_t, spn_dag_file_meta_t) entries;
+  si_ht(spn_path_t, sp_sys_file_meta_t) metadata;
+  si_ht(spn_path_t, spn_dag_file_meta_t) hints;
+  si_ht(spn_path_t, spn_path_t) canonical;
   bool hints_dirty;
   spn_dag_stamp_t stamp;
   spn_dag_stats_t* stats;

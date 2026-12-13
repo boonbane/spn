@@ -224,7 +224,6 @@ static bool parse_obs_row(sp_str_t* cursor, spn_dag_obs_t* out) {
 
 static spn_err_t write_obs(sp_io_writer_t* io, const spn_dag_pathset_t* set) {
   spn_try(write_header(io, obs_version));
-  // @rip pinned: the digest of the pinned rows was written as the first line here
   si_da_for(set->obs, it) {
     spn_try(write_obs_row(io, set->obs + it));
   }
@@ -236,7 +235,6 @@ static bool parse_obs(sp_mem_t mem, sp_str_t content, spn_dag_pathset_t* set) {
   if (!row_header(&cursor, obs_version)) {
     return false;
   }
-  // @rip pinned: the digest of the pinned rows was read from the first line here
   while (cursor.len) {
     spn_dag_obs_t obs = sp_zero;
     if (!parse_obs_row(&cursor, &obs)) {
@@ -409,8 +407,6 @@ bool spn_dag_obs_table_get(spn_dag_obs_table_t* d, spn_dag_digest_t weak, spn_da
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   sp_path_t path = entry_at(d->roots, d->dir, s.mem, weak);
 
-  // @spader Read the file and immediately copy it so the IO happens outside
-  // of the mutex. I haven't measured this and it's probably stupid.
   sp_str_t content = sp_zero;
   if (sp_fs_read_at(s.mem, path, &content)) {
     sp_mem_end_scratch(s);
@@ -449,11 +445,9 @@ void spn_dag_observe(spn_dag_obs_set_t* set, spn_dag_obs_t obs) {
   sp_mutex_unlock(&d->mutex);
 }
 
-spn_dag_pathset_t spn_dag_obs_set_put(spn_dag_obs_set_t* set, spn_dag_digest_t weak) {
+void spn_dag_obs_set_put(spn_dag_obs_set_t* set, spn_dag_digest_t weak) {
   spn_dag_obs_table_t* d = set->table;
-  // @rip pinned: rows under pinned roots were folded into a digest and dropped from the stored set here
   spn_dag_pathset_t stored = { .obs = set->rows };
-  set->rows = SP_NULLPTR;
 
   sp_mutex_lock(&d->mutex);
   sp_ht_insert(d->entries, weak, stored);
@@ -462,7 +456,6 @@ spn_dag_pathset_t spn_dag_obs_set_put(spn_dag_obs_set_t* set, spn_dag_digest_t w
   if (!spn_path_empty(d->dir)) {
     save_obs(d, weak, &stored);
   }
-  return stored;
 }
 
 static spn_err_t write_hint_row(sp_io_writer_t* io, sp_mem_t mem, spn_path_t path, const spn_dag_file_meta_t* meta) {
@@ -526,7 +519,7 @@ void spn_dag_file_cache_load(spn_dag_file_cache_t* c, spn_path_t path) {
       sp_fs_remove_file_at(at);
       return;
     }
-    sp_ht_insert(c->hints, row_path, meta);
+    si_ht_insert_ex(c->mem, c->hints, row_path, meta, spn_path_on_hash, spn_path_on_compare);
   }
 }
 
@@ -539,7 +532,7 @@ void spn_dag_file_cache_flush(spn_dag_file_cache_t* c, spn_path_t path) {
   sp_io_dyn_mem_writer_t sink = sp_zero;
   sp_io_dyn_mem_writer_init(s.mem, &sink);
   spn_err_t err = write_header(&sink.base, '4');
-  sp_ht_for_kv(c->hints, it) {
+  si_ht_for_kv(c->hints, it) {
     if (err) {
       break;
     }
