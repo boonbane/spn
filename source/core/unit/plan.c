@@ -28,7 +28,7 @@ static s32 compare_objects(const void* a, const void* b) {
   return sp_str_compare_alphabetical((*(spn_compile_unit_t* const*)a)->file.sub, (*(spn_compile_unit_t* const*)b)->file.sub);
 }
 
-static void add_object(spn_units_t* u, spn_target_unit_t* target, spn_path_t file) {
+static void add_object(spn_units_t* u, spn_target_unit_t* target, spn_path_t file, spn_lang_t lang) {
   spn_compile_unit_id_t id = {
     .target = target->id,
     .source = { .root = file.root, .sub = sp_intern(u->ctx->intern, file.sub).id },
@@ -44,7 +44,7 @@ static void add_object(spn_units_t* u, spn_target_unit_t* target, spn_path_t fil
   sp_om_insert(u->objects, id, ((spn_compile_unit_t) {
     .id = id,
     .target = target,
-    .lang = spn_lang_from_path(rel.sub),
+    .lang = lang,
     .name = name,
     .file = { .root = file.root, .sub = sp_intern_find(u->ctx->intern, id.source.sub) },
   }));
@@ -56,15 +56,6 @@ static spn_os_version_t max_os_version(spn_os_version_t current, spn_os_version_
     return current.major < candidate.major ? candidate : current;
   }
   return current.minor < candidate.minor ? candidate : current;
-}
-
-static bool is_any_object_cxx(si_da(spn_compile_unit_t*) objects) {
-  si_da_for(objects, it) {
-    if (objects[it]->lang == SPN_LANG_CXX) {
-      return true;
-    }
-  }
-  return false;
 }
 
 static void push_requires(sp_mem_t mem, si_da(sp_str_t)* names, si_da(spn_requirement_t) requires, spn_requirement_kind_t kind) {
@@ -217,7 +208,7 @@ static spn_err_t lower_target(spn_units_t* u, spn_target_unit_t* unit) {
   *link = (spn_link_plan_t) {
     .cc = {
       .kind = kind,
-      .lang = is_any_object_cxx(unit->objects) ? SPN_LANG_CXX : SPN_LANG_C,
+      .lang = unit->langs[SPN_LANG_CXX] ? SPN_LANG_CXX : SPN_LANG_C,
       .exceptions = unit->exceptions,
       .import_undefined = build->script,
       .min_os = target->info->macos.min_os,
@@ -241,7 +232,7 @@ static spn_err_t lower_target(spn_units_t* u, spn_target_unit_t* unit) {
       case SI_CLOSURE_YIELD_LIB: {
         spn_target_unit_t* lib = entry->lib;
         link->cc.min_os = max_os_version(link->cc.min_os, lib->target->info->macos.min_os);
-        if (lib->target->info->no_link || (si_da_empty(lib->objects) && sp_opt_is_null(lib->prebuilt))) {
+        if (lib->target->info->no_link || (si_da_empty(lib->target->source) && !lib->prebuilt.some)) {
           break;
         }
         switch (lib->lib_kind) {
@@ -252,7 +243,7 @@ static spn_err_t lower_target(spn_units_t* u, spn_target_unit_t* unit) {
           case SPN_LIB_KIND_STATIC: {
             spn_link_role_t role = dynamic && entry->public ? SPN_LINK_ROLE_WHOLE_ARCHIVE : SPN_LINK_ROLE_ARCHIVE;
             si_da_push(mem, link->deps, ((spn_link_dep_t) { .lib = lib, .role = role }));
-            if (is_any_object_cxx(lib->objects)) {
+            if (lib->langs[SPN_LANG_CXX]) {
               link->cc.lang = SPN_LANG_CXX;
             }
             link->cc.exceptions = link->cc.exceptions || lib->exceptions;
@@ -347,7 +338,7 @@ static spn_err_t lower_target(spn_units_t* u, spn_target_unit_t* unit) {
   }
 
   spn_target_emit_t* emit = &unit->emit;
-  if (si_da_empty(unit->objects)) {
+  if (si_da_empty(target->source)) {
     if (!spn_path_empty(unit->prebuilt.value.path)) {
       emit->link.output = sp_fs_get_name(unit->prebuilt.value.path.sub);
     }
@@ -500,24 +491,41 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
       }
     }
 
+    if (si_da_empty(target->target->source) && si_da_empty(target->target->info->prebuilt)) {
+      return spn_err_emit(u->ctx, (spn_err_union_t) {
+        .kind = SPN_ERR_TARGET_NO_SOURCES,
+        .target_no_sources = {
+          .pkg = target->pkg->pkg.manifest->name.str,
+          .name = target->target->info->name.str,
+          .target = target->pkg->build->profile.target,
+        },
+      });
+    }
     si_da_for_value(target->target->source, source) {
+      spn_lang_t lang = SPN_LANG_C;
+      if (!spn_lang_from_path(source.path.sub, &lang)) {
+        sp_unreachable_return(SPN_ERROR);
+      }
+      target->langs[lang] = true;
       switch (source.kind) {
         case SPN_SOURCE_FILE: {
-          add_object(u, target, source.path);
+          add_object(u, target, source.path, lang);
           break;
         }
         case SPN_SOURCE_GLOB: {
           u64 first = si_da_size(target->objects);
+          bool matched = false;
           spn_dag_glob_it_t glob = spn_dag_glob_it_new(scratch, &u->ctx->roots, source.path);
           while (spn_dag_glob_it_next(&glob)) {
             if (glob.entry.kind != SP_FS_KIND_DIR) {
-              add_object(u, target, spn_path_join(scratch, glob.base, glob.entry.rel));
+              matched = true;
+              add_object(u, target, spn_path_join(scratch, glob.base, glob.entry.rel), lang);
             }
           }
           spn_dag_glob_it_deinit(&glob);
-          if (glob.err) {
+          if (glob.err || !matched) {
             return spn_err_emit(u->ctx, (spn_err_union_t) {
-              .kind = SPN_ERR_TARGET_SOURCE_GLOB,
+              .kind = glob.err ? SPN_ERR_TARGET_SOURCE_GLOB : SPN_ERR_TARGET_SOURCE_EMPTY,
               .target_source = {
                 .pkg = target->pkg->pkg.manifest->name.str,
                 .name = target->target->info->name.str,
@@ -530,7 +538,7 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
         }
       }
     }
-    if (is_any_object_cxx(target->objects)) {
+    if (target->langs[SPN_LANG_CXX]) {
       spn_build_unit_t* build = target->pkg->build;
       if (spn_arg_empty(build->toolchain->cc.cxx.program)) {
         return spn_err_emit(u->ctx, (spn_err_union_t) {
@@ -556,7 +564,7 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
         });
       }
     }
-    if (si_da_empty(target->objects)) {
+    if (si_da_empty(target->target->source)) {
       si_da_clear(target->requires);
     }
   }
@@ -617,7 +625,7 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
         .shared = target->lib_kind != SPN_LIB_KIND_STATIC && image,
       };
     }
-    if (!target->products.static_lib && !target->products.shared && !si_da_empty(target->objects)) {
+    if (!target->products.static_lib && !target->products.shared && !si_da_empty(target->target->source)) {
       return linkage_err(u, target, SPN_LIB_KIND_STATIC, static_requester(profile), sp_str_lit(""));
     }
   }

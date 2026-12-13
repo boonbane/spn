@@ -99,14 +99,6 @@ static const accepted_t accepted_tests [] = {
     },
     .root = { "A", SPN_TARGET_KIND_EXE },
   },
-  {
-    .name = "lib_with_nothing_to_compile",
-    .graph.pkgs = {
-      { .name = "P", .deps = { { "D" } }, .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "a.c" } } } },
-      { .name = "D", .targets = { { "D", static_only, .host_deps = { "H" } } } },
-    },
-    .root = { "A", SPN_TARGET_KIND_EXE },
-  },
 };
 
 sp_test_each(unit_host, refused, refused_t, refused_tests, .setup = spn_test_ctx_setup, .teardown = units_teardown) {

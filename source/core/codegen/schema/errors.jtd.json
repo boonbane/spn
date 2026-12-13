@@ -50,6 +50,7 @@
     "codegen_absolute": { "properties": {} },
     "codegen_use_unknown": { "properties": {} },
     "codegen_in_build": { "properties": {} },
+    "codegen_extension": { "properties": {} },
     "http_init_failed": { "properties": {} },
     "cert_untrusted": { "ref": "cert" },
     "wasm_init_failed": { "ref": "wasm" },
@@ -144,6 +145,8 @@
     "toolchain_file_duplicate": { "ref": "toolchain_file_dup" },
     "toolchain_file_collision": { "ref": "toolchain_file_collision" },
     "target_source_glob": { "ref": "target_source" },
+    "target_source_empty": { "ref": "target_source" },
+    "target_no_sources": { "ref": "target_no_sources" },
     "target_prebuilts": { "ref": "target_source" },
     "target_stub_required": { "ref": "target_source" },
     "target_host_deps": { "ref": "host_deps" },
@@ -564,6 +567,13 @@
         "pkg": { "type": "string" },
         "name": { "type": "string" },
         "source": { "type": "string" }
+      }
+    },
+    "target_no_sources": {
+      "properties": {
+        "pkg": { "type": "string" },
+        "name": { "type": "string" },
+        "target": { "metadata": { "extern": "triple" } }
       }
     },
     "patch_file": {

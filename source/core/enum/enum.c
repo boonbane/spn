@@ -661,21 +661,30 @@ spn_cxx_standard_t spn_cxx_standard_from_str(sp_str_t str) {
   sp_unreachable_return(SPN_CXX_STANDARD_NONE);
 }
 
-spn_lang_t spn_lang_from_path(sp_str_t path) {
+bool spn_lang_from_path(sp_str_t path, spn_lang_t* lang) {
   sp_str_t ext = sp_fs_get_ext(path);
-  const c8* cxx [] = { "cpp", "cc", "cxx", "c++", "C" };
+  const c8* c [] = { "c", "m" };
+  sp_carr_for(c, it) {
+    if (sp_str_equal_cstr(ext, c[it])) {
+      *lang = SPN_LANG_C;
+      return true;
+    }
+  }
+  const c8* cxx [] = { "cpp", "cc", "cxx", "c++" };
   sp_carr_for(cxx, it) {
     if (sp_str_equal_cstr(ext, cxx[it])) {
-      return SPN_LANG_CXX;
+      *lang = SPN_LANG_CXX;
+      return true;
     }
   }
   const c8* assembly [] = { "s", "S", "asm" };
   sp_carr_for(assembly, it) {
     if (sp_str_equal_cstr(ext, assembly[it])) {
-      return SPN_LANG_ASM;
+      *lang = SPN_LANG_ASM;
+      return true;
     }
   }
-  return SPN_LANG_C;
+  return false;
 }
 
 spn_c_standard_t spn_c_standard_from_str(sp_str_t str) {

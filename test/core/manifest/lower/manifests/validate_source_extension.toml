@@ -1,0 +1,21 @@
+[package]
+name = "A"
+version = "1.0.0"
+
+[package.build]
+source = ["tools/build.c", "tools/*"]
+
+[[lib]]
+name = "B"
+source = [
+  "b.c",
+  "b.m",
+  "b.C",
+  "b.h",
+  "b",
+  "src/*",
+  "src/*.c*",
+  "src/*.{c,cpp}",
+  "src/**/*.cc",
+  { path = "gen/b.inc", tree = "work" },
+]

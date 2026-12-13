@@ -172,6 +172,7 @@ struct spn_target_unit {
   si_da(spn_pkg_edge_t) edges;
   si_da(spn_pkg_unit_t*) includes;
 
+  bool langs [SPN_LANG_COUNT];
   si_da(spn_compile_unit_t*) objects;
   si_da(spn_requirement_t) requires;
   spn_link_plan_t link;

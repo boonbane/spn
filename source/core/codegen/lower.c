@@ -156,6 +156,18 @@ static bool lower_tree_path(spn_toml_loader_t* ctx, spn_tree_t tree, sp_str_t* p
   return true;
 }
 
+static bool lower_source_path(spn_toml_loader_t* ctx, spn_tree_t tree, sp_str_t* path) {
+  if (!lower_tree_path(ctx, tree, path)) {
+    return false;
+  }
+  spn_lang_t lang = SPN_LANG_C;
+  if (!spn_lang_from_path(*path, &lang)) {
+    spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_EXTENSION, *path);
+    return false;
+  }
+  return true;
+}
+
 static void issue_missing_either(spn_toml_loader_t* ctx, const c8* key, const c8* other) {
   sp_da(sp_str_t) others = sp_da_new(ctx->mem, sp_str_t);
   sp_da_push(others, sp_cstr_as_str(other));
@@ -179,7 +191,7 @@ static void lower_gated_sources(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entr
   sp_da_for(entries, it) {
     sp_str_t path = entries[it].path;
     spn_toml_loader_push_index(ctx, it);
-    bool ok = lower_tree_path(ctx, lower_tree(entries[it].tree), &path);
+    bool ok = lower_source_path(ctx, lower_tree(entries[it].tree), &path);
     spn_toml_loader_pop(ctx);
     if (!ok) {
       continue;
@@ -1405,7 +1417,8 @@ static void validate_lib_only(spn_toml_loader_t* ctx, const collections_t* colle
 
 static void validate_c_only_sources(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entry_t) source) {
   sp_da_for(source, it) {
-    if (spn_lang_from_path(source[it].path) == SPN_LANG_CXX) {
+    spn_lang_t lang = SPN_LANG_C;
+    if (spn_lang_from_path(source[it].path, &lang) && lang == SPN_LANG_CXX) {
       spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "source");
     }
   }

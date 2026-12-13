@@ -553,6 +553,28 @@ static const test_t tests [] = {
     }
   },
   {
+    .name = "validate_source_extension",
+    .manifest = "validate_source_extension",
+    .build_source = { { "tools/build.c" } },
+    .issues = {
+      { SPN_ERR_CODEGEN_EXTENSION, "package.build.source[1]" },
+      { SPN_ERR_CODEGEN_EXTENSION, "lib[0].source[2]" },
+      { SPN_ERR_CODEGEN_EXTENSION, "lib[0].source[3]" },
+      { SPN_ERR_CODEGEN_EXTENSION, "lib[0].source[4]" },
+      { SPN_ERR_CODEGEN_EXTENSION, "lib[0].source[5]" },
+      { SPN_ERR_CODEGEN_EXTENSION, "lib[0].source[6]" },
+      { SPN_ERR_CODEGEN_EXTENSION, "lib[0].source[7]" },
+      { SPN_ERR_CODEGEN_EXTENSION, "lib[0].source[9]" },
+    },
+    .libs = {
+      {
+        .name = "B",
+        .linkages = { .static_lib = true },
+        .source = { { "b.c" }, { "b.m" }, { "src/**/*.cc", .kind = SPN_SOURCE_GLOB } },
+      },
+    }
+  },
+  {
     .name = "validate_name_package",
     .manifest = "validate_name_package",
     .issues = {

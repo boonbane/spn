@@ -190,16 +190,6 @@ static const test_t tests [] = {
     },
     .root = { "A", SPN_TARGET_KIND_EXE },
   },
-  // A lib whose sources all gate off is absent: it brings nothing, and does
-  // not count as a linked lib for its package's requirements
-  {
-    .name = "objectless_lib_forwards_no_requirements",
-    .graph.pkgs = {
-      { .name = "P", .deps = { { "B" } }, .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "main.c" } } } },
-      { .name = "B", .system_deps = { "X" }, .frameworks = { "F" }, .targets = { { "B", static_only, .system_deps = { "Y" }, .frameworks = { "G" } } } },
-    },
-    .root = { "A", SPN_TARGET_KIND_EXE },
-  },
   // A lib whose stubs all gate off is absent: it takes no link slot, and no
   // linkage is selected for it, so a static profile does not refuse it
   {

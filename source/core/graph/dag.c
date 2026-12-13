@@ -168,7 +168,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     }
   }
 
-  if (si_da_empty(unit->objects)) {
+  if (si_da_empty(unit->target->source)) {
     return SPN_OK;
   }
 
@@ -579,12 +579,12 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
     }
     spn_toolchain_unit_t* toolchain = build->toolchain;
     si_dag_build_ids_t* build_ids = si_ht_getp(b->ids.builds, build);
-    si_da_for_value(target->objects, object) {
-      if (build_ids->stdinc[object->lang].occupied) {
+    sp_for(lang, SPN_LANG_COUNT) {
+      if (!target->langs[lang] || build_ids->stdinc[lang].occupied) {
         continue;
       }
 
-      spn_cc_stdinc_plan_t stdinc = si_cc_render_stdinc(b->mem, &toolchain->cc, &build->profile, object->lang);
+      spn_cc_stdinc_plan_t stdinc = si_cc_render_stdinc(b->mem, &toolchain->cc, &build->profile, (spn_lang_t)lang);
       spn_dag_action_config_t config = sp_zero;
       switch (stdinc.kind) {
         case SPN_CC_STDINC_NONE: {
@@ -611,7 +611,7 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
 
       spn_dag_id_t* existing = si_ht_getp(b->ids.stdinc, config.identity);
       if (existing) {
-        build_ids->stdinc[object->lang] = *existing;
+        build_ids->stdinc[lang] = *existing;
         continue;
       }
 
@@ -629,7 +629,7 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
       }
       spn_try(spn_dag_action_add_output(g, action, ctx->output));
       si_ht_insert(b->mem, b->ids.stdinc, config.identity, ctx->output);
-      build_ids->stdinc[object->lang] = ctx->output;
+      build_ids->stdinc[lang] = ctx->output;
     }
 
     if (!sp_opt_is_null(target->prebuilt)) {

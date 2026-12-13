@@ -174,6 +174,9 @@ static void write_issue(sp_tty_t* w, const spn_toml_issue_t* issue) {
     case SPN_ERR_CODEGEN_IN_BUILD:
       sp_tty_fmt(w, "Path {.red} at {.cyan} is inside the build directory", SP_FMT_STR(issue->detail), SP_FMT_STR(field));
       break;
+    case SPN_ERR_CODEGEN_EXTENSION:
+      sp_tty_fmt(w, "Source {.red} at {.cyan} needs a C, C++, or assembly extension", SP_FMT_STR(issue->detail), SP_FMT_STR(field));
+      break;
     default:
       sp_unreachable_case();
   }
@@ -1804,6 +1807,25 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
             sp_fmt_str(event->err.target_source.pkg),
             sp_fmt_str(event->err.target_source.source),
             sp_fmt_str(event->err.target_source.name)
+          );
+          break;
+        }
+        case SPN_ERR_TARGET_SOURCE_EMPTY: {
+          sp_tty_fmt(
+            &w,
+            "{.cyan} declares a source {.yellow} for {.yellow}, which matched no files",
+            sp_fmt_str(event->err.target_source.pkg),
+            sp_fmt_str(event->err.target_source.source),
+            sp_fmt_str(event->err.target_source.name)
+          );
+          break;
+        }
+        case SPN_ERR_TARGET_NO_SOURCES: {
+          sp_tty_fmt(
+            &w,
+            "{.cyan} has no sources in a build for {.yellow}",
+            sp_fmt_str(subject_name(mem, event->err.target_no_sources.pkg, event->err.target_no_sources.name)),
+            sp_fmt_str(spn_triple_to_str(mem, event->err.target_no_sources.target))
           );
           break;
         }

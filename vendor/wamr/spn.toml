@@ -94,7 +94,6 @@ source = [
   "core/shared/platform/common/memory/*.c",
   "core/shared/mem-alloc/mem_alloc.c",
   "core/shared/mem-alloc/ems/*.c",
-  "core/shared/mem-alloc/tlsf/*.c",
   "core/shared/utils/*.c",
   "core/iwasm/libraries/libc-wasi/libc_wasi_wrapper.c",
   "core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/*.c",

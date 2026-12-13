@@ -230,9 +230,25 @@ static const test_t tests [] = {
   },
   {
     .name = "malformed_source_glob",
-    .graph.pkgs = { { .name = "P", .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "[" } } } } },
+    .graph.pkgs = { { .name = "P", .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "[.c" } } } } },
     .root = { "A", SPN_TARGET_KIND_EXE },
     .expect = { .err = SPN_ERR_TARGET_SOURCE_GLOB },
+  },
+  {
+    .name = "source_glob_matches_nothing",
+    .graph.pkgs = { { .name = "P", .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "a.c", "src/*.c" } } } } },
+    .root = { "A", SPN_TARGET_KIND_EXE },
+    .expect = { .err = SPN_ERR_TARGET_SOURCE_EMPTY, .source = "src/*.c" },
+  },
+  // A lib whose sources all gate off is not absent; its dependent still asked for it
+  {
+    .name = "lib_whose_sources_all_gate_off",
+    .graph.pkgs = {
+      { .name = "P", .deps = { { "B" } }, .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "a.c" } } } },
+      { .name = "B", .targets = { { "B", static_only } } },
+    },
+    .root = { "A", SPN_TARGET_KIND_EXE },
+    .expect = { .err = SPN_ERR_TARGET_NO_SOURCES },
   },
   {
     .name = "staged_name_collision",
@@ -355,6 +371,20 @@ sp_test_each(unit_errors, plan, test_t, tests, .setup = spn_test_ctx_setup, .tea
       sp_expect(t, spn_triple_equal(refusal->target, u->session.builds.program->profile.target));
       sp_must_strs_eq(t, refusal->frameworks, sp_da_size(refusal->frameworks), it->expect.frameworks);
       sp_must_strs_eq(t, refusal->candidates, sp_da_size(refusal->candidates), it->expect.candidates);
+      break;
+    }
+    case SPN_ERR_TARGET_SOURCE_EMPTY: {
+      spn_err_target_source_t* empty = &errs[0].err.target_source;
+      sp_expect_str_eq_c(t, empty->pkg, "P");
+      sp_expect_str_eq_c(t, empty->name, "A");
+      sp_expect(t, sp_str_ends_with(empty->source, sp_cstr_as_str(it->expect.source)));
+      break;
+    }
+    case SPN_ERR_TARGET_NO_SOURCES: {
+      spn_err_target_no_sources_t* sourceless = &errs[0].err.target_no_sources;
+      sp_expect_str_eq_c(t, sourceless->pkg, "B");
+      sp_expect_str_eq_c(t, sourceless->name, "B");
+      sp_expect(t, spn_triple_equal(sourceless->target, u->session.builds.program->profile.target));
       break;
     }
     case SPN_ERR_TARGET_STUB_REQUIRED:
