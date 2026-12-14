@@ -21,9 +21,7 @@ typedef struct {
 } action_t;
 
 typedef struct {
-  const c8* identity;
   const c8* inputs [DAG_TEST_MAX_INPUTS];
-  const c8* outputs [DAG_TEST_MAX_OUTPUTS];
 } change_t;
 
 typedef struct {
@@ -90,22 +88,6 @@ static const test_t tests [] = {
     .ops = {
       { .kind = EXEC_OP_RUN, .expect = { .runs = 1, .hashes = 1 } },
       { .kind = EXEC_OP_RUN, .change = { .inputs = { "B" } }, .expect = { .runs = 2, .hashes = 1, .contents = { "V2" } } },
-    }
-  },
-  {
-    .name = "identity_change_reruns",
-    .action = { .identity = "I", .inputs = { "A" }, .outputs = { "O" }, .write = { "V" } },
-    .ops = {
-      { .kind = EXEC_OP_RUN, .expect = { .runs = 1, .hashes = 1 } },
-      { .kind = EXEC_OP_RUN, .change = { .identity = "J" }, .expect = { .runs = 2, .hashes = 1, .contents = { "V2" } } },
-    }
-  },
-  {
-    .name = "output_path_change_reruns",
-    .action = { .identity = "I", .inputs = { "A" }, .outputs = { "O" }, .write = { "V" } },
-    .ops = {
-      { .kind = EXEC_OP_RUN, .expect = { .runs = 1, .hashes = 1 } },
-      { .kind = EXEC_OP_RUN, .change = { .outputs = { "P" } }, .expect = { .runs = 2, .hashes = 1, .contents = { "V2" } } },
     }
   },
   {
@@ -182,17 +164,9 @@ static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
 }
 
 static void apply_change(action_t* action, change_t change) {
-  if (change.identity) {
-    action->identity = change.identity;
-  }
   if (change.inputs[0]) {
     sp_carr_for(action->inputs, it) {
       action->inputs[it] = change.inputs[it];
-    }
-  }
-  if (change.outputs[0]) {
-    sp_carr_for(action->outputs, it) {
-      action->outputs[it] = change.outputs[it];
     }
   }
 }

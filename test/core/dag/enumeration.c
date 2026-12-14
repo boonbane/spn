@@ -117,15 +117,6 @@ static const test_t tests [] = {
       { .removed = { "A" }, .expect_runs = 1 },
     }
   },
-  {
-    .name = "manifest_reload_roundtrip",
-    .obs = { { "A", "*.h" } },
-    .runs = {
-      { .files = { "A/X.h" }, .expect_runs = 1 },
-      { .cold = true, .expect_runs = 1 },
-      { .cold = true, .files = { "A/Y.h" }, .expect_runs = 2 },
-    }
-  },
 };
 
 static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {

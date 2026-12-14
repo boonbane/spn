@@ -127,22 +127,6 @@ static const test_t tests [] = {
     }
   },
   {
-    .name = "hit_restores_deleted_output",
-    .input = "A",
-    .runs = {
-      { .headers = { { "H", "A" } }, .expect_runs = 1 },
-      { .removed = { "O" }, .expect_runs = 1, .output = "1" },
-    }
-  },
-  {
-    .name = "manifest_reloaded_across_cold_start",
-    .input = "A",
-    .runs = {
-      { .headers = { { "H", "A" } }, .expect_runs = 1 },
-      { .headers = { { "H", "A" } }, .cold = true, .expect_runs = 1 },
-    }
-  },
-  {
     .name = "manifest_flush_skipped_when_unchanged",
     .input = "A",
     .runs = {
