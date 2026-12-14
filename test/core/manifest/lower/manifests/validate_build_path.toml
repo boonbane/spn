@@ -9,7 +9,7 @@ include = [{ from = "build/*.h" }]
 [[lib]]
 name = "B"
 kinds = ["shared"]
-source = ['build\b.c', "builder/b.c", { path = "build/b.c", tree = "work" }]
+source = ['build\b.c', "builder/b.c", { path = "build/b.c", node = "N" }]
 linker_script = ["build/b.ld"]
 embed = [{ path = "build/b.bin", dest = "b.bin" }]
 

@@ -7,4 +7,4 @@ name = "U"
 source = ["main.c"]
 
 [stage]
-copy = [{ from = "G.txt", to = "gen/G.txt" }]
+copy = [{ node = "gen", from = "G.txt", to = "gen/G.txt" }]

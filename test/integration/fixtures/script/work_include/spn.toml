@@ -11,4 +11,4 @@ source = ["tools/build.c"]
 [[bin]]
 name = "A"
 source = ["main.c"]
-include = [{ path = "I", tree = "work" }]
+include = [{ path = "I", node = "G" }]

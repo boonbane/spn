@@ -181,6 +181,7 @@ add_executable(core
   unit/lower.c
   unit/lower_stage_rows.c
   unit/lower_stdinc.c
+  unit/nodes.c
   unit/objects.c
   unit/paths.c
   unit/staged.c

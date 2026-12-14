@@ -1,0 +1,17 @@
+[package]
+name = "A"
+version = "1.0.0"
+
+[package.build]
+source = [{ path = "C.c", node = "N" }]
+include = [{ path = "I", node = "N" }]
+
+[package.configure]
+source = [{ path = "C.c", node = "N" }]
+include = [{ path = "I", node = "N" }]
+
+[[lib]]
+name = "B"
+kinds = ["shared"]
+source = ["D.c"]
+linker_script = [{ path = "L.ld", node = "N" }]

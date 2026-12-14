@@ -17,5 +17,5 @@ source = [
   "src/*.c*",
   "src/*.{c,cpp}",
   "src/**/*.cc",
-  { path = "gen/b.inc", tree = "work" },
+  { path = "gen/b.inc", node = "N" },
 ]

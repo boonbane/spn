@@ -15,4 +15,4 @@ include = [{ from = "kit.h" }]
 name = "kit"
 kinds = ["static"]
 source = ["kit.c"]
-include = [{ path = ".", tree = "work" }]
+include = [{ path = ".", node = "gen" }]

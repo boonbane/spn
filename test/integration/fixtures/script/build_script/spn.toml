@@ -15,4 +15,4 @@ probe = { path = "vendor/probe" }
 [[bin]]
 name = "build_script"
 source = ["main.c"]
-include = [{ path = ".", tree = "work" }]
+include = [{ path = ".", node = "gen_version" }]

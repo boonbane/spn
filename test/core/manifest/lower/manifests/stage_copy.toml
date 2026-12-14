@@ -4,6 +4,6 @@ version = "0.0.1"
 
 [stage]
 copy = [
-  { from = "G.txt", to = "gen/G.txt" },
-  { from = "D", to = "share/D" },
+  { node = "N", from = "G.txt", to = "gen/G.txt" },
+  { node = "M", from = "D", to = "share/D" },
 ]

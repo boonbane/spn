@@ -1,7 +1,7 @@
 [package]
 name = "D"
 version = "0.0.1"
-include = [{ path = ".", tree = "work" }]
+include = [{ path = ".", node = "A" }, { path = ".", node = "L" }, { path = ".", node = "R" }, { path = ".", node = "F" }]
 
 [package.configure]
 source = ["tools/configure.c"]

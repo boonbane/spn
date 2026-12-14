@@ -10,4 +10,4 @@ source = ["spn.c"]
 
 [[bin]]
 name = "main"
-source = ["main.c", { path = "generated/fibonacci.c", tree = "work" }]
+source = ["main.c", { path = "generated/fibonacci.c", node = "generate" }]

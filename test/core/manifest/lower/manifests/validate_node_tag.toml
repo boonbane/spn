@@ -1,0 +1,10 @@
+[package]
+name = "A"
+version = "1.0.0"
+include = [{ path = "I", node = "." }]
+
+[[bin]]
+name = "B"
+source = [{ path = "C.c", node = "a/b" }, { path = "D.c", node = ".." }]
+include = [{ path = "I", node = 'a\b' }]
+embed = [{ path = "E.txt", node = "a/b" }]
