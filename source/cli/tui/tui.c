@@ -1820,6 +1820,15 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
           );
           break;
         }
+        case SPN_ERR_NODE_UNKNOWN: {
+          sp_tty_fmt(
+            &w,
+            "{.cyan} names the node {.yellow} in its manifest, but its configure script adds no node with that tag",
+            sp_fmt_str(event->err.node_unknown.pkg),
+            sp_fmt_str(event->err.node_unknown.node)
+          );
+          break;
+        }
         case SPN_ERR_TARGET_NO_SOURCES: {
           sp_tty_fmt(
             &w,

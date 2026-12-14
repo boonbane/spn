@@ -151,6 +151,7 @@
     "target_prebuilts": { "ref": "target_source" },
     "target_stub_required": { "ref": "target_source" },
     "target_host_deps": { "ref": "host_deps" },
+    "node_unknown": { "ref": "node_unknown" },
     "script_missing": { "ref": "script" },
     "script_failed": { "ref": "script" },
     "triple_invalid": { "ref": "triple_parse" },
@@ -568,6 +569,12 @@
         "pkg": { "type": "string" },
         "name": { "type": "string" },
         "source": { "type": "string" }
+      }
+    },
+    "node_unknown": {
+      "properties": {
+        "pkg": { "type": "string" },
+        "node": { "type": "string" }
       }
     },
     "target_no_sources": {

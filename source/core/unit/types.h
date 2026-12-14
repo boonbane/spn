@@ -111,6 +111,7 @@ typedef struct {
   spn_lang_t lang;
   sp_str_t name;
   spn_path_t file;
+  spn_user_node_t* node;
   spn_cc_compile_plan_t plan;
 } spn_compile_unit_t;
 
