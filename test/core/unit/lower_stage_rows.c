@@ -58,15 +58,16 @@ sp_test_each(unit_lower_stage_rows, closure, test_t, tests, .setup = spn_test_ct
     const row_t* expect = &it->expect[st];
     const spn_dag_stage_t* stage = &b->stages.profile[st];
     spn_dag_artifact_t artifact = spn_dag_find_artifact(b->graph, stage->artifact);
+    spn_dag_id_t producer = b->graph->producers[stage->artifact.index];
     sp_test_kv_c(t, "to", expect->to);
     sp_expect_str_eq_c(t, stage->key, expect->key);
     sp_expect_str_eq_c(t, stage->to.sub, expect->to);
     if (expect->file) {
-      sp_expect(t, !artifact.producer.occupied);
+      sp_expect(t, !producer.occupied);
       sp_expect(t, spn_path_equal(artifact.path, units_toolchain_file(u, expect->file)));
     }
     else {
-      sp_expect(t, artifact.producer.occupied);
+      sp_expect(t, producer.occupied);
       sp_expect_str_eq_c(t, artifact.name, expect->output);
     }
   }

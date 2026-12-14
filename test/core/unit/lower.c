@@ -348,7 +348,7 @@ static si_da(lowered_t) lower_graph(sp_mem_t mem, const spn_dag_t* g) {
   si_da_for(g->actions, it) {
     const spn_dag_action_t* action = &g->actions[it];
     if (classify(action->execute) == NODE_RSP) {
-      sp_ht_insert(rsps, action->produces[0], (u8)true);
+      sp_ht_insert(rsps, g->produces[it][0], (u8)true);
     }
   }
 
@@ -360,14 +360,14 @@ static si_da(lowered_t) lower_graph(sp_mem_t mem, const spn_dag_t* g) {
       continue;
     }
     lowered_t row = { .kind = kind };
-    si_da_for(action->consumes, ct) {
-      if (sp_ht_getp(rsps, action->consumes[ct])) {
+    si_da_for_value(g->consumes[it], consumed) {
+      if (sp_ht_getp(rsps, consumed)) {
         continue;
       }
-      si_da_push(mem, row.consumes, label(g, action->consumes[ct]));
+      si_da_push(mem, row.consumes, label(g, consumed));
     }
-    push_labels(mem, g, &row.orders, action->orders);
-    push_labels(mem, g, &row.produces, action->produces);
+    push_labels(mem, g, &row.orders, g->orders[it]);
+    push_labels(mem, g, &row.produces, g->produces[it]);
     si_da_push(mem, lowered, row);
   }
   return lowered;

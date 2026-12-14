@@ -228,14 +228,13 @@ static sp_err_t run_action(sp_test_t* t, env_t* env, const action_t* spec, const
 
   if (op->unavailable[0]) {
     spn_dag_action_output_t outputs [DAG_TEST_MAX_OUTPUTS] = sp_zero;
-    spn_dag_action_t a = spn_dag_find_action(g, action);
     u32 count = 0;
     sp_carr_for(op->unavailable, it) {
       if (!op->unavailable[it]) {
         break;
       }
       outputs[it] = (spn_dag_action_output_t) {
-        .name = spn_dag_find_artifact(g, a.produces[it]).name,
+        .name = spn_dag_find_artifact(g, g->produces[action.index][it]).name,
         .digest = dag_test_digest(op->unavailable[it])
       };
       count++;
@@ -265,8 +264,7 @@ static sp_err_t run_action(sp_test_t* t, env_t* env, const action_t* spec, const
       return err;
     }
 
-    spn_dag_action_t a = spn_dag_find_action(g, action);
-    spn_dag_digest_t digest = spn_dag_run_artifact(&env->dag.run, a.produces[it]).digest;
+    spn_dag_digest_t digest = spn_dag_run_artifact(&env->dag.run, g->produces[action.index][it]).digest;
     sp_must(t, spn_dag_digest_valid(digest));
     sp_expect(t, spn_dag_digest_equal(digest, dag_test_digest(op->expect.contents[it])));
   }

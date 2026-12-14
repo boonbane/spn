@@ -493,9 +493,9 @@ void si_dag_add_warm(const si_dag_ctx_t* c, s64 delta) {
   progress_wake(run);
 }
 
-static spn_dag_diag_t execute(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_action_t* action, output_t* outputs, spn_dag_digest_t weak, spn_path_t staging) {
+static spn_dag_diag_t execute(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_action_t* action, si_da(spn_dag_id_t) consumes, si_da(spn_dag_id_t) produces, output_t* outputs, spn_dag_digest_t weak, spn_path_t staging) {
   const spn_path_roots_t* roots = run->g->roots;
-  u64 count = si_da_size(action->produces);
+  u64 count = si_da_size(produces);
 
   sp_for(it, count) {
     outputs[it].staged = spn_path_join(mem, staging, outputs[it].artifact.name);
@@ -508,8 +508,8 @@ static spn_dag_diag_t execute(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_ac
   spn_dag_obs_set_t obs = { .table = run->discovery };
   si_dag_ctx_t c = {
     .handle = &handle,
-    .consumes = action->consumes,
-    .produces = action->produces,
+    .consumes = consumes,
+    .produces = produces,
     .roots = roots,
     .scratch = staging,
     .obs = action->kind == SPN_DAG_ACTION_DISCOVERED ? &obs : SP_NULLPTR,
@@ -608,7 +608,7 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
         break;
       }
       case SPN_DAG_ARTIFACT_KIND_FILE: {
-        if (artifact->producer.occupied) {
+        if (g->producers[i].occupied) {
           break;
         }
         settled.location = artifact->path;
@@ -633,21 +633,21 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
   sp_atomic_u64_store(&run->progress.warm, 0, SP_ATOMIC_SEQ_CST);
   progress_wake(run);
 
-  si_da_for_ptr(g->actions, action) {
+  si_da_for(g->actions, i) {
     u32 pending = 0;
-    si_da_for_value(action->consumes, consumed) {
-      if (spn_dag_find_artifact(g, consumed).producer.occupied) {
+    si_da_for_value(g->consumes[i], consumed) {
+      if (g->producers[consumed.index].occupied) {
         pending++;
       }
     }
-    si_da_for_value(action->orders, ordered) {
-      if (spn_dag_find_artifact(g, ordered).producer.occupied) {
+    si_da_for_value(g->orders[i], ordered) {
+      if (g->producers[ordered.index].occupied) {
         pending++;
       }
     }
     si_da_push(mem, state->pending, pending);
     if (!pending) {
-      si_da_push(mem, state->ready, action->id);
+      si_da_push(mem, state->ready, g->actions[i].id);
     }
   }
 
@@ -708,11 +708,13 @@ spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
 
   sp_mutex_lock(&run->mutex);
   spn_dag_action_t action = spn_dag_find_action(run->g, id);
+  si_da(spn_dag_id_t) consumes = run->g->consumes[id.index];
+  si_da(spn_dag_id_t) produces = run->g->produces[id.index];
   spn_dag_digest_t weak = spn_dag_weak_key(run->g, run->artifacts, id);
-  u64 count = si_da_size(action.produces);
+  u64 count = si_da_size(produces);
   output_t* outputs = sp_alloc_n(s.mem, output_t, count);
   sp_for(it, count) {
-    outputs[it].artifact = spn_dag_find_artifact(run->g, action.produces[it]);
+    outputs[it].artifact = spn_dag_find_artifact(run->g, produces[it]);
   }
   spn_path_t scratch = run->state->scratch;
   sp_mutex_unlock(&run->mutex);
@@ -769,7 +771,7 @@ spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
     sp_path_t dir = spn_path_at(run->g->roots, staging);
     diag = sp_fs_create_dir_at(dir)
       ? (spn_dag_diag_t) { .err = SPN_ERR_DAG_SCRATCH }
-      : execute(s.mem, run, &action, outputs, weak, staging);
+      : execute(s.mem, run, &action, consumes, produces, outputs, weak, staging);
     diag.action = id;
     sp_fs_remove_dir_at(dir);
   }
@@ -806,8 +808,7 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id, spn_dag_diag_t di
   sp_atomic_s32_add(&run->progress.completed, 1, SP_ATOMIC_SEQ_CST);
   progress_wake(run);
 
-  spn_dag_action_t action = spn_dag_find_action(run->g, id);
-  si_da_for_value(action.produces, produced) {
+  si_da_for_value(run->g->produces[id.index], produced) {
     si_da_for_value(run->g->consumers[produced.index], consumer) {
       if (!--state->pending[consumer.index]) {
         si_da_push(state->mem, state->ready, consumer);

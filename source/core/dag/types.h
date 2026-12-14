@@ -98,7 +98,6 @@ typedef struct {
   sp_str_t name;
   spn_path_t path;
   spn_dag_digest_t digest;
-  spn_dag_id_t producer;
 } spn_dag_artifact_t;
 
 typedef enum {
@@ -113,9 +112,6 @@ struct spn_dag_action_t {
   spn_dag_digest_t identity;
   si_dag_fn_t execute;
   void* user_data;
-  si_da(spn_dag_id_t) consumes;
-  si_da(spn_dag_id_t) orders;
-  si_da(spn_dag_id_t) produces;
 };
 
 typedef struct {
@@ -131,8 +127,12 @@ struct spn_dag_t {
   sp_mem_t mem;
   const spn_path_roots_t* roots;
   si_da(spn_dag_artifact_t) artifacts;
+  si_da(spn_dag_id_t) producers;
   si_da(si_da(spn_dag_id_t)) consumers;
   si_da(spn_dag_action_t) actions;
+  si_da(si_da(spn_dag_id_t)) consumes;
+  si_da(si_da(spn_dag_id_t)) orders;
+  si_da(si_da(spn_dag_id_t)) produces;
   sp_ht(spn_path_t, spn_dag_id_t) paths;
 };
 
