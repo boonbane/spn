@@ -103,7 +103,7 @@ spn_err_t spn_path_check_relative(sp_str_t path) {
   return SPN_OK;
 }
 
-bool spn_path_segment(sp_str_t name) {
+bool si_path_segment(sp_str_t name) {
   return !sp_str_empty(name) && !sp_str_contains(name, sp_str_lit("/")) && !spn_path_check_relative(name);
 }
 

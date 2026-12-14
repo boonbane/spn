@@ -22,6 +22,6 @@ static const segment_test_t segment_tests [] = {
 };
 
 sp_test_each(paths_segment, check, segment_test_t, segment_tests) {
-  sp_expect_eq(t, spn_path_segment(sp_cstr_as_str(it->path)), it->segment);
+  sp_expect_eq(t, si_path_segment(sp_cstr_as_str(it->path)), it->segment);
   return SP_OK;
 }

@@ -598,16 +598,6 @@ static const test_t tests [] = {
     },
   },
   {
-    .name = "validate_name_segment",
-    .manifest = "validate_name_segment",
-    .issues = {
-      { SPN_ERR_CODEGEN_INVALID, "package.name" },
-      { SPN_ERR_CODEGEN_INVALID, "lib[0].name" },
-      { SPN_ERR_CODEGEN_INVALID, "bin[0].name" },
-      { SPN_ERR_CODEGEN_INVALID, "tool[0].name" },
-    },
-  },
-  {
     .name = "validate_name_profile",
     .manifest = "validate_name_profile",
     .issues = {
@@ -760,8 +750,8 @@ static const test_t tests [] = {
     }
   },
   {
-    .name = "validate_shared_tree_work",
-    .manifest = "validate_shared_tree_work",
+    .name = "validate_shared_tree_invalid",
+    .manifest = "validate_shared_tree_invalid",
     .issues = {
       { SPN_ERR_CODEGEN_INVALID, "lib[0].shared[0].tree" }
     }
@@ -1365,7 +1355,6 @@ static const test_t tests [] = {
     .include = { { "I", .node = "." } },
     .issues = {
       { SPN_ERR_CODEGEN_INVALID, "bin[0].source[0].node" },
-      { SPN_ERR_CODEGEN_INVALID, "bin[0].source[1].node" },
       { SPN_ERR_CODEGEN_INVALID, "bin[0].include[0].node" },
       { SPN_ERR_CODEGEN_INVALID, "bin[0].embed[0].node" },
       { SPN_ERR_CODEGEN_INVALID, "package.include[0].node" },

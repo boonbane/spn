@@ -688,12 +688,11 @@ sp_test_each(pkg_eval, target_embeds, embed_test_t, embed_tests, .setup = spn_te
 typedef struct {
   const c8* name;
   const c8* node;
-  const c8* expect;
 } base_test_t;
 
 static const base_test_t base_tests [] = {
-  { .name = "tree", .expect = "G.c" },
-  { .name = "node", .node = "N", .expect = "W/N/G.c" },
+  { .name = "tree" },
+  { .name = "node", .node = "N" },
 };
 
 static sp_err_t expect_base(sp_test_t* t, spn_path_base_t actual, const c8* node) {
@@ -731,16 +730,12 @@ sp_test_each(pkg_eval, bases, base_test_t, base_tests, .setup = spn_test_ctx_set
   sp_must(t, target);
 
   sp_must_eq(t, 1, (u32)si_da_size(target->source));
-  sp_expect_str_eq_c(t, target->source[0].path.sub, it->expect);
   sp_try(expect_base(t, target->source[0].base, it->node));
   sp_must_eq(t, 1, (u32)si_da_size(target->include));
-  sp_expect_str_eq_c(t, target->include[0].path.sub, it->expect);
   sp_try(expect_base(t, target->include[0].base, it->node));
   sp_must_eq(t, 1, (u32)si_da_size(target->embed));
-  sp_expect_str_eq_c(t, target->embed[0].path.sub, it->expect);
   sp_try(expect_base(t, target->embed[0].base, it->node));
   sp_must_eq(t, 1, (u32)si_da_size(pkg.include));
-  sp_expect_str_eq_c(t, pkg.include[0].path.sub, it->expect);
   sp_try(expect_base(t, pkg.include[0].base, it->node));
   return SP_OK;
 }

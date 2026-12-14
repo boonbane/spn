@@ -73,7 +73,6 @@ static si_da(spn_publish_t) eval_publish(eval_ctx_t* ctx, si_da(spn_gated_publis
       .source = {
         .kind = entry->source.kind,
         .path = si_tree_path(ctx->mem, ctx->roots, ctx->trees, entry->source.base, entry->source.path),
-        .base = entry->source.base,
       },
       .dest = entry->dest,
     }));

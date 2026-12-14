@@ -5,6 +5,9 @@ version = "0.0.1"
 [package.configure]
 source = ["tools/configure.c"]
 
+[package.build]
+source = ["tools/build.c"]
+
 [[bin]]
 name = "U"
 source = ["main.c"]

@@ -546,6 +546,7 @@ static const command_test_t failures [] = {
   { .name = "propagated_error", .project = "test/integration/fixtures/script/propagated_error", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_NODE_NO_SCRIPT } },
   { .name = "missing_node_fn", .project = "test/integration/fixtures/script/missing_node_fn", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_WASM_EXPORT_NOT_FOUND } },
   { .name = "unknown_node", .project = "test/integration/fixtures/script/unknown_node", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_NODE_UNKNOWN } },
+  { .name = "missing_embed", .project = "test/integration/fixtures/script/missing_embed", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_DAG_MISSING_INPUT } },
 };
 
 sp_test_each(script, failure, command_test_t, failures) {

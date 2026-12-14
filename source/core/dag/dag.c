@@ -121,7 +121,7 @@ spn_err_t spn_dag_action_add_output(spn_dag_t* g, spn_dag_action_id_t action_id,
   if (sp_str_empty(artifact.name)) {
     artifact.name = sp_fs_get_name(artifact.path.sub);
   }
-  if (!spn_path_segment(artifact.name)) {
+  if (!si_path_segment(artifact.name)) {
     return SPN_ERR_DAG_OUTPUT_NAME;
   }
   si_da_for_value(g->actions.produces[action_id.index], produced) {

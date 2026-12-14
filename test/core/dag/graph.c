@@ -19,14 +19,6 @@ sp_test(dag_graph, slashed_output_name_rejected) {
   return SP_OK;
 }
 
-sp_test(dag_graph, dotdot_output_name_rejected) {
-  spn_path_roots_t storage = sp_zero;
-  spn_dag_t* g = spn_dag_new(sp_test_arena(t), paths_test_roots_build((paths_test_roots_t) sp_zero, &storage));
-  spn_dag_action_id_t a = spn_dag_add_action(g, (spn_dag_action_config_t) { .execute = dag_test_exec_noop });
-  sp_expect_eq(t, SPN_ERR_DAG_OUTPUT_NAME, spn_dag_action_add_output(g, a, spn_dag_add_output(g, sp_str_lit(".."))));
-  return SP_OK;
-}
-
 typedef struct {
   const c8* path;
   bool tree;

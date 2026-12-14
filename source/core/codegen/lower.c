@@ -59,7 +59,7 @@ typedef struct {
 typedef si_om(sp_intern_id_t, settings_t) configs_t;
 
 static void validate_name(spn_toml_loader_t* ctx, sp_str_t key, sp_str_t name) {
-  if (!spn_path_segment(name)) {
+  if (!si_path_segment(name)) {
     spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, sp_str_to_cstr(ctx->mem, key));
   }
 }
@@ -1431,7 +1431,7 @@ static void validate_node(spn_toml_loader_t* ctx, bool tree, sp_str_t node) {
   if (tree) {
     spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "tree");
   }
-  if (!spn_path_segment(node)) {
+  if (!si_path_segment(node)) {
     spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "node");
   }
 }

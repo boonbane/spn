@@ -15,7 +15,7 @@
 
 spn_node_t* spn_add_node(spn_config_t* config, const c8* tag) {
   spn_pkg_unit_t* unit = spn_api_unit(config);
-  if (!spn_path_segment(sp_cstr_as_str(tag))) {
+  if (!si_path_segment(sp_cstr_as_str(tag))) {
     return SP_NULLPTR;
   }
 

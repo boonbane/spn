@@ -4,4 +4,4 @@ version = "1.0.0"
 
 [[lib]]
 name = "B"
-shared = [{ path = "libB.so", tree = "work" }]
+shared = [{ path = "libB.so", tree = "spum" }]

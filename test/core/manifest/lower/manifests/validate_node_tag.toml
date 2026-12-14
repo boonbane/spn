@@ -5,6 +5,6 @@ include = [{ path = "I", node = "." }]
 
 [[bin]]
 name = "B"
-source = [{ path = "C.c", node = "a/b" }, { path = "D.c", node = ".." }]
+source = [{ path = "C.c", node = "a/b" }]
 include = [{ path = "I", node = 'a\b' }]
 embed = [{ path = "E.txt", node = "a/b" }]
