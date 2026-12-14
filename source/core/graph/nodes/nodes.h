@@ -54,6 +54,7 @@ typedef struct {
 typedef struct {
   const spn_cc_compile_plan_t* plan;
   spn_path_t source;
+  spn_user_node_t* node;
   spn_event_subject_t subject;
   si_staged_t staged;
   spn_dag_artifact_id_t libc;

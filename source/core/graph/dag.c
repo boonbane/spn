@@ -203,7 +203,8 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     spn_try(spn_dag_action_add_output(g, embed.action, embed.header));
     si_da_for(unit->embeds, it) {
       spn_embed_unit_t* entry = &unit->embeds[it];
-      if (entry->kind == SPN_EMBED_FILE) {
+      // What a node writes does not exist until it has run, so it is no file input: the embed records it as a row
+      if (entry->kind == SPN_EMBED_FILE && !entry->node) {
         spn_dag_action_add_input(g, embed.action, spn_dag_add_file(g, entry->path));
       }
     }
@@ -215,6 +216,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     *ctx = (si_compile_t) {
       .plan = &object->plan,
       .source = object->file,
+      .node = object->node,
       .subject = target_unit_subject(unit),
       .staged = b->session->staged,
       .libc = libc,
@@ -226,7 +228,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     };
     switch (object->plan.depfile) {
       case SPN_CC_DEPFILE_NONE: {
-        config.kind = SPN_DAG_ACTION_STATIC;
+        config.kind = object->node ? SPN_DAG_ACTION_DISCOVERED : SPN_DAG_ACTION_STATIC;
         config.execute = si_on_compile;
         break;
       }
@@ -238,7 +240,10 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
       }
     }
     spn_dag_action_id_t action = spn_dag_add_action(g, config);
-    spn_dag_action_add_input(g, action, spn_dag_add_file(g, object->file));
+    // Same for a source: the compile records it as a row
+    if (!object->node) {
+      spn_dag_action_add_input(g, action, spn_dag_add_file(g, object->file));
+    }
     if (libc.occupied) {
       spn_dag_action_add_input(g, action, libc);
     }
