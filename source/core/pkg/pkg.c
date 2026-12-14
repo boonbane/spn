@@ -140,12 +140,10 @@ si_pkg_t si_evaluate_package(sp_mem_t mem, const si_pkg_info_t* manifest, const 
   si_da_for_value(pkg.publish.requires, require) {
     si_da_push(mem, pkg.requires, require);
   }
-  si_om_for(manifest->targets, it) {
-    const si_target_info_t* decl = si_om_at(manifest->targets, it);
+  si_om_for_each(manifest->targets, decl) {
     si_om_insert(mem, pkg.targets, decl->id, eval_target(&ctx, decl));
   }
-  si_om_for(manifest->options, it) {
-    spn_option_info_t* option = si_om_at(manifest->options, it);
+  si_om_for_each(manifest->options, option) {
     if (sp_str_empty(option->define)) {
       continue;
     }

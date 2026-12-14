@@ -21,7 +21,6 @@ void spn_git_cache_init(spn_git_cache_t* cache, sp_mem_t mem, sp_intern_t* inter
   };
 
   sp_str_ht_init(mem, cache->db.entries);
-  sp_str_om_init(cache->checkouts.entries);
 
   sp_fs_create_dir_at(spn_path_at(roots, cache->db.dir));
 }
@@ -216,7 +215,7 @@ spn_git_checkout_t* spn_git_cache_checkout(spn_git_cache_t* cache, spn_git_check
   sp_mem_arena_marker_t scratch = sp_mem_begin_scratch();
 
   sp_str_t key = spn_git_checkout_key(scratch.mem, id);
-  spn_git_checkout_t*** existing = sp_str_om_getp(cache->checkouts.entries, key);
+  spn_git_checkout_t*** existing = si_str_om_getp(cache->checkouts.entries, key);
   spn_git_checkout_t* entry = existing ? **existing : SP_NULLPTR;
   if (!entry) {
     sp_str_t owned = sp_str_copy(cache->mem, key);
@@ -225,7 +224,7 @@ spn_git_checkout_t* spn_git_cache_checkout(spn_git_cache_t* cache, spn_git_check
     entry->path = spn_path_join(cache->mem, cache->checkouts.dir, owned);
     sp_sys_file_meta_t meta = sp_zero;
     entry->fetched = sp_fs_get_link_metadata_at(spn_path_at(cache->roots, entry->path), &meta) || meta.kind != SP_FS_KIND_DIR;
-    sp_str_om_insert(cache->checkouts.entries, owned, entry);
+    si_str_om_insert(cache->mem, cache->checkouts.entries, owned, entry);
   }
 
   sp_mem_end_scratch(scratch);

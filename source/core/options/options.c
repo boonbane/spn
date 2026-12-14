@@ -85,9 +85,7 @@ void si_options_merge(
   spn_when_env_init(mem, &env);
   spn_when_env_set_facts(&env, facts);
 
-  si_om_for(subject.options, it) {
-    spn_option_info_t* option = si_om_at(subject.options, it);
-
+  si_om_for_each(subject.options, option) {
     spn_option_value_t fallback = sp_zero;
     if (!defaults_declined) {
       fallback = spn_option_resolve(option, &env);

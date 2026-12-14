@@ -306,8 +306,8 @@ spn_err_t spn_ctx_open(spn_ctx_t* ctx, spn_open_request_t request) {
   }
 
   if (ctx->project) {
-    si_om_for(ctx->project->toolchains, it) {
-      spn_toolchain_catalog_add(&ctx->catalog, *si_om_at(ctx->project->toolchains, it));
+    si_om_for_each(ctx->project->toolchains, toolchain) {
+      spn_toolchain_catalog_add(&ctx->catalog, *toolchain);
     }
   }
 

@@ -33,7 +33,7 @@ static void add_object(spn_units_t* u, spn_target_unit_t* target, spn_path_t fil
     .target = target->id,
     .source = { .root = file.root, .sub = sp_intern(u->ctx->intern, file.sub).id },
   };
-  if (sp_om_has(u->objects, id)) {
+  if (si_om_has(u->objects, id)) {
     return;
   }
 
@@ -41,14 +41,14 @@ static void add_object(spn_units_t* u, spn_target_unit_t* target, spn_path_t fil
   sp_str_t prefix = rel.tree == SPN_TREE_NONE ? spn_path_root_label(file.root) : spn_tree_to_str(rel.tree);
   sp_str_t extension = spn_cc_object_extension(target->pkg->build->toolchain->cc.driver);
   sp_str_t name = sp_fmt(u->mem, "{}/{}.{}", sp_fmt_str(prefix), sp_fmt_str(rel.sub), sp_fmt_str(extension)).value;
-  sp_om_insert(u->objects, id, ((spn_compile_unit_t) {
+  si_om_insert(u->mem, u->objects, id, ((spn_compile_unit_t) {
     .id = id,
     .target = target,
     .lang = lang,
     .name = name,
     .file = { .root = file.root, .sub = sp_intern_find(u->ctx->intern, id.source.sub) },
   }));
-  si_da_push(u->mem, target->objects, sp_om_back(u->objects));
+  si_da_push(u->mem, target->objects, si_om_back(u->objects));
 }
 
 static spn_os_version_t max_os_version(spn_os_version_t current, spn_os_version_t candidate) {
@@ -433,12 +433,11 @@ static spn_path_t staged_path(sp_mem_t mem, spn_target_unit_t* unit) {
 static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root, si_da(spn_target_unit_t*) roots, spn_build_plan_t* plan) {
   *plan = sp_zero_s(spn_build_plan_t);
 
-  sp_om_for(u->scripts, pt) {
-    si_da_push(u->mem, plan->pkgs, sp_om_at(u->scripts, pt));
+  si_om_for_each(u->scripts, pkg) {
+    si_da_push(u->mem, plan->pkgs, pkg);
   }
 
-  sp_om_for(u->packages, pt) {
-    spn_pkg_unit_t* pkg = sp_om_at(u->packages, pt);
+  si_om_for_each(u->packages, pkg) {
     si_da_push(u->mem, plan->pkgs, pkg);
     spn_publish_plan_t publish = { .pkg = pkg };
     si_da_for_value(pkg->pkg.publish.entries, entry) {
@@ -457,8 +456,7 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
     }
   }
 
-  sp_om_for(u->targets, tt) {
-    spn_target_unit_t* target = sp_om_at(u->targets, tt);
+  si_om_for_each(u->targets, target) {
     si_da_push(u->mem, plan->targets, target);
     if (target->target->info->kind == SPN_TARGET_KIND_CONFIGURE_METAPROGRAM) {
       si_da_for_value(target->target->source, source) {

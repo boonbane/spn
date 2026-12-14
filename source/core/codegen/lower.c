@@ -622,8 +622,8 @@ static void lower_targets(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, c
   sp_carr_for(collections->items, ct) {
     const collection_t* collection = &collections->items[ct];
     spn_toml_loader_push_key(ctx, collection->key);
-    sp_om_for(collection->targets, it) {
-      const spn_cg_target_t* entry = sp_str_om_at(collection->targets, it);
+    si_om_for(collection->targets, it) {
+      const spn_cg_target_t* entry = si_str_om_at(collection->targets, it);
       si_target_info_t* target = SP_NULLPTR;
       if (add_target(ctx->mem, out, entry->name, collection->kind, &target)) {
         spn_toml_loader_push_index(ctx, it);
@@ -1254,8 +1254,8 @@ static void validate_whens(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
   sp_carr_for(collections->items, ct) {
     const collection_t* collection = &collections->items[ct];
     spn_toml_loader_push_key(ctx, collection->key);
-    sp_om_for(collection->targets, it) {
-      const spn_cg_target_t* target = sp_str_om_at(collection->targets, it);
+    si_om_for(collection->targets, it) {
+      const spn_cg_target_t* target = si_str_om_at(collection->targets, it);
       cg_settings_t settings = target_settings(target);
       spn_toml_loader_push_index(ctx, it);
       validate_settings_whens(ctx, &settings, out);
@@ -1395,8 +1395,8 @@ static void validate_lib_only(spn_toml_loader_t* ctx, const collections_t* colle
       continue;
     }
     spn_toml_loader_push_key(ctx, collection->key);
-    sp_om_for(collection->targets, it) {
-      const spn_cg_target_t* target = sp_str_om_at(collection->targets, it);
+    si_om_for(collection->targets, it) {
+      const spn_cg_target_t* target = si_str_om_at(collection->targets, it);
       spn_toml_loader_push_index(ctx, it);
       if (!sp_opt_is_null(target->link)) {
         spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "link");
@@ -1480,8 +1480,8 @@ static void validate_trees(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
   sp_carr_for(collections->items, ct) {
     const collection_t* collection = &collections->items[ct];
     spn_toml_loader_push_key(ctx, collection->key);
-    sp_om_for(collection->targets, it) {
-      const spn_cg_target_t* target = sp_str_om_at(collection->targets, it);
+    si_om_for(collection->targets, it) {
+      const spn_cg_target_t* target = si_str_om_at(collection->targets, it);
       cg_settings_t settings = target_settings(target);
       spn_toml_loader_push_index(ctx, it);
       validate_settings_trees(ctx, &settings);
@@ -1531,8 +1531,8 @@ static void validate_platform(spn_toml_loader_t* ctx, const collections_t* colle
   sp_carr_for(collections->items, ct) {
     const collection_t* collection = &collections->items[ct];
     spn_toml_loader_push_key(ctx, collection->key);
-    sp_om_for(collection->targets, it) {
-      const spn_cg_target_t* target = sp_str_om_at(collection->targets, it);
+    si_om_for(collection->targets, it) {
+      const spn_cg_target_t* target = si_str_om_at(collection->targets, it);
       if (!sp_opt_is_null(target->windows.subsystem) && collection->kind == SPN_TARGET_KIND_LIB) {
         spn_toml_loader_push_index(ctx, it);
         spn_toml_loader_push_key(ctx, "windows");
@@ -1566,9 +1566,9 @@ static void validate_system_deps(spn_toml_loader_t* ctx, const spn_cg_manifest_t
   sp_carr_for(collections->items, ct) {
     const collection_t* collection = &collections->items[ct];
     spn_toml_loader_push_key(ctx, collection->key);
-    sp_om_for(collection->targets, it) {
+    si_om_for(collection->targets, it) {
       spn_toml_loader_push_index(ctx, it);
-      validate_system_dep_entries(ctx, sp_str_om_at(collection->targets, it)->system_deps);
+      validate_system_dep_entries(ctx, si_str_om_at(collection->targets, it)->system_deps);
       spn_toml_loader_pop(ctx);
     }
     spn_toml_loader_pop(ctx);
@@ -1599,8 +1599,8 @@ static void validate_staged_names(spn_toml_loader_t* ctx, const spn_cg_manifest_
       continue;
     }
     spn_toml_loader_push_key(ctx, collection->key);
-    sp_om_for(collection->targets, it) {
-      const spn_cg_target_t* target = sp_str_om_at(collection->targets, it);
+    si_om_for(collection->targets, it) {
+      const spn_cg_target_t* target = si_str_om_at(collection->targets, it);
       spn_toml_loader_push_index(ctx, it);
       sp_carr_for(reserved, rt) {
         if (sp_str_equal_cstr(target->name, reserved[rt])) {
@@ -1613,9 +1613,9 @@ static void validate_staged_names(spn_toml_loader_t* ctx, const spn_cg_manifest_
   }
 
   spn_toml_loader_push_key(ctx, "tool");
-  sp_om_for(cg->tool, it) {
-    const spn_cg_target_t* tool = sp_str_om_at(cg->tool, it);
-    if (sp_str_om_has(cg->bin, tool->name)) {
+  si_om_for(cg->tool, it) {
+    const spn_cg_target_t* tool = si_str_om_at(cg->tool, it);
+    if (si_str_om_has(cg->bin, tool->name)) {
       spn_toml_loader_push_index(ctx, it);
       spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_DUPLICATE_KEY, tool->name);
       spn_toml_loader_pop(ctx);
@@ -1631,9 +1631,9 @@ static void validate_names(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
   sp_carr_for(collections->items, ct) {
     const collection_t* collection = &collections->items[ct];
     spn_toml_loader_push_key(ctx, collection->key);
-    sp_om_for(collection->targets, it) {
+    si_om_for(collection->targets, it) {
       spn_toml_loader_push_index(ctx, it);
-      validate_name(ctx, sp_str_lit("name"), sp_str_om_at(collection->targets, it)->name);
+      validate_name(ctx, sp_str_lit("name"), si_str_om_at(collection->targets, it)->name);
       spn_toml_loader_pop(ctx);
     }
     spn_toml_loader_pop(ctx);
@@ -1644,7 +1644,7 @@ static void validate_names(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
 static void validate_dep_entries(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, sp_da(spn_cg_target_dep_entry_t) entries) {
   spn_toml_loader_push_key(ctx, "deps");
   sp_da_for(entries, it) {
-    if (!sp_str_om_has(cg->lib, entries[it].lib)) {
+    if (!si_str_om_has(cg->lib, entries[it].lib)) {
       spn_toml_loader_push_index(ctx, it);
       spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_INVALID, entries[it].lib);
       spn_toml_loader_pop(ctx);
@@ -1657,9 +1657,9 @@ static void validate_target_deps(spn_toml_loader_t* ctx, const spn_cg_manifest_t
   sp_carr_for(collections->items, ct) {
     const collection_t* collection = &collections->items[ct];
     spn_toml_loader_push_key(ctx, collection->key);
-    sp_om_for(collection->targets, it) {
+    si_om_for(collection->targets, it) {
       spn_toml_loader_push_index(ctx, it);
-      validate_dep_entries(ctx, cg, sp_str_om_at(collection->targets, it)->deps);
+      validate_dep_entries(ctx, cg, si_str_om_at(collection->targets, it)->deps);
       spn_toml_loader_pop(ctx);
     }
     spn_toml_loader_pop(ctx);

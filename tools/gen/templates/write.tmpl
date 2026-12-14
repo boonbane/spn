@@ -67,8 +67,8 @@ static void {{ .self }}_write(const {{ .type }}* in, sp_io_writer_t* out) {
 {{ end }}
 {{ if .k_keyed }}
     sp_io_write_c8(out, '{');
-    sp_om_for(in->{{ .name }}, it) {
-      const {{ .type }}* entry = sp_om_at(in->{{ .name }}, it);
+    si_om_for(in->{{ .name }}, it) {
+      const {{ .type }}* entry = si_om_at(in->{{ .name }}, it);
       if (it) {
         sp_io_write_c8(out, ',');
       }

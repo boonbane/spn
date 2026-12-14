@@ -6,7 +6,7 @@
 #include "core/types.h"
 #include "external/net.h"
 #include "spn/types.h"
-#include "sp_om/sp_om.h"
+#include "ordered_map.h"
 #include "array/array.h"
 #include "pkg/types.h"
 #include "semver/types.h"

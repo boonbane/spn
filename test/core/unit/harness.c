@@ -437,7 +437,7 @@ static void add_nodes(spn_pkg_unit_t* unit, const graph_pkg_t* spec) {
 }
 
 spn_err_t units_add_package(units_t* u, const c8* pkg, spn_pkg_unit_t** unit) {
-  bool known = sp_om_has(u->units.packages, ((spn_pkg_unit_id_t) { .pkg = pkg_id(pkg), .build = u->session.builds.program->id }));
+  bool known = si_om_has(u->units.packages, ((spn_pkg_unit_id_t) { .pkg = pkg_id(pkg), .build = u->session.builds.program->id }));
   spn_try(si_add_package_unit(&u->units, u->session.builds.program, units_resolved(u, pkg), unit));
   if (!known) {
     add_nodes(*unit, pkg_spec(u, pkg));
@@ -496,8 +496,7 @@ sp_err_t units_write_files(sp_test_t* t, units_t* u, const c8* const* files, u32
 }
 
 spn_target_unit_t* units_find_target(units_t* u, const c8* name, spn_target_kind_t kind) {
-  sp_om_for(u->units.targets, it) {
-    spn_target_unit_t* unit = sp_om_at(u->units.targets, it);
+  si_om_for_each(u->units.targets, unit) {
     if (unit->target->info->kind == kind && sp_str_equal_cstr(unit->target->info->name.str, name)) {
       return unit;
     }

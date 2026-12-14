@@ -36,8 +36,8 @@ static const test_t tests [] = {
 };
 
 static spn_target_unit_t* configure_target(units_t* u) {
-  sp_om_for(u->configure.targets, it) {
-    return sp_om_at(u->configure.targets, it);
+  si_om_for_each(u->configure.targets, target) {
+    return target;
   }
   return SP_NULLPTR;
 }

@@ -52,7 +52,6 @@ static bool spn_cg_{{ .object }}_read_array(yyjson_val* obj, const c8* key, sp_d
 {{ for .keyeds }}
 static bool spn_cg_{{ .object }}_read_named(yyjson_val* obj, const c8* key, spn_cg_{{ .object }}_om_t* out, sp_mem_t mem) {
   yyjson_val* arr = yyjson_obj_get(obj, key);
-  sp_str_om_init(*out);
   bool ok = true;
   size_t i, n;
   yyjson_val* v;
@@ -60,7 +59,7 @@ static bool spn_cg_{{ .object }}_read_named(yyjson_val* obj, const c8* key, spn_
     if (yyjson_is_obj(v)) {
       {{ .type }} entry = sp_zero;
       ok = spn_cg_{{ .object }}_read(v, &entry, mem) && ok;
-      sp_str_om_insert(*out, entry.{{ .key_field }}, entry);
+      si_str_om_insert(mem, *out, entry.{{ .key_field }}, entry);
     }
   }
   return ok;

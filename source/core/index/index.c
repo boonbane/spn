@@ -283,8 +283,8 @@ void spn_index_assemble(sp_mem_t mem, spn_index_map_t* workspace, si_da(spn_inde
   *indexes = SP_NULLPTR;
 
   if (workspace) {
-    si_om_for(*workspace, it) {
-      si_da_push(mem, *indexes, *si_om_at(*workspace, it));
+    si_om_for_each(*workspace, info) {
+      si_da_push(mem, *indexes, *info);
     }
   }
 

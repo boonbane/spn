@@ -227,8 +227,7 @@ spn_err_t spn_op_build(spn_op_t* op) {
   spn_dag_build_t* reactors = spn_dag_build_new(op);
   spn_try(si_dag_build_lower(reactors, &plan));
   spn_try(spn_dag_build_run(reactors, spn_cpu_count()));
-  sp_om_for(units.packages, it) {
-    spn_pkg_unit_t* pkg = sp_om_at(units.packages, it);
+  si_om_for_each(units.packages, pkg) {
     if (!pkg->reactor) {
       continue;
     }

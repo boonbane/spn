@@ -12,7 +12,6 @@ add_executable(core
   sim.c
   intern.c
   lazy.c
-  stable_map.c
   array.c
   hash_table.c
   ordered_map.c

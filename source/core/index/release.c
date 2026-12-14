@@ -49,8 +49,7 @@ spn_err_t spn_index_release_from_manifest(sp_mem_t mem, const si_pkg_info_t* man
     }));
   }
 
-  si_om_for(manifest->targets, it) {
-    si_target_info_t* lib = si_om_at(manifest->targets, it);
+  si_om_for_each(manifest->targets, lib) {
     if (lib->kind != SPN_TARGET_KIND_LIB) {
       continue;
     }

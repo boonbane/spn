@@ -99,8 +99,7 @@ static sp_hash_t hash_platform(const si_pkg_info_t* manifest, const spn_profile_
       hash = hash_push(hash, spn_digest_hash(&manifest->macos.min_os, sizeof(manifest->macos.min_os)));
       hash = hash_frameworks(hash, manifest->requires);
       hash = hash_frameworks(hash, manifest->publish.requires);
-      si_om_for(manifest->targets, it) {
-        si_target_info_t* target = si_om_at(manifest->targets, it);
+      si_om_for_each(manifest->targets, target) {
         hash = hash_push(hash, spn_digest_hash_str(target->name.str));
         hash = hash_push(hash, (sp_hash_t)target->kind);
         hash = hash_push(hash, spn_digest_hash(&target->macos.min_os, sizeof(target->macos.min_os)));
@@ -109,8 +108,7 @@ static sp_hash_t hash_platform(const si_pkg_info_t* manifest, const spn_profile_
       break;
     }
     case SPN_OS_WINDOWS: {
-      si_om_for(manifest->targets, it) {
-        si_target_info_t* target = si_om_at(manifest->targets, it);
+      si_om_for_each(manifest->targets, target) {
         if (target->windows.subsystem == SPN_WIN_SUBSYSTEM_NONE) continue;
         hash = hash_push(hash, spn_digest_hash_str(target->name.str));
         hash = hash_push(hash, (sp_hash_t)target->kind);

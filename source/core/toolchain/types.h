@@ -11,7 +11,6 @@
 #include "external/http.h"
 #include "external/net.h"
 #include "paths/types.h"
-#include "sp_om/sp_om.h"
 #include "intern/types.h"
 #include "ordered_map.h"
 
@@ -368,7 +367,7 @@ typedef struct {
   sp_mem_t mem;
   const spn_path_roots_t* roots;
   spn_path_t file;
-  sp_str_om(spn_probe_entry_t) entries;
+  si_str_om(spn_probe_entry_t) entries;
 } spn_probe_cache_t;
 
 struct spn_toolchain_store {

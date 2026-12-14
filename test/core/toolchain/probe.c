@@ -302,7 +302,7 @@ sp_test_each(probe, resolve, test_t, tests, .setup = spn_test_ctx_setup) {
         break;
       }
       case PROBE_ACTION_POISON: {
-        spn_probe_entry_t** entry = sp_str_om_getp(cache.entries, file_path(mem, root, action.file.path));
+        spn_probe_entry_t** entry = si_str_om_getp(cache.entries, file_path(mem, root, action.file.path));
         sp_must(t, entry);
         (*entry)->hash += 1;
         break;
