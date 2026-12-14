@@ -538,7 +538,7 @@ static spn_err_t sync_jobs(spn_op_t* op, sp_mem_t mem, bool* reresolve) {
       }});
   }
 
-  spn_try(spn_session_apply_options(session, reresolve));
+  spn_try(si_session_apply_options(session, reresolve));
 
   if (*reresolve) {
     return SPN_OK;

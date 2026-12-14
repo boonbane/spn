@@ -6,9 +6,10 @@
 
 #include "options/types.h"
 #include "pkg/types.h"
+#include "profile/types.h"
 #include "when/types.h"
 
-void spn_options_merge(
+void si_options_merge(
   sp_mem_t mem,
   spn_option_subject_t subject,
   spn_option_requests_t requests,

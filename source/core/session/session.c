@@ -70,7 +70,7 @@ static spn_build_unit_t* add_build(spn_session_t* s, spn_profile_info_t profile,
   return build;
 }
 
-spn_err_t spn_session_init(spn_session_t* s, spn_ctx_t* ctx, sp_mem_t mem, spn_project_t* project, spn_session_config_t config) {
+spn_err_t si_session_init(spn_session_t* s, spn_ctx_t* ctx, sp_mem_t mem, spn_project_t* project, spn_session_config_t config) {
   s->ctx = ctx;
   s->project = project;
   s->arena = sp_mem_arena_new(mem);
@@ -89,7 +89,7 @@ spn_err_t spn_session_init(spn_session_t* s, spn_ctx_t* ctx, sp_mem_t mem, spn_p
   }));
 
   spn_profile_info_t profile = sp_zero;
-  spn_try(si_profile_resolve(&config.profile, ctx->host, project, &profile));
+  spn_try(si_profile_resolve(s->mem, &config.profile, ctx->host, project, &profile));
 
   spn_toolchain_query_t query = sp_zero;
   spn_try(si_profile_query(&profile, ctx->host, &query));

@@ -4,21 +4,6 @@
 #include "when/when.h"
 
 typedef struct {
-  const spn_when_t* clauses;
-  spn_option_setter_t setter;
-  bool defaults_declined;
-} option_set_t;
-
-static option_set_t find_set(spn_option_subject_t subject, const spn_when_t* profile_options, spn_pkg_config_map_t config) {
-  spn_pkg_config_t* entry = si_om_get(config, subject.name.id);
-  return (option_set_t) {
-    .clauses = subject.is_root ? profile_options : entry ? &entry->options : SP_NULLPTR,
-    .setter = { .kind = subject.is_root ? SPN_OPTION_SETTER_PROFILE : SPN_OPTION_SETTER_ROOT_MANIFEST },
-    .defaults_declined = entry && entry->defaults_declined,
-  };
-}
-
-typedef struct {
   sp_str_t option;
   spn_option_setter_t setter;
   spn_option_value_t value;
@@ -70,7 +55,7 @@ static void gather_claims(
   }
 }
 
-void spn_options_merge(
+void si_options_merge(
   sp_mem_t mem,
   spn_option_subject_t subject,
   spn_option_requests_t requests,
@@ -79,14 +64,17 @@ void spn_options_merge(
   spn_pkg_config_map_t config,
   spn_merged_options_t* merged
 ) {
-  option_set_t set = find_set(subject, profile_options, config);
+  spn_pkg_config_t* entry = si_om_get(config, subject.name.id);
+  const spn_when_t* set = subject.is_root ? profile_options : entry ? &entry->options : SP_NULLPTR;
+  spn_option_setter_t setter = { .kind = subject.is_root ? SPN_OPTION_SETTER_PROFILE : SPN_OPTION_SETTER_ROOT_MANIFEST };
+  bool defaults_declined = entry && !sp_opt_is_null(entry->defaults) && !sp_opt_get(entry->defaults);
 
   merged->options = sp_da_new(mem, spn_resolved_option_t);
   merged->violations = sp_da_new(mem, spn_option_violation_t);
 
   sp_da(claim_t) claims = sp_da_new(mem, claim_t);
-  if (set.clauses) {
-    gather_claims(subject, set.clauses, set.setter, &claims, &merged->violations);
+  if (set) {
+    gather_claims(subject, set, setter, &claims, &merged->violations);
   }
   sp_da_for(requests, rt) {
     gather_claims(subject, requests[rt].options, setter_consumer(requests[rt].consumer), &claims, &merged->violations);
@@ -100,7 +88,7 @@ void spn_options_merge(
     spn_option_info_t* option = si_om_at(subject.options, it);
 
     spn_option_value_t fallback = sp_zero;
-    if (!set.defaults_declined) {
+    if (!defaults_declined) {
       fallback = spn_option_resolve(option, &env);
     }
     if (fallback.kind == SPN_OPTION_VALUE_NONE && option->type == SPN_OPTION_TYPE_BOOL) {

@@ -6,5 +6,5 @@ version = "0.0.1"
 audio = { version = "^1.0.0" }
 video = { version = "^1.0.0" }
 
-[config.'gfx']
+[profile.default.deps.'gfx']
 kind = "shared"

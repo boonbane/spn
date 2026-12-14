@@ -21,7 +21,6 @@ readme: false
 | `[profile.<name>]` | map of [`profile`](#profile) | | Build settings, selected with `--profile`. `default` is the base of every other profile. Read from the root package only |
 | `[options.<name>]` | map of [`option`](#option) | | Options this package offers. Each name is also a key for `when` |
 | `[deps]` | [`deps`](#deps) | | |
-| `[config.<name>]` | map of [`config_entry`](#config_entry) | | Settings for the dependency called `<name>`. Read from the root package only |
 | `[patch.<name>]` | map of [`patch_entry`](#patch_entry) | | Patches for the source of the dependency called `<name>`. An error anywhere but the root package |
 | `[stage]` | [`stage`](#stage) | | Read from the root package only |
 
@@ -102,7 +101,7 @@ Fields that take a list are tried in order. The first entry whose `when` matches
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `static_deps` | `bool` | `false` | Fail the build if a dependency can only be linked as a shared library. One set to `shared` in `[config]` is still allowed |
+| `static_deps` | `bool` | `false` | Fail the build if a dependency can only be linked as a shared library. One set to `shared` in `deps` is still allowed |
 | `runtime` | ([`value_entry`](#value_entry) \| `string`)`[]` | | `static` or `shared`. How the compiler runtime, the C++ standard library, and the Windows CRT are linked |
 | `libc` | ([`value_entry`](#value_entry) \| `string`)`[]` | | `static` or `shared`. How the C library is linked |
 | `standard` | ([`value_entry`](#value_entry) \| `string`)`[]` | `c11` | The C standard for every package in the build: `c89`, `c99`, `c11`, `gnu89`, `gnu99`, or `gnu11` |
@@ -116,7 +115,8 @@ Fields that take a list are tried in order. The first entry whose `when` matches
 | `arch` | `x86_64` \| `aarch64` \| `wasm32` | | Defaults to the host's |
 | `abi` | ([`value_entry`](#value_entry) \| `string`)`[]` | | `gnu`, `musl`, `msvc`, `apple`, `none`, or `elf`. Required when cross compiling to an OS that has more than one |
 | `msvc` | [`msvc_request`](#msvc_request) | | |
-| `options` | [`when`](#extern-types) | | Values for this package's own options |
+| `options` | [`when`](#extern-types) | | Values for this package's own options. `default`'s still apply to every option this profile leaves out |
+| `deps` | map of [`profile_dep_entry`](#profile_dep_entry) | | Settings for any package in the dependency graph, keyed by its name, as in `[profile.release.deps.foo]`. `default`'s still apply to every setting this profile leaves out |
 
 ## option
 
@@ -137,14 +137,6 @@ Fields that take a list are tried in order. The first entry whose `when` matches
 | `test` | map of [`dep`](#dep) \| `string` | Linked into `[[test]]` targets as well. Read from the root package only |
 | `build` | map of [`dep`](#dep) \| `string` | Linked into the build metaprogram only |
 | `tool` | map of [`dep`](#dep) \| `string` | Linked into `[[tool]]` targets. Read from the root package only |
-
-## config_entry
-
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `kind` | `shared` \| `static` | | Which kind of the dependency's libraries to link. Without it, `static` when the library offers it |
-| `options` | [`when`](#extern-types) | | Option values for the dependency. They win over every other request |
-| `defaults` | `bool` | `true` | `false` ignores the dependency's own option defaults |
 
 ## patch_entry
 
@@ -305,6 +297,14 @@ A prebuilt shared library. At most one entry may match a build.
 |---|---|
 | `toolset` | `string` |
 | `sdk` | `string` |
+
+## profile_dep_entry
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `kind` | `shared` \| `static` | | Which kind of the dependency's libraries to link. Without it, `static` when the library offers it |
+| `options` | [`when`](#extern-types) | | Option values for the dependency. They win over every other request |
+| `defaults` | `bool` | `true` | `false` ignores the dependency's own option defaults |
 
 ## dep
 

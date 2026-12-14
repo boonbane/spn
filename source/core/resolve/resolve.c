@@ -231,20 +231,15 @@ static bool find_forced(spn_resolve_run_t* run, sp_intern_id_t name, spn_semver_
   return false;
 }
 
-static spn_kind_query_t kind_query(spn_resolver_t* resolver, sp_intern_str_t name) {
+static bool node_is_shared(spn_resolver_t* resolver, spn_resolved_pkg_t* node) {
   spn_kind_query_t query = {
     .linkage = resolver->profile.linking.linkage,
     .loader = spn_ld_loader(resolver->profile.target, resolver->profile.linking),
   };
-  spn_pkg_config_t* config = si_om_get(resolver->config, name.id);
+  spn_pkg_config_t* config = si_om_get(resolver->profile.config, node->name.id);
   if (config && !sp_opt_is_null(config->kind)) {
     sp_opt_set(query.config, config->kind.value);
   }
-  return query;
-}
-
-static bool node_is_shared(spn_resolver_t* resolver, spn_resolved_pkg_t* node) {
-  spn_kind_query_t query = kind_query(resolver, node->name);
 
   switch (node->source) {
     case SPN_PKG_SOURCE_INDEX: {
@@ -647,7 +642,7 @@ static spn_err_union_t solve_node(spn_resolver_t* resolver, spn_resolve_run_t* r
   }
   spn_option_subject_t subject = { .name = node->name, .is_root = node->source == SPN_PKG_SOURCE_ROOT, .options = node->options.decls };
   spn_merged_options_t merged = sp_zero;
-  spn_options_merge(resolver->mem, subject, seeds ? *seeds : SP_NULLPTR, spn_profile_facts(&resolver->profile), &resolver->profile.options, resolver->config, &merged);
+  si_options_merge(resolver->mem, subject, seeds ? *seeds : SP_NULLPTR, spn_profile_facts(&resolver->profile), &resolver->profile.options, resolver->profile.config, &merged);
   spn_when_env_t env = sp_zero;
   spn_profile_env(resolver->mem, &resolver->profile, &env);
   spn_options_env_set(&env, &merged.options);

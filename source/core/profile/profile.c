@@ -19,7 +19,30 @@ sp_str_t spn_profile_build_dir(sp_mem_t mem, const spn_profile_info_t* profile) 
   return sp_fs_join_path(mem, spn_triple_to_str(mem, profile->target), profile->name.str);
 }
 
-static void overlay_profile(spn_profile_info_t* to, const spn_profile_info_t* from) {
+static const spn_when_clause_t* find_clause(spn_when_t set, sp_str_t key) {
+  si_da_for(set.clauses, it) {
+    if (sp_str_equal(set.clauses[it].key, key)) {
+      return &set.clauses[it];
+    }
+  }
+  return SP_NULLPTR;
+}
+
+static spn_when_t overlay_options(sp_mem_t mem, spn_when_t base, spn_when_t over) {
+  spn_when_t merged = sp_zero;
+  si_da_for(base.clauses, it) {
+    const spn_when_clause_t* replacement = find_clause(over, base.clauses[it].key);
+    si_da_push(mem, merged.clauses, replacement ? *replacement : base.clauses[it]);
+  }
+  si_da_for(over.clauses, it) {
+    if (!find_clause(base, over.clauses[it].key)) {
+      si_da_push(mem, merged.clauses, over.clauses[it]);
+    }
+  }
+  return merged;
+}
+
+static void overlay_profile(sp_mem_t mem, spn_profile_info_t* to, const spn_profile_info_t* from) {
   if (from->toolchain.kind) {
     to->toolchain = from->toolchain;
   }
@@ -69,7 +92,27 @@ static void overlay_profile(spn_profile_info_t* to, const spn_profile_info_t* fr
   if (!sp_str_empty(from->msvc.sdk)) {
     to->msvc.sdk = from->msvc.sdk;
   }
-  if (!si_da_empty(from->options.clauses)) to->options = from->options;
+  if (!si_da_empty(from->options.clauses)) {
+    to->options = overlay_options(mem, to->options, from->options);
+  }
+  if (!si_om_empty(from->config)) {
+    spn_pkg_config_map_t config = sp_zero;
+    si_om_for(to->config, it) {
+      const spn_pkg_config_t* base = si_om_at(to->config, it);
+      const spn_pkg_config_t* over = si_om_get(from->config, base->name.id);
+      si_om_insert(mem, config, base->name.id, over ? ((spn_pkg_config_t) {
+        .name = base->name,
+        .kind = sp_opt_is_null(over->kind) ? base->kind : over->kind,
+        .options = overlay_options(mem, base->options, over->options),
+        .defaults = sp_opt_is_null(over->defaults) ? base->defaults : over->defaults,
+      }) : *base);
+    }
+    si_om_for(from->config, it) {
+      const spn_pkg_config_t* over = si_om_at(from->config, it);
+      si_om_insert(mem, config, over->name.id, *over);
+    }
+    to->config = config;
+  }
 }
 
 static spn_mode_t builtin_mode(sp_str_t name) {
@@ -123,6 +166,7 @@ static spn_profile_info_t evaluate(const spn_profile_decl_t* decl, spn_when_env_
     .static_deps = decl->static_deps,
     .static_deps_set = decl->static_deps_set,
     .options = decl->options,
+    .config = decl->config,
     .msvc = decl->msvc,
   };
 }
@@ -226,26 +270,6 @@ void si_profile_finalize(spn_profile_info_t* profile, const spn_toolchain_select
   profile->linking = selection->linking;
 }
 
-static bool shared_demand(const spn_project_t* project, spn_linkage_set_t emit) {
-  si_om_for(project->config, it) {
-    const spn_pkg_config_t* config = si_om_at(project->config, it);
-    if (!sp_opt_is_null(config->kind) && config->kind.value == SPN_LIB_KIND_SHARED) {
-      return true;
-    }
-  }
-  si_om_for(project->package.targets, it) {
-    si_target_info_t* target = si_om_at(project->package.targets, it);
-    if (target->kind != SPN_TARGET_KIND_LIB) {
-      continue;
-    }
-    spn_linkage_set_t linkages = target->linkages;
-    if (linkages.shared && (emit.shared || !linkages.static_lib)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 static const spn_os_t oses [] = { SPN_OS_LINUX, SPN_OS_WINDOWS, SPN_OS_MACOS, SPN_OS_WASI, SPN_OS_FREESTANDING };
 
 static void push_os_triples(sp_da(spn_triple_t)* triples, spn_arch_t arch, spn_os_t os) {
@@ -256,7 +280,7 @@ static void push_os_triples(sp_da(spn_triple_t)* triples, spn_arch_t arch, spn_o
   }
 }
 
-spn_err_t si_profile_resolve(const spn_profile_override_t* override, spn_triple_t host, const spn_project_t* project, spn_profile_info_t* result) {
+spn_err_t si_profile_resolve(sp_mem_t mem, const spn_profile_override_t* override, spn_triple_t host, const spn_project_t* project, spn_profile_info_t* result) {
   spn_triple_t requested = override->triple;
   if (!sp_str_empty(override->target)) {
     spn_triple_scan_t scan = spn_triple_scan(override->target);
@@ -384,10 +408,10 @@ spn_err_t si_profile_resolve(const spn_profile_override_t* override, spn_triple_
     .standard = SPN_C11,
     .mode = SPN_MODE_DEBUG,
   };
-  overlay_profile(&merged, &from_base);
-  overlay_profile(&merged, &builtin);
-  overlay_profile(&merged, &from_selected);
-  overlay_profile(&merged, &lifted);
+  overlay_profile(mem, &merged, &from_base);
+  overlay_profile(mem, &merged, &builtin);
+  overlay_profile(mem, &merged, &from_selected);
+  overlay_profile(mem, &merged, &lifted);
 
   bool targeted = merged.target.arch || merged.target.os || merged.target.abi;
 
@@ -450,13 +474,23 @@ spn_err_t si_profile_resolve(const spn_profile_override_t* override, spn_triple_
 
   merged.request.linkage = merged.static_deps ? SPN_LIB_KIND_STATIC : SPN_LIB_KIND_NONE;
 
+  bool shared = false;
+  si_om_for(merged.config, it) {
+    const spn_pkg_config_t* config = si_om_at(merged.config, it);
+    shared |= !sp_opt_is_null(config->kind) && config->kind.value == SPN_LIB_KIND_SHARED;
+  }
+  si_om_for(project->package.targets, it) {
+    const si_target_info_t* target = si_om_at(project->package.targets, it);
+    shared |= target->kind == SPN_TARGET_KIND_LIB && target->linkages.shared && (merged.emit.shared || !target->linkages.static_lib);
+  }
+
   *result = (spn_profile_info_t) {
     .id          = name.id,
     .name        = name,
     .toolchain   = merged.toolchain,
     .target      = pinned,
     .request     = merged.request,
-    .demand      = shared_demand(project, merged.emit) ? SPN_LIB_KIND_SHARED : SPN_LIB_KIND_NONE,
+    .demand      = shared ? SPN_LIB_KIND_SHARED : SPN_LIB_KIND_NONE,
     .standard    = merged.standard,
     .mode        = merged.mode,
     .opt         = merged.opt,
@@ -464,6 +498,7 @@ spn_err_t si_profile_resolve(const spn_profile_override_t* override, spn_triple_
     .sanitizers  = merged.sanitizers,
     .emit        = merged.emit,
     .options     = merged.options,
+    .config      = merged.config,
     .targeted    = targeted,
     .msvc        = merged.msvc,
   };

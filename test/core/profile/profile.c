@@ -32,6 +32,11 @@ typedef struct {
 } candidate_t;
 
 typedef struct {
+  const c8* pkg;
+  spn_linkage_t kind;
+} config_t;
+
+typedef struct {
   const c8* name;
   spn_os_t os;
   spn_arch_t arch;
@@ -47,6 +52,7 @@ typedef struct {
   bool static_deps;
   bool static_deps_set;
   candidate_t strip [2];
+  config_t config [2];
   struct {
     const c8* toolset;
     const c8* sdk;
@@ -223,6 +229,18 @@ static const test_t tests [] = {
     .name = "shared_demand_defaults_to_shared",
     .host = PROFILE_HOST_LINUX_GNU,
     .lib = { .shared = true },
+    .abi = SPN_ABI_GNU,
+    .expect = {
+      .target = { SPN_ARCH_X64, SPN_OS_LINUX },
+      .linking.linkage = SPN_LIB_KIND_SHARED,
+      .demand = SPN_LIB_KIND_SHARED,
+    },
+  },
+  {
+    .name = "derived_config_overlays_base",
+    .profile = { .name = "default", .config = { { "A", SPN_LIB_KIND_STATIC } } },
+    .derived = { .name = "debug", .config = { { "A", SPN_LIB_KIND_SHARED } } },
+    .host = PROFILE_HOST_LINUX_GNU,
     .abi = SPN_ABI_GNU,
     .expect = {
       .target = { SPN_ARCH_X64, SPN_OS_LINUX },
@@ -986,6 +1004,20 @@ static spn_gated_list_t candidates_to_list(sp_mem_t mem, const candidate_t* cand
 
 #define candidates(mem, field) candidates_to_list(mem, field, sp_carr_len(field))
 
+static spn_pkg_config_map_t configs_to_map(sp_mem_t mem, const config_t* configs, u32 count) {
+  spn_pkg_config_map_t map = sp_zero;
+  sp_for(it, count) {
+    if (!configs[it].pkg) {
+      break;
+    }
+    sp_intern_str_t name = spn_intern(sp_cstr_as_str(configs[it].pkg));
+    spn_pkg_config_t entry = { .name = name };
+    sp_opt_set(entry.kind, configs[it].kind);
+    si_om_insert(mem, map, name.id, entry);
+  }
+  return map;
+}
+
 static spn_profile_decl_t desc_to_decl(sp_mem_t mem, const decl_t* d) {
   sp_intern_str_t name = spn_intern(sp_cstr_as_str(d->name));
   return (spn_profile_decl_t) {
@@ -1005,6 +1037,7 @@ static spn_profile_decl_t desc_to_decl(sp_mem_t mem, const decl_t* d) {
     .static_deps = d->static_deps,
     .static_deps_set = d->static_deps_set,
     .strip = candidates(mem, d->strip),
+    .config = configs_to_map(mem, d->config, sp_carr_len(d->config)),
     .msvc = {
       .toolset = sp_cstr_as_str(d->msvc.toolset),
       .sdk = sp_cstr_as_str(d->msvc.sdk),
@@ -1046,7 +1079,7 @@ sp_test_each(profile, resolve, test_t, tests, .setup = spn_test_ctx_setup) {
   }
 
   spn_profile_info_t result = sp_zero;
-  spn_err_t err = si_profile_resolve(&overrides, it->host, &project, &result);
+  spn_err_t err = si_profile_resolve(mem, &overrides, it->host, &project, &result);
   sp_must_eq(t, (u32)it->expect.err, (u32)err);
   if (err) {
     sp_da(spn_event_t) errs = spn_test_drain_errs(mem);

@@ -74,7 +74,6 @@ typedef struct spn_resolver_t {
   spn_index_cache_t* index;
   spn_pkg_registry_t* registry;
   spn_profile_info_t profile;
-  spn_pkg_config_map_t config;
   spn_option_seeds_t seeds;
   sp_da(spn_pin_t) preferences;
   u64 budget;

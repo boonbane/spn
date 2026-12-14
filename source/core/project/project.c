@@ -23,7 +23,7 @@ spn_err_t spn_project_load(spn_ctx_t* ctx, spn_project_t** project) {
   spn_cg_manifest_t cg = sp_zero;
   spn_toml_load_manifest(&t, manifest, &cg);
   if (sp_da_empty(t.issues)) {
-    spn_project_lower(&t, &cg, loaded);
+    si_project_lower(&t, &cg, loaded);
   }
   if (!sp_da_empty(t.issues)) {
     return spn_err_emit(ctx, spn_toml_loader_err(&t, manifest));

@@ -9,5 +9,5 @@ source = ["main.cpp"]
 [deps.package]
 steamworks = { path = "steamworks" }
 
-[config.steamworks]
+[profile.default.deps.steamworks]
 kind = "shared"

@@ -501,11 +501,14 @@ sp_test_each(options_merge, merge, merge_test_t, tests, .setup = spn_test_ctx_se
 
   spn_pkg_config_map_t config = sp_zero;
   if (it->config[0].key || it->defaults_declined) {
-    si_om_insert(mem, config, pkg.name.id, ((spn_pkg_config_t) {
+    spn_pkg_config_t entry = {
       .name = pkg.name,
       .options = make_when(mem, it->config, SP_CARR_LEN(it->config)),
-      .defaults_declined = it->defaults_declined,
-    }));
+    };
+    if (it->defaults_declined) {
+      sp_opt_set(entry.defaults, false);
+    }
+    si_om_insert(mem, config, pkg.name.id, entry);
   }
 
   spn_option_requests_t requests = sp_da_new(mem, spn_option_request_t);
@@ -520,7 +523,7 @@ sp_test_each(options_merge, merge, merge_test_t, tests, .setup = spn_test_ctx_se
   }
 
   spn_merged_options_t merged = sp_zero;
-  spn_options_merge(mem, pkg, requests, it->facts, &profile_options, config, &merged);
+  si_options_merge(mem, pkg, requests, it->facts, &profile_options, config, &merged);
 
   if (it->expect.violation) {
     sp_must(t, !sp_da_empty(merged.violations));

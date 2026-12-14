@@ -65,6 +65,12 @@ static resolve_result_t execute_fixture(const fx_config_t* config, const spn_pro
     .manifest = root,
   }));
 
+  spn_pkg_config_map_t configs = sp_zero;
+  spn_profile_decl_t* base = si_om_get(project->profiles, sp_intern(intern, sp_str_lit("default")).id);
+  if (base) {
+    configs = base->config;
+  }
+
   spn_resolver_t resolver = {
     .mem = mem,
     .intern = intern,
@@ -74,8 +80,8 @@ static resolve_result_t execute_fixture(const fx_config_t* config, const spn_pro
     .profile = {
       .linking.linkage = config->linkage,
       .target = { SPN_ARCH_X64, SPN_OS_LINUX, SPN_ABI_GNU },
+      .config = configs,
     },
-    .config = project->config,
     .preferences = config->preferences,
     .budget = config->budget,
   };
@@ -151,7 +157,7 @@ static sp_err_t load_manifest(sp_test_t* t, sp_mem_t mem, sp_str_t dir, spn_proj
   spn_toml_loader_t loader = spn_toml_loader(mem, spn.intern, &roots);
   spn_cg_manifest_t cg = sp_zero;
   spn_toml_load_manifest(&loader, (spn_path_t) { .sub = manifest }, &cg);
-  spn_project_lower(&loader, &cg, project);
+  si_project_lower(&loader, &cg, project);
   sp_must_eq(t, 0, sp_da_size(loader.issues));
   return SP_OK;
 }
