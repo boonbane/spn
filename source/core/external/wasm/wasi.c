@@ -211,7 +211,6 @@ spn_wasi_t* spn_wasi_new(sp_mem_t mem, const spn_path_roots_t* roots, const spn_
     si_da_push(mem, w->mounts, ((spn_wasi_mount_t) {
       .guest = sp_cstr_copy(mem, mounts[it].guest),
       .host = spn_path_canonicalize_head(mem, roots, mounts[it].host),
-      .writable = mounts[it].writable,
     }));
     sp_ht_insert(w->dirs, (u32)spn_wasi_root(it), sp_cstr_as_str(w->mounts[it].guest));
   }

@@ -52,6 +52,17 @@ static const command_test_t apis [] = {
     },
   },
   {
+    .name = "node_roots_read_only",
+    .project = "test/integration/fixtures/script/node_roots_read_only",
+    .copy = { "X" },
+    .args = { "build" },
+    .expect.files = {
+      { work_file("A/S"), .content = "S" },
+      { work_file("A/M"), .content = "M" },
+      { lit("X"), .content = "M" },
+    },
+  },
+  {
     .name = "program_name_context",
     .project = "test/integration/fixtures/script/module_name_collision",
     .args = { "build" },

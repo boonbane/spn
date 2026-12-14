@@ -25,7 +25,6 @@ spn_err_t si_on_user_node(const si_dag_ctx_t* c, void* user_data) {
       return SPN_ERR_DAG_ACTION;
     }
     spn_err_t err = spn_wasm_script_call(&script, node->fn, SP_NULLPTR, 0);
-    // @rip wasi-writes: a write the script made outside a writable mount failed the node here
     spn_wasm_script_close(&script);
     if (err) {
       return SPN_ERR_DAG_ACTION;

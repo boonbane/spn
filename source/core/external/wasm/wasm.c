@@ -21,6 +21,7 @@
 #define SPN_WASM_NO_ENV SP_NULL
 #define SPN_WASM_NO_DIRS SP_NULL
 #define SPN_WASM_NO_ARGS SP_NULL
+#define SPN_WASM_NO_PERMS SP_NULL
 
 spn_err_t spn_wasm_init() {
   static bool initialized = false;
@@ -100,8 +101,10 @@ static spn_err_t instantiate(spn_pkg_unit_t* unit, spn_path_t module, const spn_
   }
 
   const c8* preopens [SPN_WASM_MOUNT_ID_COUNT] = sp_zero;
+  wasi_dir_perms_t perms [SPN_WASM_MOUNT_ID_COUNT] = sp_zero;
   sp_for(it, count) {
     preopens[it] = sp_fmt_mem_cstr(mem, "{}::{}", sp_fmt_cstr(mounts[it].guest), sp_fmt_str(spn_path_str(roots, mem, mounts[it].host)));
+    perms[it] = mounts[it].writable ? WASI_DIR_PERMS_READ_WRITE : WASI_DIR_PERMS_READ_ONLY;
   }
   wasm_runtime_set_wasi_args(
     script->module,
@@ -110,6 +113,7 @@ static spn_err_t instantiate(spn_pkg_unit_t* unit, spn_path_t module, const spn_
     SPN_WASM_NO_ENV, SPN_WASM_NO_ENV,
     SPN_WASM_NO_ARGS, SPN_WASM_NO_ARGS
   );
+  wasm_runtime_set_wasi_dir_perms(script->module, SPN_WASM_NO_PERMS, SPN_WASM_NO_PERMS, perms, count);
 
   script->instance = wasm_runtime_instantiate(script->module, SPN_WASM_STACK_SIZE, SPN_WASM_HEAP_SIZE, error, sizeof(error));
   if (!script->instance) {

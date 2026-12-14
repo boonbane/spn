@@ -233,7 +233,7 @@ s32 fd = openat(source, "config.json", O_RDONLY);
 ```
 
 - Output paths are relative to their root, use `/`, and can't contain `..`.
-- A write outside `/work` fails the node.
+- A write outside `/work` returns an error.
 - `configure` has no filesystem. Handles are valid for declaring outputs, but `fopen` fails.
 - For your own project, `/work` is `.spn/<package>` inside the build directory.
 
