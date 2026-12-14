@@ -80,8 +80,8 @@ sp_test_each(unit_lower_stdinc, actions, test_t, tests, .setup = spn_test_ctx_se
   sp_must_eq(t, SPN_OK, spn_dag_validate(b->graph).err);
 
   si_da(const spn_dag_action_t*) actions = sp_zero;
-  si_da_for(b->graph->actions, at) {
-    const spn_dag_action_t* action = &b->graph->actions[at];
+  si_da_for(b->graph->actions.entries, at) {
+    const spn_dag_action_t* action = &b->graph->actions.entries[at];
     if (action->execute == si_on_stdinc_fragment || action->execute == si_on_stdinc_search_list) {
       si_da_push(mem, actions, action);
     }
@@ -93,7 +93,7 @@ sp_test_each(unit_lower_stdinc, actions, test_t, tests, .setup = spn_test_ctx_se
   sp_for(at, expected) {
     const action_t* expect = &it->expect[at];
     const spn_dag_action_t* action = actions[at];
-    si_da(spn_dag_id_t) consumed = b->graph->consumes[action->id.index];
+    si_da(spn_dag_id_t) consumed = b->graph->actions.consumes[action->id.index];
     sp_expect(t, action->execute == expect->execute);
     u32 consumes = 0;
     sp_carr_detect_len(expect->consumes, consumes, expect->consumes[consumes]);

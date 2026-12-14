@@ -126,13 +126,17 @@ struct spn_dag_t {
   sp_mem_arena_t* arena;
   sp_mem_t mem;
   const spn_path_roots_t* roots;
-  si_da(spn_dag_artifact_t) artifacts;
-  si_da(spn_dag_id_t) producers;
-  si_da(si_da(spn_dag_id_t)) consumers;
-  si_da(spn_dag_action_t) actions;
-  si_da(si_da(spn_dag_id_t)) consumes;
-  si_da(si_da(spn_dag_id_t)) orders;
-  si_da(si_da(spn_dag_id_t)) produces;
+  struct {
+    si_da(spn_dag_artifact_t) entries;
+    si_da(spn_dag_id_t) producers;
+    si_da(si_da(spn_dag_id_t)) consumers;
+  } artifacts;
+  struct {
+    si_da(spn_dag_action_t) entries;
+    si_da(si_da(spn_dag_id_t)) consumes;
+    si_da(si_da(spn_dag_id_t)) orders;
+    si_da(si_da(spn_dag_id_t)) produces;
+  } actions;
   sp_ht(spn_path_t, spn_dag_id_t) paths;
 };
 

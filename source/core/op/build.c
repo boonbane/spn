@@ -322,7 +322,7 @@ spn_err_t spn_op_build(spn_op_t* op) {
       .success = !failed,
       .hits = hits,
       .misses = misses,
-      .total = (u32)si_da_size(b->graph->actions),
+      .total = (u32)si_da_size(b->graph->actions.entries),
       .time = elapsed,
       .profile = profile->name.str,
       .hashed_files = sp_atomic_u32_load(&session->dag.stats.hashed_files, SP_ATOMIC_SEQ_CST),

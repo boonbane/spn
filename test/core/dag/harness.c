@@ -80,10 +80,10 @@ spn_err_t dag_test_run(dag_test_env_t* env) {
 }
 
 spn_dag_artifact_state_t* dag_test_values(sp_mem_t mem, const spn_dag_t* g) {
-  u64 count = si_da_size(g->artifacts);
+  u64 count = si_da_size(g->artifacts.entries);
   spn_dag_artifact_state_t* artifacts = sp_alloc_n(mem, spn_dag_artifact_state_t, count ? count : 1);
-  si_da_for(g->artifacts, it) {
-    artifacts[it].digest = g->artifacts[it].digest;
+  si_da_for(g->artifacts.entries, it) {
+    artifacts[it].digest = g->artifacts.entries[it].digest;
   }
   return artifacts;
 }

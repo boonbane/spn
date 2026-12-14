@@ -599,8 +599,8 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
   si_dag_run_state_t* state = sp_alloc_type(mem, si_dag_run_state_t);
   *state = (si_dag_run_state_t) { .mem = mem, .scratch = scratch };
 
-  si_da_for(g->artifacts, i) {
-    const spn_dag_artifact_t* artifact = &g->artifacts[i];
+  si_da_for(g->artifacts.entries, i) {
+    const spn_dag_artifact_t* artifact = &g->artifacts.entries[i];
     spn_dag_artifact_state_t settled = sp_zero;
     switch (artifact->kind) {
       case SPN_DAG_ARTIFACT_KIND_VALUE: {
@@ -608,7 +608,7 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
         break;
       }
       case SPN_DAG_ARTIFACT_KIND_FILE: {
-        if (g->producers[i].occupied) {
+        if (g->artifacts.producers[i].occupied) {
           break;
         }
         settled.location = artifact->path;
@@ -626,28 +626,28 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
     run->artifacts[i] = settled;
   }
 
-  sp_atomic_s32_store(&run->progress.total, (s32)si_da_size(g->actions), SP_ATOMIC_SEQ_CST);
+  sp_atomic_s32_store(&run->progress.total, (s32)si_da_size(g->actions.entries), SP_ATOMIC_SEQ_CST);
   sp_atomic_s32_store(&run->progress.completed, 0, SP_ATOMIC_SEQ_CST);
   sp_atomic_s32_store(&run->progress.hits, 0, SP_ATOMIC_SEQ_CST);
   sp_atomic_s32_store(&run->progress.misses, 0, SP_ATOMIC_SEQ_CST);
   sp_atomic_u64_store(&run->progress.warm, 0, SP_ATOMIC_SEQ_CST);
   progress_wake(run);
 
-  si_da_for(g->actions, i) {
+  si_da_for(g->actions.entries, i) {
     u32 pending = 0;
-    si_da_for_value(g->consumes[i], consumed) {
-      if (g->producers[consumed.index].occupied) {
+    si_da_for_value(g->actions.consumes[i], consumed) {
+      if (g->artifacts.producers[consumed.index].occupied) {
         pending++;
       }
     }
-    si_da_for_value(g->orders[i], ordered) {
-      if (g->producers[ordered.index].occupied) {
+    si_da_for_value(g->actions.orders[i], ordered) {
+      if (g->artifacts.producers[ordered.index].occupied) {
         pending++;
       }
     }
     si_da_push(mem, state->pending, pending);
     if (!pending) {
-      si_da_push(mem, state->ready, g->actions[i].id);
+      si_da_push(mem, state->ready, g->actions.entries[i].id);
     }
   }
 
@@ -659,10 +659,10 @@ spn_err_t spn_dag_run_begin(spn_dag_run_t* run, sp_mem_t mem) {
   const spn_dag_t* g = run->g;
   sp_assert(run->discovery);
   sp_assert(!spn_path_empty(run->scratch));
-  sp_assert(si_da_size(g->actions) < (1u << 30));
+  sp_assert(si_da_size(g->actions.entries) < (1u << 30));
 
   si_da_clear(run->artifacts);
-  si_da_for(g->artifacts, it) {
+  si_da_for(g->artifacts.entries, it) {
     si_da_push(run->mem, run->artifacts, sp_zero_s(spn_dag_artifact_state_t));
   }
 
@@ -708,8 +708,8 @@ spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
 
   sp_mutex_lock(&run->mutex);
   spn_dag_action_t action = spn_dag_find_action(run->g, id);
-  si_da(spn_dag_id_t) consumes = run->g->consumes[id.index];
-  si_da(spn_dag_id_t) produces = run->g->produces[id.index];
+  si_da(spn_dag_id_t) consumes = run->g->actions.consumes[id.index];
+  si_da(spn_dag_id_t) produces = run->g->actions.produces[id.index];
   spn_dag_digest_t weak = spn_dag_weak_key(run->g, run->artifacts, id);
   u64 count = si_da_size(produces);
   output_t* outputs = sp_alloc_n(s.mem, output_t, count);
@@ -808,8 +808,8 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id, spn_dag_diag_t di
   sp_atomic_s32_add(&run->progress.completed, 1, SP_ATOMIC_SEQ_CST);
   progress_wake(run);
 
-  si_da_for_value(run->g->produces[id.index], produced) {
-    si_da_for_value(run->g->consumers[produced.index], consumer) {
+  si_da_for_value(run->g->actions.produces[id.index], produced) {
+    si_da_for_value(run->g->artifacts.consumers[produced.index], consumer) {
       if (!--state->pending[consumer.index]) {
         si_da_push(state->mem, state->ready, consumer);
       }
@@ -819,7 +819,7 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id, spn_dag_diag_t di
 
 spn_err_t spn_dag_run_end(spn_dag_run_t* run) {
   si_dag_run_state_t* state = run->state;
-  if (!run->diag.err && state->completed != si_da_size(run->g->actions)) {
+  if (!run->diag.err && state->completed != si_da_size(run->g->actions.entries)) {
     run->diag = (spn_dag_diag_t) { .err = SPN_ERR_DAG_STALLED };
   }
   sp_fs_remove_dir_at(spn_path_at(run->g->roots, state->scratch));

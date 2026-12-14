@@ -25,34 +25,34 @@ spn_dag_t* spn_dag_new(sp_mem_t mem, const spn_path_roots_t* roots) {
 static u32 artifact_index(const spn_dag_t* g, spn_dag_id_t id) {
   sp_assert(id.occupied);
   sp_assert(id.graph == g->id);
-  sp_assert(id.index < si_da_size(g->artifacts));
+  sp_assert(id.index < si_da_size(g->artifacts.entries));
   return id.index;
 }
 
 static u32 action_index(const spn_dag_t* g, spn_dag_id_t id) {
   sp_assert(id.occupied);
   sp_assert(id.graph == g->id);
-  sp_assert(id.index < si_da_size(g->actions));
+  sp_assert(id.index < si_da_size(g->actions.entries));
   return id.index;
 }
 
 spn_dag_artifact_t spn_dag_find_artifact(const spn_dag_t* g, spn_dag_id_t id) {
-  return g->artifacts[artifact_index(g, id)];
+  return g->artifacts.entries[artifact_index(g, id)];
 }
 
 spn_dag_action_t spn_dag_find_action(const spn_dag_t* g, spn_dag_id_t id) {
-  return g->actions[action_index(g, id)];
+  return g->actions.entries[action_index(g, id)];
 }
 
 static spn_dag_id_t add_artifact(spn_dag_t* g, spn_dag_artifact_t artifact) {
   artifact.id = (spn_dag_id_t) {
-    .index = (u32)si_da_size(g->artifacts),
+    .index = (u32)si_da_size(g->artifacts.entries),
     .graph = g->id,
     .occupied = true
   };
-  si_da_push(g->mem, g->artifacts, artifact);
-  si_da_push(g->mem, g->producers, sp_zero_s(spn_dag_id_t));
-  si_da_push(g->mem, g->consumers, SP_NULLPTR);
+  si_da_push(g->mem, g->artifacts.entries, artifact);
+  si_da_push(g->mem, g->artifacts.producers, sp_zero_s(spn_dag_id_t));
+  si_da_push(g->mem, g->artifacts.consumers, SP_NULLPTR);
   return artifact.id;
 }
 
@@ -100,7 +100,7 @@ spn_dag_id_t spn_dag_add_action(spn_dag_t* g, spn_dag_action_config_t config) {
   sp_assert(config.execute);
   spn_dag_action_t action = {
     .id = {
-      .index = (u32)si_da_size(g->actions),
+      .index = (u32)si_da_size(g->actions.entries),
       .graph = g->id,
       .occupied = true
     },
@@ -109,31 +109,31 @@ spn_dag_id_t spn_dag_add_action(spn_dag_t* g, spn_dag_action_config_t config) {
     .execute = config.execute,
     .user_data = config.user_data,
   };
-  si_da_push(g->mem, g->actions, action);
-  si_da_push(g->mem, g->consumes, SP_NULLPTR);
-  si_da_push(g->mem, g->orders, SP_NULLPTR);
-  si_da_push(g->mem, g->produces, SP_NULLPTR);
+  si_da_push(g->mem, g->actions.entries, action);
+  si_da_push(g->mem, g->actions.consumes, SP_NULLPTR);
+  si_da_push(g->mem, g->actions.orders, SP_NULLPTR);
+  si_da_push(g->mem, g->actions.produces, SP_NULLPTR);
   return action.id;
 }
 
 void spn_dag_action_add_input(spn_dag_t* g, spn_dag_id_t action_id, spn_dag_id_t artifact_id) {
   u32 action = action_index(g, action_id);
   u32 artifact = artifact_index(g, artifact_id);
-  si_da_push(g->mem, g->consumes[action], artifact_id);
-  si_da_push(g->mem, g->consumers[artifact], action_id);
+  si_da_push(g->mem, g->actions.consumes[action], artifact_id);
+  si_da_push(g->mem, g->artifacts.consumers[artifact], action_id);
 }
 
 void spn_dag_action_add_order(spn_dag_t* g, spn_dag_id_t action_id, spn_dag_id_t artifact_id) {
   u32 action = action_index(g, action_id);
   u32 artifact = artifact_index(g, artifact_id);
-  si_da_push(g->mem, g->orders[action], artifact_id);
-  si_da_push(g->mem, g->consumers[artifact], action_id);
+  si_da_push(g->mem, g->actions.orders[action], artifact_id);
+  si_da_push(g->mem, g->artifacts.consumers[artifact], action_id);
 }
 
 spn_err_t spn_dag_action_add_output(spn_dag_t* g, spn_dag_id_t action_id, spn_dag_id_t artifact_id) {
   u32 action = action_index(g, action_id);
   spn_dag_artifact_t artifact = spn_dag_find_artifact(g, artifact_id);
-  if (g->producers[artifact_id.index].occupied) {
+  if (g->artifacts.producers[artifact_id.index].occupied) {
     return SPN_ERR_DAG_DUPLICATE_OUTPUT;
   }
   sp_assert(spn_path_empty(artifact.path) || artifact.path.root != SPN_PATH_ROOT_NONE);
@@ -146,21 +146,21 @@ spn_err_t spn_dag_action_add_output(spn_dag_t* g, spn_dag_id_t action_id, spn_da
   if (sp_str_find_c8(artifact.name, '/') != SP_STR_NO_MATCH) {
     return SPN_ERR_DAG_OUTPUT_NAME;
   }
-  si_da_for_value(g->produces[action], produced) {
+  si_da_for_value(g->actions.produces[action], produced) {
     if (sp_str_equal(spn_dag_find_artifact(g, produced).name, artifact.name)) {
       return SPN_ERR_DAG_DUPLICATE_OUTPUT;
     }
   }
-  g->artifacts[artifact_id.index] = artifact;
-  g->producers[artifact_id.index] = action_id;
-  si_da_push(g->mem, g->produces[action], artifact_id);
+  g->artifacts.entries[artifact_id.index] = artifact;
+  g->artifacts.producers[artifact_id.index] = action_id;
+  si_da_push(g->mem, g->actions.produces[action], artifact_id);
   return SPN_OK;
 }
 
 spn_dag_diag_t spn_dag_validate(const spn_dag_t* g) {
   sp_str_buf_t buf = sp_zero;
-  si_da_for(g->artifacts, it) {
-    const spn_dag_artifact_t* artifact = &g->artifacts[it];
+  si_da_for(g->artifacts.entries, it) {
+    const spn_dag_artifact_t* artifact = &g->artifacts.entries[it];
     if (spn_path_empty(artifact->path)) {
       continue;
     }
@@ -170,7 +170,7 @@ spn_dag_diag_t spn_dag_validate(const spn_dag_t* g) {
     if (sp_ht_getp(g->paths, artifact->path)->index != artifact->id.index) {
       err = SPN_ERR_DAG_PATH_KIND;
     }
-    else if (tree && !g->producers[it].occupied) {
+    else if (tree && !g->artifacts.producers[it].occupied) {
       err = SPN_ERR_DAG_TREE_INPUT;
     }
     else if (tree && spn_path_roots_intersect(g->roots, spn_path_str(g->roots, sp_str_buf_as_mem(&buf), artifact->path))) {
@@ -247,8 +247,8 @@ spn_dag_digest_t spn_dag_hash_final(spn_digest_ctx_t* ctx) {
 
 spn_dag_digest_t spn_dag_weak_key(const spn_dag_t* g, const spn_dag_artifact_state_t* artifacts, spn_dag_id_t action_id) {
   spn_dag_action_t action = spn_dag_find_action(g, action_id);
-  si_da(spn_dag_id_t) consumes = g->consumes[action_id.index];
-  si_da(spn_dag_id_t) produces = g->produces[action_id.index];
+  si_da(spn_dag_id_t) consumes = g->actions.consumes[action_id.index];
+  si_da(spn_dag_id_t) produces = g->actions.produces[action_id.index];
 
   spn_digest_ctx_t ctx = sp_zero;
   spn_digest_init(&ctx);

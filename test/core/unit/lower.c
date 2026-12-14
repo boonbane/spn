@@ -345,29 +345,29 @@ static void push_labels(sp_mem_t mem, const spn_dag_t* g, si_da(sp_str_t)* label
 static si_da(lowered_t) lower_graph(sp_mem_t mem, const spn_dag_t* g) {
   sp_ht(spn_dag_id_t, u8) rsps = SP_NULLPTR;
   sp_ht_init(mem, rsps);
-  si_da_for(g->actions, it) {
-    const spn_dag_action_t* action = &g->actions[it];
+  si_da_for(g->actions.entries, it) {
+    const spn_dag_action_t* action = &g->actions.entries[it];
     if (classify(action->execute) == NODE_RSP) {
-      sp_ht_insert(rsps, g->produces[it][0], (u8)true);
+      sp_ht_insert(rsps, g->actions.produces[it][0], (u8)true);
     }
   }
 
   si_da(lowered_t) lowered = sp_zero;
-  si_da_for(g->actions, it) {
-    const spn_dag_action_t* action = &g->actions[it];
+  si_da_for(g->actions.entries, it) {
+    const spn_dag_action_t* action = &g->actions.entries[it];
     node_t kind = classify(action->execute);
     if (kind == NODE_RSP || kind == NODE_STDINC) {
       continue;
     }
     lowered_t row = { .kind = kind };
-    si_da_for_value(g->consumes[it], consumed) {
+    si_da_for_value(g->actions.consumes[it], consumed) {
       if (sp_ht_getp(rsps, consumed)) {
         continue;
       }
       si_da_push(mem, row.consumes, label(g, consumed));
     }
-    push_labels(mem, g, &row.orders, g->orders[it]);
-    push_labels(mem, g, &row.produces, g->produces[it]);
+    push_labels(mem, g, &row.orders, g->actions.orders[it]);
+    push_labels(mem, g, &row.produces, g->actions.produces[it]);
     si_da_push(mem, lowered, row);
   }
   return lowered;

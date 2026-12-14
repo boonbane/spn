@@ -789,7 +789,7 @@ spn_dag_build_t* spn_dag_build_new(spn_op_t* op) {
 spn_err_t spn_dag_build_run(spn_dag_build_t* b, u32 workers) {
   spn_thread_pool_t pool = sp_zero;
   spn_thread_pool_init(&pool, spn.mem, (spn_thread_pool_config_t) {
-    .workers = sp_min(workers, (u32)si_da_size(b->graph->actions)),
+    .workers = sp_min(workers, (u32)si_da_size(b->graph->actions.entries)),
     .on_worker_exit = spn_wasm_thread_exit,
   });
 
@@ -814,7 +814,7 @@ spn_err_t spn_dag_build_run(spn_dag_build_t* b, u32 workers) {
   sp_mem_t mem = b->session->ctx->events->mem;
   spn_dag_id_t artifact = diag->artifact;
   if (!artifact.occupied && diag->action.occupied) {
-    si_da(spn_dag_id_t) produces = b->graph->produces[diag->action.index];
+    si_da(spn_dag_id_t) produces = b->graph->actions.produces[diag->action.index];
     if (!si_da_empty(produces)) {
       artifact = produces[0];
     }
