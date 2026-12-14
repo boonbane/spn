@@ -567,6 +567,17 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
         }
       }
     }
+    si_da_for_value(target->target->embed, embed) {
+      spn_user_node_t* node = SP_NULLPTR;
+      spn_try(resolve_node(u, target->pkg, embed.node, &node));
+      si_da_push(u->mem, target->embeds, ((spn_embed_unit_t) {
+        .kind = embed.kind,
+        .path = embed.path,
+        .dest = embed.dest,
+        .types = embed.types,
+        .node = node,
+      }));
+    }
     if (target->langs[SPN_LANG_CXX]) {
       spn_build_unit_t* build = target->pkg->build;
       if (spn_arg_empty(build->toolchain->cc.cxx.program)) {

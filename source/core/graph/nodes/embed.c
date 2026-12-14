@@ -16,18 +16,18 @@
 #include "unit/unit.h"
 
 static spn_err_t embed_files(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* embed, spn_cc_embed_ctx_t* embedder) {
-  si_target_t* eval = embed->unit->target;
+  si_da(spn_embed_unit_t) embeds = embed->unit->embeds;
   const spn_path_roots_t* roots = c->roots;
 
   spn_event_buffer_push(spn.events, (spn_event_t) {
     .kind = SPN_EVENT_EMBED_START,
-    .embed_start = { .subject = embed->subject, .num_files = si_da_size(eval->embed) },
+    .embed_start = { .subject = embed->subject, .num_files = si_da_size(embeds) },
   });
 
   sp_tm_timer_t timer = sp_tm_start_timer();
 
-  si_da_for(eval->embed, it) {
-    spn_embed_t entry = eval->embed[it];
+  si_da_for(embeds, it) {
+    spn_embed_unit_t entry = embeds[it];
     spn_embed_types_t types = entry.types;
 
     if (sp_str_empty(types.data)) {
