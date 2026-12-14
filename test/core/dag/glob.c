@@ -314,6 +314,7 @@ typedef struct {
   dag_test_env_t dag;
   sp_path_t root;
   spn_path_t pattern;
+  spn_dag_artifact_id_t output;
 } env_t;
 
 static const exec_test_t exec_tests [] = {
@@ -331,7 +332,7 @@ static const exec_test_t exec_tests [] = {
 
 static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
   env_t* env = (env_t*)user_data;
-  spn_try(dag_test_exec_stamp(c, &env->dag));
+  spn_try(dag_test_exec_stamp(c, &env->dag, env->output));
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   spn_dag_glob_result_t glob = sp_zero;
   spn_err_t err = spn_dag_glob(s.mem, c->roots, env->pattern, &glob);
@@ -370,7 +371,8 @@ sp_test_each(dag_glob, exec, exec_test_t, exec_tests) {
       .execute = execute_action,
       .user_data = &env
     });
-    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, spn_dag_add_output(g, sp_str_lit("O"))));
+    env.output = spn_dag_add_output(g, sp_str_lit("O"));
+    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, env.output));
 
     sp_expect_eq(t, SPN_OK, dag_test_run(&env.dag));
     sp_expect_eq(t, run->expect_runs, env.dag.runs);

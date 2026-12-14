@@ -38,6 +38,8 @@ typedef struct {
 typedef struct {
   env_t* env;
   const action_t* spec;
+  spn_dag_artifact_id_t inputs [DAG_TEST_MAX_INPUTS];
+  spn_dag_artifact_id_t output;
 } ctx_t;
 
 sp_test_suite(dag_parallel, .serial = true);
@@ -169,15 +171,18 @@ static spn_err_t execute_graph(const si_dag_ctx_t* c, void* user_data) {
     });
   }
 
-  si_da_for(c->consumes, it) {
+  sp_carr_for(ctx->spec->inputs, it) {
+    if (!ctx->spec->inputs[it]) {
+      break;
+    }
     sp_sys_file_meta_t meta = sp_zero;
-    if (sp_fs_get_path_metadata_at(si_dag_input_at(c, c->consumes[it]), &meta)) {
+    if (sp_fs_get_path_metadata_at(si_dag_input_at(c, ctx->inputs[it]), &meta)) {
       return SPN_ERR_DAG_ACTION;
     }
   }
 
   sp_atomic_s32_add(&ctx->env->runs, 1, SP_ATOMIC_SEQ_CST);
-  spn_path_t output = si_dag_resolve_output(c, c->produces[0]);
+  spn_path_t output = si_dag_resolve_output(c, ctx->output);
   sp_str_t content = sp_cstr_as_str(ctx->spec->identity);
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   spn_path_t target = ctx->spec->tree
@@ -209,11 +214,12 @@ static sp_err_t build_graph(sp_test_t* t, env_t* env, spn_dag_t* g, const test_t
       if (!spec->inputs[ii]) {
         break;
       }
-      spn_dag_action_add_input(g, action, spn_dag_add_file(g, dag_test_env_rooted(&env->dag, sp_cstr_as_str(spec->inputs[ii]))));
+      ctx->inputs[ii] = spn_dag_add_file(g, dag_test_env_rooted(&env->dag, sp_cstr_as_str(spec->inputs[ii])));
+      spn_dag_action_add_input(g, action, ctx->inputs[ii]);
     }
     spn_path_t output = dag_test_env_rooted(&env->dag, sp_cstr_as_str(spec->output));
-    spn_dag_artifact_id_t out = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
-    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, out));
+    ctx->output = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
+    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, ctx->output));
   }
 
   return SP_OK;

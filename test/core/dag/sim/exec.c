@@ -56,6 +56,7 @@ typedef struct {
   const action_t* spec;
   behavior_t behavior;
   env_t* env;
+  spn_dag_artifact_id_t outputs [DAG_TEST_MAX_OUTPUTS];
 } ctx_t;
 
 static const test_t tests [] = {
@@ -166,13 +167,14 @@ static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
   }
 
   ctx->env->dag.runs++;
-  u64 count = si_da_size(c->produces);
-  si_da_for(c->produces, it) {
+  u32 count = 0;
+  sp_carr_detect_len(ctx->spec->outputs, count, ctx->spec->outputs[count]);
+  sp_for(it, count) {
     if (ctx->behavior == EXEC_BEHAVIOR_SKIP_LAST_OUTPUT && it + 1 == count) {
       continue;
     }
     sp_str_t content = sp_fmt(ctx->env->dag.mem, "{}{}", sp_fmt_cstr(ctx->spec->write[it]), sp_fmt_uint(ctx->env->dag.runs)).value;
-    if (sp_fs_write_at(dag_test_at(&ctx->env->dag, si_dag_resolve_output(c, c->produces[it])), content, SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms)) {
+    if (sp_fs_write_at(dag_test_at(&ctx->env->dag, si_dag_resolve_output(c, ctx->outputs[it])), content, SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms)) {
       return SPN_ERR_DAG_ACTION;
     }
   }
@@ -222,8 +224,8 @@ static sp_err_t run_action(sp_test_t* t, env_t* env, const action_t* spec, const
     if (!spec->outputs[it]) {
       break;
     }
-    spn_dag_artifact_id_t file = spn_dag_add_file(g, dag_test_env_rooted(&env->dag, sp_cstr_as_str(spec->outputs[it])));
-    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, file));
+    ctx.outputs[it] = spn_dag_add_file(g, dag_test_env_rooted(&env->dag, sp_cstr_as_str(spec->outputs[it])));
+    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, ctx.outputs[it]));
   }
 
   if (op->unavailable[0]) {
@@ -234,7 +236,7 @@ static sp_err_t run_action(sp_test_t* t, env_t* env, const action_t* spec, const
         break;
       }
       outputs[it] = (spn_dag_action_output_t) {
-        .name = spn_dag_find_artifact(g, g->actions.produces[action.index][it]).name,
+        .name = spn_dag_find_artifact(g, ctx.outputs[it]).name,
         .digest = dag_test_digest(op->unavailable[it])
       };
       count++;
@@ -264,7 +266,7 @@ static sp_err_t run_action(sp_test_t* t, env_t* env, const action_t* spec, const
       return err;
     }
 
-    spn_dag_digest_t digest = spn_dag_run_artifact(&env->dag.run, g->actions.produces[action.index][it]).digest;
+    spn_dag_digest_t digest = spn_dag_run_artifact(&env->dag.run, ctx.outputs[it]).digest;
     sp_must(t, spn_dag_digest_valid(digest));
     sp_expect(t, spn_dag_digest_equal(digest, dag_test_digest(op->expect.contents[it])));
   }

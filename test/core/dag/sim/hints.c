@@ -88,6 +88,7 @@ sp_test_each(dag_hints, roundtrip, test_t, tests) {
 typedef struct {
   dag_test_env_t dag;
   spn_path_t obs;
+  spn_dag_artifact_id_t output;
 } env_t;
 
 typedef struct {
@@ -103,7 +104,7 @@ static const step_t steps [] = {
 
 static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
   env_t* env = (env_t*)user_data;
-  spn_try(dag_test_exec_stamp(c, &env->dag));
+  spn_try(dag_test_exec_stamp(c, &env->dag, env->output));
   si_dag_observe(c, (spn_dag_obs_t) {
     .kind = SPN_DAG_OBS_FILE,
     .path = env->obs
@@ -120,7 +121,8 @@ static sp_err_t execute_observing(sp_test_t* t, env_t* env, const c8* identity) 
     .execute = execute_action,
     .user_data = env
   });
-  sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, spn_dag_add_file(g, dag_test_env_rooted(&env->dag, sp_str_lit("O")))));
+  env->output = spn_dag_add_file(g, dag_test_env_rooted(&env->dag, sp_str_lit("O")));
+  sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, env->output));
   sp_expect_eq(t, SPN_OK, dag_test_run(&env->dag));
   return SP_OK;
 }

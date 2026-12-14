@@ -147,11 +147,10 @@ spn_err_t dag_test_exec_noop(const si_dag_ctx_t* c, void* user_data) {
   return SPN_OK;
 }
 
-spn_err_t dag_test_exec_stamp(const si_dag_ctx_t* c, void* user_data) {
-  dag_test_env_t* env = (dag_test_env_t*)user_data;
+spn_err_t dag_test_exec_stamp(const si_dag_ctx_t* c, dag_test_env_t* env, spn_dag_artifact_id_t output) {
   env->runs++;
   sp_str_t content = sp_fmt(env->mem, "{}", sp_fmt_uint(env->runs)).value;
-  return sp_fs_write_at(dag_test_at(env, si_dag_resolve_output(c, c->produces[0])), content, SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms) ? SPN_ERR_DAG_ACTION : SPN_OK;
+  return sp_fs_write_at(dag_test_at(env, si_dag_resolve_output(c, output)), content, SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms) ? SPN_ERR_DAG_ACTION : SPN_OK;
 }
 
 sp_err_t dag_test_expect_file(sp_test_t* t, sp_mem_t mem, sp_path_t path, const c8* expected) {

@@ -210,6 +210,7 @@ typedef struct {
 struct si_dag_action_handle {
   spn_dag_run_t* run;
   const output_t* outputs;
+  u64 count;
 };
 
 struct si_dag_run_state {
@@ -463,8 +464,8 @@ spn_path_t si_dag_resolve_input(const si_dag_ctx_t* c, spn_dag_artifact_id_t id)
 }
 
 spn_path_t si_dag_resolve_output(const si_dag_ctx_t* c, spn_dag_artifact_id_t id) {
-  si_da_for(c->produces, it) {
-    if (c->produces[it].index == id.index) {
+  sp_for(it, c->handle->count) {
+    if (c->handle->outputs[it].artifact.id.index == id.index) {
       return c->handle->outputs[it].staged;
     }
   }
@@ -493,9 +494,8 @@ void si_dag_add_warm(const si_dag_ctx_t* c, s64 delta) {
   progress_wake(run);
 }
 
-static spn_dag_diag_t execute(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_action_t* action, si_da(spn_dag_artifact_id_t) consumes, si_da(spn_dag_artifact_id_t) produces, output_t* outputs, spn_dag_digest_t weak, spn_path_t staging) {
+static spn_dag_diag_t execute(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_action_t* action, output_t* outputs, u64 count, spn_dag_digest_t weak, spn_path_t staging) {
   const spn_path_roots_t* roots = run->g->roots;
-  u64 count = si_da_size(produces);
 
   sp_for(it, count) {
     outputs[it].staged = spn_path_join(mem, staging, outputs[it].artifact.name);
@@ -504,12 +504,10 @@ static spn_dag_diag_t execute(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_ac
     }
   }
 
-  si_dag_action_handle_t handle = { .run = run, .outputs = outputs };
+  si_dag_action_handle_t handle = { .run = run, .outputs = outputs, .count = count };
   spn_dag_obs_set_t obs = { .table = run->discovery };
   si_dag_ctx_t c = {
     .handle = &handle,
-    .consumes = consumes,
-    .produces = produces,
     .roots = roots,
     .scratch = staging,
     .obs = action->kind == SPN_DAG_ACTION_DISCOVERED ? &obs : SP_NULLPTR,
@@ -708,7 +706,6 @@ spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_action_id_t id) {
 
   sp_mutex_lock(&run->mutex);
   spn_dag_action_t action = spn_dag_find_action(run->g, id);
-  si_da(spn_dag_artifact_id_t) consumes = run->g->actions.consumes[id.index];
   si_da(spn_dag_artifact_id_t) produces = run->g->actions.produces[id.index];
   spn_dag_digest_t weak = spn_dag_weak_key(run->g, run->artifacts, id);
   u64 count = si_da_size(produces);
@@ -771,7 +768,7 @@ spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_action_id_t id) {
     sp_path_t dir = spn_path_at(run->g->roots, staging);
     diag = sp_fs_create_dir_at(dir)
       ? (spn_dag_diag_t) { .err = SPN_ERR_DAG_SCRATCH }
-      : execute(s.mem, run, &action, consumes, produces, outputs, weak, staging);
+      : execute(s.mem, run, &action, outputs, count, weak, staging);
     diag.action = id;
     sp_fs_remove_dir_at(dir);
   }

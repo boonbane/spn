@@ -38,6 +38,8 @@ typedef struct {
 typedef struct {
   dag_test_env_t* env;
   const action_t* spec;
+  spn_dag_artifact_id_t inputs [DAG_TEST_MAX_INPUTS];
+  spn_dag_artifact_id_t output;
 } ctx_t;
 
 static const test_t tests [] = {
@@ -283,9 +285,12 @@ static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
     ctx->env->runs++;
     return SPN_OK;
   }
-  si_da_for(c->consumes, it) {
+  sp_carr_for(ctx->spec->inputs, it) {
+    if (!ctx->spec->inputs[it]) {
+      break;
+    }
     sp_sys_file_meta_t meta = sp_zero;
-    if (sp_fs_get_path_metadata_at(dag_test_at(ctx->env, si_dag_resolve_input(c, c->consumes[it])), &meta)) {
+    if (sp_fs_get_path_metadata_at(dag_test_at(ctx->env, si_dag_resolve_input(c, ctx->inputs[it])), &meta)) {
       return SPN_ERR_DAG_ACTION;
     }
   }
@@ -299,7 +304,7 @@ static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
     }
   }
   ctx->env->runs++;
-  spn_path_t output = si_dag_resolve_output(c, c->produces[0]);
+  spn_path_t output = si_dag_resolve_output(c, ctx->output);
   sp_str_t content = ctx->spec->writes
     ? sp_cstr_as_str(ctx->spec->writes)
     : sp_fmt(ctx->env->mem, "{}", sp_fmt_uint(ctx->env->runs)).value;
@@ -331,7 +336,8 @@ static sp_err_t build_graph(sp_test_t* t, dag_test_env_t* env, spn_dag_t* g, con
       if (!spec->inputs[ii]) {
         break;
       }
-      spn_dag_action_add_input(g, action, spn_dag_add_file(g, dag_test_env_rooted(env, sp_cstr_as_str(spec->inputs[ii]))));
+      ctx->inputs[ii] = spn_dag_add_file(g, dag_test_env_rooted(env, sp_cstr_as_str(spec->inputs[ii])));
+      spn_dag_action_add_input(g, action, ctx->inputs[ii]);
     }
     sp_carr_for(spec->orders, oi) {
       if (!spec->orders[oi]) {
@@ -340,8 +346,8 @@ static sp_err_t build_graph(sp_test_t* t, dag_test_env_t* env, spn_dag_t* g, con
       spn_dag_action_add_order(g, action, spn_dag_add_file(g, dag_test_env_rooted(env, sp_cstr_as_str(spec->orders[oi]))));
     }
     spn_path_t output = dag_test_env_rooted(env, sp_cstr_as_str(spec->output));
-    spn_dag_artifact_id_t out_id = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
-    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, out_id));
+    ctx->output = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
+    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, ctx->output));
   }
 
   return SP_OK;
@@ -392,7 +398,8 @@ sp_test_each(dag_run, builds, test_t, tests) {
         if (!spec->inputs[ii]) {
           break;
         }
-        spn_dag_action_add_input(g, action, spn_dag_add_file(g, dag_test_env_rooted(&env, sp_cstr_as_str(spec->inputs[ii]))));
+        ctx->inputs[ii] = spn_dag_add_file(g, dag_test_env_rooted(&env, sp_cstr_as_str(spec->inputs[ii])));
+        spn_dag_action_add_input(g, action, ctx->inputs[ii]);
       }
       sp_carr_for(spec->orders, oi) {
         if (!spec->orders[oi]) {
@@ -401,8 +408,8 @@ sp_test_each(dag_run, builds, test_t, tests) {
         spn_dag_action_add_order(g, action, spn_dag_add_file(g, dag_test_env_rooted(&env, sp_cstr_as_str(spec->orders[oi]))));
       }
       spn_path_t output = dag_test_env_rooted(&env, sp_cstr_as_str(spec->output));
-      spn_dag_artifact_id_t out_id = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
-      sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, out_id));
+      ctx->output = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
+      sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, ctx->output));
     }
 
     spn_err_t err = dag_test_run(&env);

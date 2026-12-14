@@ -13,7 +13,6 @@ typedef struct {
   struct {
     bool roots_match;
     bool output_under_scratch;
-    bool arrays_match;
     sp_str_t output_name;
     sp_str_t input_content;
   } seen;
@@ -36,9 +35,6 @@ static spn_err_t consume(const si_dag_ctx_t* c, void* user_data) {
   spn_path_t output = si_dag_resolve_output(c, env->output);
   env->seen.roots_match = c->roots == &env->dag.roots;
   env->seen.output_under_scratch = spn_path_equal(spn_path_parent(output), c->scratch);
-  env->seen.arrays_match = si_da_size(c->consumes) == 1 && si_da_size(c->produces) == 1
-    && spn_path_equal(si_dag_resolve_input(c, c->consumes[0]), input)
-    && spn_path_equal(si_dag_resolve_output(c, c->produces[0]), output);
   env->seen.output_name = sp_str_copy(env->dag.mem, sp_fs_get_name(output.sub));
   sp_str_t content = sp_zero;
   if (sp_fs_read_at(env->dag.mem, dag_test_at(&env->dag, input), &content)) {
@@ -75,7 +71,6 @@ sp_test_each(dag_action_ctx, resolve, resolve_test_t, resolve_tests) {
   sp_expect_eq(t, SPN_OK, dag_test_run(&env.dag));
   sp_expect(t, env.seen.roots_match);
   sp_expect(t, env.seen.output_under_scratch);
-  sp_expect(t, env.seen.arrays_match);
   sp_expect_str_eq_c(t, env.seen.output_name, "Y");
   sp_expect_str_eq_c(t, env.seen.input_content, "A");
   return dag_test_expect_file(t, env.dag.mem, dag_test_env_path(&env.dag, sp_str_lit("Y")), "A");
@@ -90,6 +85,7 @@ typedef struct {
 
 typedef struct {
   dag_test_env_t dag;
+  spn_dag_artifact_id_t output;
   u32 fired;
   struct {
     u64 warm;
@@ -112,7 +108,7 @@ static spn_err_t warm(const si_dag_ctx_t* c, void* user_data) {
   env->seen.warm = sp_atomic_u64_load(&env->dag.run.progress.warm, SP_ATOMIC_SEQ_CST);
   env->seen.fired = env->fired;
   si_dag_add_warm(c, -7);
-  return dag_test_exec_stamp(c, &env->dag);
+  return dag_test_exec_stamp(c, &env->dag, env->output);
 }
 
 sp_test_each(dag_action_ctx, warm, warm_test_t, warm_tests) {
@@ -127,7 +123,8 @@ sp_test_each(dag_action_ctx, warm, warm_test_t, warm_tests) {
     .execute = warm,
     .user_data = &env
   });
-  sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, spn_dag_add_file(g, dag_test_env_rooted(&env.dag, sp_str_lit("O")))));
+  env.output = spn_dag_add_file(g, dag_test_env_rooted(&env.dag, sp_str_lit("O")));
+  sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, env.output));
 
   sp_expect_eq(t, SPN_OK, dag_test_run(&env.dag));
   sp_expect_eq(t, it->expect_warm, env.seen.warm);
@@ -144,6 +141,7 @@ typedef struct {
 
 typedef struct {
   dag_test_env_t dag;
+  spn_dag_artifact_id_t output;
   bool seen_obs;
 } obs_env_t;
 
@@ -156,7 +154,7 @@ static const obs_test_t obs_tests [] = {
 static spn_err_t observe(const si_dag_ctx_t* c, void* user_data) {
   obs_env_t* env = (obs_env_t*)user_data;
   env->seen_obs = c->obs != SP_NULLPTR;
-  return dag_test_exec_stamp(c, &env->dag);
+  return dag_test_exec_stamp(c, &env->dag, env->output);
 }
 
 sp_test_each(dag_action_ctx, obs, obs_test_t, obs_tests) {
@@ -170,7 +168,8 @@ sp_test_each(dag_action_ctx, obs, obs_test_t, obs_tests) {
     .execute = observe,
     .user_data = &env
   });
-  sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, spn_dag_add_file(g, dag_test_env_rooted(&env.dag, sp_str_lit("O")))));
+  env.output = spn_dag_add_file(g, dag_test_env_rooted(&env.dag, sp_str_lit("O")));
+  sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, env.output));
 
   sp_expect_eq(t, SPN_OK, dag_test_run(&env.dag));
   sp_expect_eq(t, it->expect_obs, env.seen_obs);

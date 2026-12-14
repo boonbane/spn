@@ -82,8 +82,6 @@ typedef struct si_dag_run_state si_dag_run_state_t;
 
 typedef struct {
   si_dag_action_handle_t* handle;
-  const si_da(spn_dag_artifact_id_t) consumes;
-  const si_da(spn_dag_artifact_id_t) produces;
   const spn_path_roots_t* roots;
   spn_path_t scratch;
   spn_dag_obs_set_t* obs;

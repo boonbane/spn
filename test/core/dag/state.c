@@ -18,6 +18,7 @@ typedef struct {
 typedef struct {
   dag_test_env_t* env;
   const c8* content;
+  spn_dag_artifact_id_t output;
 } write_t;
 
 static const fact_t facts [] = {
@@ -40,7 +41,7 @@ static const fact_t facts [] = {
 
 static spn_err_t write_output(const si_dag_ctx_t* c, void* user_data) {
   write_t* write = (write_t*)user_data;
-  return sp_fs_write_at(dag_test_at(write->env, si_dag_resolve_output(c, c->produces[0])), sp_cstr_as_str(write->content), SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms) ? SPN_ERR_DAG_ACTION : SPN_OK;
+  return sp_fs_write_at(dag_test_at(write->env, si_dag_resolve_output(c, write->output)), sp_cstr_as_str(write->content), SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms) ? SPN_ERR_DAG_ACTION : SPN_OK;
 }
 
 static sp_err_t check_fact(sp_test_t* t, spn_dag_store_kind_t kind, const fact_t* fact) {
@@ -49,15 +50,15 @@ static sp_err_t check_fact(sp_test_t* t, spn_dag_store_kind_t kind, const fact_t
   dag_test_env_t env;
   dag_test_env_init(&env, t, (dag_test_env_config_t) { .sub = dag_test_store_name(kind), .store = kind });
   dag_test_env_create(&env, sp_str_lit("S"), sp_str_lit("A"));
-  write_t writes [] = {
-    { .env = &env, .content = "B" },
-    { .env = &env, .content = "C" },
-  };
 
   spn_dag_t* g = dag_test_env_graph(&env);
   spn_dag_artifact_id_t s = spn_dag_add_file(g, dag_test_env_rooted(&env, sp_str_lit("S")));
   spn_dag_artifact_id_t x = spn_dag_add_output(g, sp_str_lit("X"));
   spn_dag_artifact_id_t y = spn_dag_add_file(g, dag_test_env_rooted(&env, sp_str_lit("Y")));
+  write_t writes [] = {
+    { .env = &env, .content = "B", .output = x },
+    { .env = &env, .content = "C", .output = y },
+  };
   spn_dag_action_id_t p = spn_dag_add_action(g, (spn_dag_action_config_t) { .identity = dag_test_digest("P"), .execute = write_output, .user_data = &writes[0] });
   spn_dag_action_id_t c = spn_dag_add_action(g, (spn_dag_action_config_t) { .identity = dag_test_digest("C"), .execute = write_output, .user_data = &writes[1] });
   spn_dag_action_add_input(g, p, s);
@@ -117,14 +118,20 @@ typedef struct {
   } expect;
 } execute_t;
 
+typedef struct {
+  dag_test_env_t* env;
+  spn_dag_artifact_id_t input;
+  spn_dag_artifact_id_t output;
+} copy_t;
+
 static const execute_t executes [] = {
   { .name = "seeds_sources", .source = "A", .expect = { .output = "A" } },
   { .name = "missing_source_fails", .expect = { .err = SPN_ERR_DAG_MISSING_INPUT } },
 };
 
 static spn_err_t copy_input(const si_dag_ctx_t* c, void* user_data) {
-  dag_test_env_t* env = (dag_test_env_t*)user_data;
-  return sp_fs_copy_file_at(dag_test_at(env, si_dag_resolve_input(c, c->consumes[0])), dag_test_at(env, si_dag_resolve_output(c, c->produces[0])), SP_FS_WRITE_REPLACE) ? SPN_ERR_DAG_ACTION : SPN_OK;
+  copy_t* copy = (copy_t*)user_data;
+  return sp_fs_copy_file_at(dag_test_at(copy->env, si_dag_resolve_input(c, copy->input)), dag_test_at(copy->env, si_dag_resolve_output(c, copy->output)), SP_FS_WRITE_REPLACE) ? SPN_ERR_DAG_ACTION : SPN_OK;
 }
 
 sp_test_each(dag_state, execute, execute_t, executes) {
@@ -135,9 +142,14 @@ sp_test_each(dag_state, execute, execute_t, executes) {
   }
 
   spn_dag_t* g = dag_test_env_graph(&env);
-  spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) { .identity = dag_test_digest("I"), .execute = copy_input, .user_data = &env });
-  spn_dag_action_add_input(g, action, spn_dag_add_file(g, dag_test_env_rooted(&env, sp_str_lit("S"))));
-  sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, spn_dag_add_file(g, dag_test_env_rooted(&env, sp_str_lit("O")))));
+  copy_t copy = {
+    .env = &env,
+    .input = spn_dag_add_file(g, dag_test_env_rooted(&env, sp_str_lit("S"))),
+    .output = spn_dag_add_file(g, dag_test_env_rooted(&env, sp_str_lit("O"))),
+  };
+  spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) { .identity = dag_test_digest("I"), .execute = copy_input, .user_data = &copy });
+  spn_dag_action_add_input(g, action, copy.input);
+  sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, copy.output));
 
   sp_expect_eq(t, it->expect.err, dag_test_run(&env));
   sp_expect_eq(t, it->expect.err, env.run.diag.err);
