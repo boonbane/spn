@@ -19,7 +19,7 @@
 #include "toolchain/linker.h"
 #include "profile/types.h"
 
-si_da(spn_path_t) si_dag_build_paths(sp_mem_t mem, const si_dag_ctx_t* c, si_da(spn_dag_id_t) ids) {
+si_da(spn_path_t) si_dag_build_paths(sp_mem_t mem, const si_dag_ctx_t* c, si_da(spn_dag_artifact_id_t) ids) {
   si_da(spn_path_t) paths = sp_zero;
   si_da_for(ids, it) {
     si_da_push(mem, paths, si_dag_resolve_input(c, ids[it]));

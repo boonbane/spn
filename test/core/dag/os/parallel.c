@@ -199,7 +199,7 @@ static sp_err_t build_graph(sp_test_t* t, env_t* env, spn_dag_t* g, const test_t
     ctx->env = env;
     ctx->spec = spec;
 
-    spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
       .kind = spec->discovers[0] ? SPN_DAG_ACTION_DISCOVERED : SPN_DAG_ACTION_STATIC,
       .identity = dag_test_digest(spec->identity),
       .execute = execute_graph,
@@ -212,7 +212,7 @@ static sp_err_t build_graph(sp_test_t* t, env_t* env, spn_dag_t* g, const test_t
       spn_dag_action_add_input(g, action, spn_dag_add_file(g, dag_test_env_rooted(&env->dag, sp_cstr_as_str(spec->inputs[ii]))));
     }
     spn_path_t output = dag_test_env_rooted(&env->dag, sp_cstr_as_str(spec->output));
-    spn_dag_id_t out = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
+    spn_dag_artifact_id_t out = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
     sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, out));
   }
 

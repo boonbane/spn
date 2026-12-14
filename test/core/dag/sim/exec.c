@@ -203,7 +203,7 @@ static sp_err_t run_action(sp_test_t* t, env_t* env, const action_t* spec, const
     .env = env
   };
 
-  spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+  spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
     .kind = spec->kind,
     .identity = dag_test_digest(spec->identity),
     .execute = execute_action,
@@ -222,7 +222,7 @@ static sp_err_t run_action(sp_test_t* t, env_t* env, const action_t* spec, const
     if (!spec->outputs[it]) {
       break;
     }
-    spn_dag_id_t file = spn_dag_add_file(g, dag_test_env_rooted(&env->dag, sp_cstr_as_str(spec->outputs[it])));
+    spn_dag_artifact_id_t file = spn_dag_add_file(g, dag_test_env_rooted(&env->dag, sp_cstr_as_str(spec->outputs[it])));
     sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, file));
   }
 

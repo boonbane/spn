@@ -22,7 +22,7 @@ sp_test(dag_action_ctx_os, canonical_resolves_symlinked_head) {
   env.probe = dag_test_env_rooted(&env.dag, sp_str_lit("link/H"));
 
   spn_dag_t* g = dag_test_env_graph(&env.dag);
-  spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+  spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
     .identity = dag_test_digest("K"),
     .execute = canonicalize,
     .user_data = &env

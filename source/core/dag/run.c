@@ -195,7 +195,7 @@ spn_err_t spn_dag_file_cache_seed(spn_dag_file_cache_t* c, spn_path_t path, spn_
   return SPN_OK;
 }
 
-spn_dag_artifact_state_t spn_dag_run_artifact(const spn_dag_run_t* run, spn_dag_id_t id) {
+spn_dag_artifact_state_t spn_dag_run_artifact(const spn_dag_run_t* run, spn_dag_artifact_id_t id) {
   sp_assert(id.occupied);
   sp_assert(id.graph == run->g->id);
   return run->artifacts[id.index];
@@ -215,7 +215,7 @@ struct si_dag_action_handle {
 struct si_dag_run_state {
   sp_mem_t mem;
   si_da(u32) pending;
-  si_da(spn_dag_id_t) ready;
+  si_da(spn_dag_action_id_t) ready;
   u64 completed;
   spn_path_t scratch;
 };
@@ -454,7 +454,7 @@ static spn_err_t strong_key(spn_dag_run_t* run, spn_dag_digest_t weak, si_da(spn
   return err;
 }
 
-spn_path_t si_dag_resolve_input(const si_dag_ctx_t* c, spn_dag_id_t id) {
+spn_path_t si_dag_resolve_input(const si_dag_ctx_t* c, spn_dag_artifact_id_t id) {
   spn_dag_run_t* run = c->handle->run;
   sp_mutex_lock(&run->mutex);
   spn_path_t location = spn_dag_run_artifact(run, id).location;
@@ -462,7 +462,7 @@ spn_path_t si_dag_resolve_input(const si_dag_ctx_t* c, spn_dag_id_t id) {
   return location;
 }
 
-spn_path_t si_dag_resolve_output(const si_dag_ctx_t* c, spn_dag_id_t id) {
+spn_path_t si_dag_resolve_output(const si_dag_ctx_t* c, spn_dag_artifact_id_t id) {
   si_da_for(c->produces, it) {
     if (c->produces[it].index == id.index) {
       return c->handle->outputs[it].staged;
@@ -471,11 +471,11 @@ spn_path_t si_dag_resolve_output(const si_dag_ctx_t* c, spn_dag_id_t id) {
   sp_unreachable_return(sp_zero_s(spn_path_t));
 }
 
-sp_path_t si_dag_input_at(const si_dag_ctx_t* c, spn_dag_id_t id) {
+sp_path_t si_dag_input_at(const si_dag_ctx_t* c, spn_dag_artifact_id_t id) {
   return spn_path_at(c->roots, si_dag_resolve_input(c, id));
 }
 
-sp_path_t si_dag_output_at(const si_dag_ctx_t* c, spn_dag_id_t id) {
+sp_path_t si_dag_output_at(const si_dag_ctx_t* c, spn_dag_artifact_id_t id) {
   return spn_path_at(c->roots, si_dag_resolve_output(c, id));
 }
 
@@ -493,7 +493,7 @@ void si_dag_add_warm(const si_dag_ctx_t* c, s64 delta) {
   progress_wake(run);
 }
 
-static spn_dag_diag_t execute(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_action_t* action, si_da(spn_dag_id_t) consumes, si_da(spn_dag_id_t) produces, output_t* outputs, spn_dag_digest_t weak, spn_path_t staging) {
+static spn_dag_diag_t execute(sp_mem_t mem, spn_dag_run_t* run, const spn_dag_action_t* action, si_da(spn_dag_artifact_id_t) consumes, si_da(spn_dag_artifact_id_t) produces, output_t* outputs, spn_dag_digest_t weak, spn_path_t staging) {
   const spn_path_roots_t* roots = run->g->roots;
   u64 count = si_da_size(produces);
 
@@ -688,7 +688,7 @@ spn_err_t spn_dag_run_begin(spn_dag_run_t* run, sp_mem_t mem) {
   return err;
 }
 
-spn_dag_id_t spn_dag_run_next(spn_dag_run_t* run) {
+spn_dag_action_id_t spn_dag_run_next(spn_dag_run_t* run) {
   si_dag_run_state_t* state = run->state;
 
   if (!run->diag.err && run->cancel && sp_atomic_s32_load(run->cancel, SP_ATOMIC_SEQ_CST)) {
@@ -696,20 +696,20 @@ spn_dag_id_t spn_dag_run_next(spn_dag_run_t* run) {
   }
 
   if (run->diag.err || si_da_empty(state->ready)) {
-    return (spn_dag_id_t) sp_zero;
+    return (spn_dag_action_id_t) sp_zero;
   }
-  spn_dag_id_t id = *si_da_back(state->ready);
+  spn_dag_action_id_t id = *si_da_back(state->ready);
   si_da_pop(state->ready);
   return id;
 }
 
-spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
+spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_action_id_t id) {
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
 
   sp_mutex_lock(&run->mutex);
   spn_dag_action_t action = spn_dag_find_action(run->g, id);
-  si_da(spn_dag_id_t) consumes = run->g->actions.consumes[id.index];
-  si_da(spn_dag_id_t) produces = run->g->actions.produces[id.index];
+  si_da(spn_dag_artifact_id_t) consumes = run->g->actions.consumes[id.index];
+  si_da(spn_dag_artifact_id_t) produces = run->g->actions.produces[id.index];
   spn_dag_digest_t weak = spn_dag_weak_key(run->g, run->artifacts, id);
   u64 count = si_da_size(produces);
   output_t* outputs = sp_alloc_n(s.mem, output_t, count);
@@ -793,7 +793,7 @@ spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_id_t id) {
   return diag;
 }
 
-void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id, spn_dag_diag_t diag) {
+void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_action_id_t id, spn_dag_diag_t diag) {
   si_dag_run_state_t* state = run->state;
 
   if (run->diag.err) {
@@ -829,7 +829,7 @@ spn_err_t spn_dag_run_end(spn_dag_run_t* run) {
 
 typedef struct {
   spn_dag_run_t* run;
-  spn_dag_id_t id;
+  spn_dag_action_id_t id;
   spn_dag_diag_t diag;
 } job_t;
 
@@ -848,7 +848,7 @@ spn_err_t spn_dag_run(spn_dag_run_t* run, spn_thread_pool_t* pool) {
 
   u32 running = 0;
   while (true) {
-    for (spn_dag_id_t id = spn_dag_run_next(run); id.occupied; id = spn_dag_run_next(run)) {
+    for (spn_dag_action_id_t id = spn_dag_run_next(run); id.occupied; id = spn_dag_run_next(run)) {
       job_t* job = sp_alloc_type(s.mem, job_t);
       *job = (job_t) { .run = run, .id = id };
       running++;

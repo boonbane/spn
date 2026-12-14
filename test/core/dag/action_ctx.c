@@ -8,8 +8,8 @@ typedef struct {
 
 typedef struct {
   dag_test_env_t dag;
-  spn_dag_id_t middle;
-  spn_dag_id_t output;
+  spn_dag_artifact_id_t middle;
+  spn_dag_artifact_id_t output;
   struct {
     bool roots_match;
     bool output_under_scratch;
@@ -53,7 +53,7 @@ sp_test_each(dag_action_ctx, resolve, resolve_test_t, resolve_tests) {
   dag_test_env_init(&env.dag, t, (dag_test_env_config_t) { .store = it->store });
 
   spn_dag_t* g = dag_test_env_graph(&env.dag);
-  spn_dag_id_t producer = spn_dag_add_action(g, (spn_dag_action_config_t) {
+  spn_dag_action_id_t producer = spn_dag_add_action(g, (spn_dag_action_config_t) {
     .identity = dag_test_digest("P"),
     .execute = produce,
     .user_data = &env
@@ -63,7 +63,7 @@ sp_test_each(dag_action_ctx, resolve, resolve_test_t, resolve_tests) {
     : spn_dag_add_output(g, sp_str_lit("X"));
   sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, producer, env.middle));
 
-  spn_dag_id_t consumer = spn_dag_add_action(g, (spn_dag_action_config_t) {
+  spn_dag_action_id_t consumer = spn_dag_add_action(g, (spn_dag_action_config_t) {
     .identity = dag_test_digest("C"),
     .execute = consume,
     .user_data = &env
@@ -122,7 +122,7 @@ sp_test_each(dag_action_ctx, warm, warm_test_t, warm_tests) {
   env.dag.run.wake = it->wake ? &wake : SP_NULLPTR;
 
   spn_dag_t* g = dag_test_env_graph(&env.dag);
-  spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+  spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
     .identity = dag_test_digest("W"),
     .execute = warm,
     .user_data = &env
@@ -164,7 +164,7 @@ sp_test_each(dag_action_ctx, obs, obs_test_t, obs_tests) {
   dag_test_env_init(&env.dag, t, (dag_test_env_config_t) { .store = SPN_DAG_STORE_MEM });
 
   spn_dag_t* g = dag_test_env_graph(&env.dag);
-  spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+  spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
     .kind = it->kind,
     .identity = dag_test_digest("B"),
     .execute = observe,

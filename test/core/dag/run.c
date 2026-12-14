@@ -321,7 +321,7 @@ static sp_err_t build_graph(sp_test_t* t, dag_test_env_t* env, spn_dag_t* g, con
     ctx->env = env;
     ctx->spec = spec;
 
-    spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
       .kind = spec->discovers[0] ? SPN_DAG_ACTION_DISCOVERED : spec->kind,
       .identity = dag_test_digest(spec->identity),
       .execute = execute_action,
@@ -340,7 +340,7 @@ static sp_err_t build_graph(sp_test_t* t, dag_test_env_t* env, spn_dag_t* g, con
       spn_dag_action_add_order(g, action, spn_dag_add_file(g, dag_test_env_rooted(env, sp_cstr_as_str(spec->orders[oi]))));
     }
     spn_path_t output = dag_test_env_rooted(env, sp_cstr_as_str(spec->output));
-    spn_dag_id_t out_id = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
+    spn_dag_artifact_id_t out_id = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
     sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, out_id));
   }
 
@@ -382,7 +382,7 @@ sp_test_each(dag_run, builds, test_t, tests) {
       ctx->env = &env;
       ctx->spec = spec;
 
-      spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+      spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
         .kind = spec->discovers[0] || spec->lists[0] ? SPN_DAG_ACTION_DISCOVERED : spec->kind,
         .identity = dag_test_digest(spec->identity),
         .execute = execute_action,
@@ -401,7 +401,7 @@ sp_test_each(dag_run, builds, test_t, tests) {
         spn_dag_action_add_order(g, action, spn_dag_add_file(g, dag_test_env_rooted(&env, sp_cstr_as_str(spec->orders[oi]))));
       }
       spn_path_t output = dag_test_env_rooted(&env, sp_cstr_as_str(spec->output));
-      spn_dag_id_t out_id = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
+      spn_dag_artifact_id_t out_id = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
       sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, out_id));
     }
 

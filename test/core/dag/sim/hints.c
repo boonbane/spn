@@ -114,7 +114,7 @@ static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
 static sp_err_t execute_observing(sp_test_t* t, env_t* env, const c8* identity) {
   spn_dag_file_cache_invalidate_all(&env->dag.files);
   spn_dag_t* g = dag_test_env_graph(&env->dag);
-  spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+  spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
     .kind = SPN_DAG_ACTION_DISCOVERED,
     .identity = dag_test_digest(identity),
     .execute = execute_action,

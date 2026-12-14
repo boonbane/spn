@@ -45,12 +45,12 @@ static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
 static sp_err_t run_once(sp_test_t* t, env_t* env) {
   dag_test_env_cold(&env->dag);
   spn_dag_t* g = dag_test_env_graph(&env->dag);
-  spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+  spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
     .identity = dag_test_digest("I"),
     .execute = execute_action,
     .user_data = env,
   });
-  spn_dag_id_t output = sp_zero;
+  spn_dag_artifact_id_t output = sp_zero;
   switch (env->output) {
     case OUTPUT_PATHLESS: output = spn_dag_add_output(g, sp_str_lit("O")); break;
     case OUTPUT_DECLARED: output = spn_dag_add_file(g, dag_test_env_rooted(&env->dag, sp_str_lit("O"))); break;

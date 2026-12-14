@@ -55,11 +55,11 @@ static sp_err_t check_fact(sp_test_t* t, spn_dag_store_kind_t kind, const fact_t
   };
 
   spn_dag_t* g = dag_test_env_graph(&env);
-  spn_dag_id_t s = spn_dag_add_file(g, dag_test_env_rooted(&env, sp_str_lit("S")));
-  spn_dag_id_t x = spn_dag_add_output(g, sp_str_lit("X"));
-  spn_dag_id_t y = spn_dag_add_file(g, dag_test_env_rooted(&env, sp_str_lit("Y")));
-  spn_dag_id_t p = spn_dag_add_action(g, (spn_dag_action_config_t) { .identity = dag_test_digest("P"), .execute = write_output, .user_data = &writes[0] });
-  spn_dag_id_t c = spn_dag_add_action(g, (spn_dag_action_config_t) { .identity = dag_test_digest("C"), .execute = write_output, .user_data = &writes[1] });
+  spn_dag_artifact_id_t s = spn_dag_add_file(g, dag_test_env_rooted(&env, sp_str_lit("S")));
+  spn_dag_artifact_id_t x = spn_dag_add_output(g, sp_str_lit("X"));
+  spn_dag_artifact_id_t y = spn_dag_add_file(g, dag_test_env_rooted(&env, sp_str_lit("Y")));
+  spn_dag_action_id_t p = spn_dag_add_action(g, (spn_dag_action_config_t) { .identity = dag_test_digest("P"), .execute = write_output, .user_data = &writes[0] });
+  spn_dag_action_id_t c = spn_dag_add_action(g, (spn_dag_action_config_t) { .identity = dag_test_digest("C"), .execute = write_output, .user_data = &writes[1] });
   spn_dag_action_add_input(g, p, s);
   sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, p, x));
   spn_dag_action_add_input(g, c, x);
@@ -67,9 +67,9 @@ static sp_err_t check_fact(sp_test_t* t, spn_dag_store_kind_t kind, const fact_t
 
   sp_must_eq(t, SPN_OK, dag_test_run(&env));
 
-  spn_dag_id_t ids [] = { s, x, y };
+  spn_dag_artifact_id_t ids [] = { s, x, y };
   const c8* names [] = { "S", "X", "Y" };
-  spn_dag_id_t id = sp_zero;
+  spn_dag_artifact_id_t id = sp_zero;
   sp_carr_for(names, it) {
     if (sp_cstr_equal(names[it], fact->artifact)) {
       id = ids[it];
@@ -135,7 +135,7 @@ sp_test_each(dag_state, execute, execute_t, executes) {
   }
 
   spn_dag_t* g = dag_test_env_graph(&env);
-  spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) { .identity = dag_test_digest("I"), .execute = copy_input, .user_data = &env });
+  spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) { .identity = dag_test_digest("I"), .execute = copy_input, .user_data = &env });
   spn_dag_action_add_input(g, action, spn_dag_add_file(g, dag_test_env_rooted(&env, sp_str_lit("S"))));
   sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, spn_dag_add_file(g, dag_test_env_rooted(&env, sp_str_lit("O")))));
 

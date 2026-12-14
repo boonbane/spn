@@ -34,7 +34,7 @@ typedef struct {
   const sp_dag_model_graph_t* graph;
   const u64* contents;
   sp_mem_t mem;
-  si_da(spn_dag_id_t) artifacts;
+  si_da(spn_dag_artifact_id_t) artifacts;
   run_t* run;
   u64 action;
 } node_ctx_t;
@@ -343,9 +343,9 @@ err_t simulate(sp_mem_t mem, const scenario_t* scenario, si_da(u64)* points) {
 
         spn_dag_t* g = spn_dag_new(mem, &roots);
 
-        si_da(spn_dag_id_t) artifacts = sp_zero;
+        si_da(spn_dag_artifact_id_t) artifacts = sp_zero;
         si_da_for(graph->artifacts, j) {
-          spn_dag_id_t id = sp_zero;
+          spn_dag_artifact_id_t id = sp_zero;
           switch (graph->artifacts[j].kind) {
             case SP_DAG_MODEL_VALUE: {
               sp_str_t content = content_str(mem, scenario->contents[j]);
@@ -382,7 +382,7 @@ err_t simulate(sp_mem_t mem, const scenario_t* scenario, si_da(u64)* points) {
           };
 
           sp_str_t identity = sp_fmt(mem, "id{}", sp_fmt_uint(action->identity)).value;
-          spn_dag_id_t id = spn_dag_add_action(g, (spn_dag_action_config_t) {
+          spn_dag_action_id_t id = spn_dag_add_action(g, (spn_dag_action_config_t) {
             .kind = action->discover ? SPN_DAG_ACTION_DISCOVERED : SPN_DAG_ACTION_STATIC,
             .identity = spn_dag_digest(identity.data, identity.len),
             .execute = on_execute,
@@ -438,12 +438,12 @@ err_t simulate(sp_mem_t mem, const scenario_t* scenario, si_da(u64)* points) {
           run.err = spn_dag_run_begin(&dag_run, s.mem);
           if (!run.err) {
             u64 actions = si_da_size(graph->actions);
-            spn_dag_id_t* ids = sp_alloc_n(s.mem, spn_dag_id_t, actions ? actions : 1);
+            spn_dag_action_id_t* ids = sp_alloc_n(s.mem, spn_dag_action_id_t, actions ? actions : 1);
             u64 n = 0;
             while (true) {
               bool fire = n && sp_fuzz_below(&schedule, 2);
               if (!fire) {
-                spn_dag_id_t next = spn_dag_run_next(&dag_run);
+                spn_dag_action_id_t next = spn_dag_run_next(&dag_run);
                 if (next.occupied) {
                   ids[n++] = next;
                   continue;
@@ -453,7 +453,7 @@ err_t simulate(sp_mem_t mem, const scenario_t* scenario, si_da(u64)* points) {
                 }
               }
               u64 pick = sp_fuzz_below(&schedule, n);
-              spn_dag_id_t id = ids[pick];
+              spn_dag_action_id_t id = ids[pick];
               ids[pick] = ids[--n];
               spn_dag_run_complete(&dag_run, id, spn_dag_run_step(&dag_run, id));
             }

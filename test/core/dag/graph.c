@@ -4,8 +4,8 @@ sp_test(dag_graph, second_producer_rejected) {
   spn_path_roots_t storage = sp_zero;
   const spn_path_roots_t* roots = paths_test_roots_build((paths_test_roots_t) { .project = "/R" }, &storage);
   spn_dag_t* g = spn_dag_new(sp_test_arena(t), roots);
-  spn_dag_id_t a = spn_dag_add_action(g, (spn_dag_action_config_t) { .execute = dag_test_exec_noop });
-  spn_dag_id_t b = spn_dag_add_action(g, (spn_dag_action_config_t) { .execute = dag_test_exec_noop });
+  spn_dag_action_id_t a = spn_dag_add_action(g, (spn_dag_action_config_t) { .execute = dag_test_exec_noop });
+  spn_dag_action_id_t b = spn_dag_add_action(g, (spn_dag_action_config_t) { .execute = dag_test_exec_noop });
   sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, a, spn_dag_add_file(g, spn_path_make(roots, sp_str_lit("/R/O")))));
   sp_expect_eq(t, SPN_ERR_DAG_DUPLICATE_OUTPUT, spn_dag_action_add_output(g, b, spn_dag_add_file(g, spn_path_make(roots, sp_str_lit("/R/O")))));
   return SP_OK;
@@ -14,7 +14,7 @@ sp_test(dag_graph, second_producer_rejected) {
 sp_test(dag_graph, slashed_output_name_rejected) {
   spn_path_roots_t storage = sp_zero;
   spn_dag_t* g = spn_dag_new(sp_test_arena(t), paths_test_roots_build((paths_test_roots_t) sp_zero, &storage));
-  spn_dag_id_t a = spn_dag_add_action(g, (spn_dag_action_config_t) { .execute = dag_test_exec_noop });
+  spn_dag_action_id_t a = spn_dag_add_action(g, (spn_dag_action_config_t) { .execute = dag_test_exec_noop });
   sp_expect_eq(t, SPN_ERR_DAG_OUTPUT_NAME, spn_dag_action_add_output(g, a, spn_dag_add_output(g, sp_str_lit("sub/O"))));
   return SP_OK;
 }
@@ -64,7 +64,7 @@ sp_test_each(dag_graph, validate, test_t, tests) {
   spn_path_roots_t storage = sp_zero;
   const spn_path_roots_t* roots = paths_test_roots_build((paths_test_roots_t) { .project = "/R", .storage = "/R/C/K" }, &storage);
   spn_dag_t* g = spn_dag_new(sp_test_arena(t), roots);
-  spn_dag_id_t actions [2] = {
+  spn_dag_action_id_t actions [2] = {
     spn_dag_add_action(g, (spn_dag_action_config_t) { .execute = dag_test_exec_noop }),
     spn_dag_add_action(g, (spn_dag_action_config_t) { .execute = dag_test_exec_noop }),
   };
@@ -73,7 +73,7 @@ sp_test_each(dag_graph, validate, test_t, tests) {
   sp_carr_detect_len(it->outputs, outputs, it->outputs[outputs].path);
   sp_for(ot, outputs) {
     const decl_t* decl = &it->outputs[ot];
-    spn_dag_id_t artifact = spn_dag_add_path(g, spn_path_make(roots, sp_cstr_as_str(decl->path)), decl->tree ? SPN_DAG_ARTIFACT_KIND_TREE : SPN_DAG_ARTIFACT_KIND_FILE);
+    spn_dag_artifact_id_t artifact = spn_dag_add_path(g, spn_path_make(roots, sp_cstr_as_str(decl->path)), decl->tree ? SPN_DAG_ARTIFACT_KIND_TREE : SPN_DAG_ARTIFACT_KIND_FILE);
     sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, actions[decl->action], artifact));
   }
 
@@ -81,7 +81,7 @@ sp_test_each(dag_graph, validate, test_t, tests) {
   sp_carr_detect_len(it->inputs, inputs, it->inputs[inputs].path);
   sp_for(in, inputs) {
     const decl_t* decl = &it->inputs[in];
-    spn_dag_id_t artifact = spn_dag_add_path(g, spn_path_make(roots, sp_cstr_as_str(decl->path)), decl->tree ? SPN_DAG_ARTIFACT_KIND_TREE : SPN_DAG_ARTIFACT_KIND_FILE);
+    spn_dag_artifact_id_t artifact = spn_dag_add_path(g, spn_path_make(roots, sp_cstr_as_str(decl->path)), decl->tree ? SPN_DAG_ARTIFACT_KIND_TREE : SPN_DAG_ARTIFACT_KIND_FILE);
     spn_dag_action_add_input(g, actions[0], artifact);
   }
 

@@ -330,20 +330,20 @@ static const c8* node_name(node_t kind) {
   return "none";
 }
 
-static sp_str_t label(const spn_dag_t* g, spn_dag_id_t id) {
+static sp_str_t label(const spn_dag_t* g, spn_dag_artifact_id_t id) {
   spn_dag_artifact_t artifact = spn_dag_find_artifact(g, id);
   return spn_path_empty(artifact.path) ? artifact.name : artifact.path.sub;
 }
 
 
-static void push_labels(sp_mem_t mem, const spn_dag_t* g, si_da(sp_str_t)* labels, si_da(spn_dag_id_t) ids) {
+static void push_labels(sp_mem_t mem, const spn_dag_t* g, si_da(sp_str_t)* labels, si_da(spn_dag_artifact_id_t) ids) {
   si_da_for(ids, it) {
     si_da_push(mem, *labels, label(g, ids[it]));
   }
 }
 
 static si_da(lowered_t) lower_graph(sp_mem_t mem, const spn_dag_t* g) {
-  sp_ht(spn_dag_id_t, u8) rsps = SP_NULLPTR;
+  sp_ht(spn_dag_artifact_id_t, u8) rsps = SP_NULLPTR;
   sp_ht_init(mem, rsps);
   si_da_for(g->actions.entries, it) {
     const spn_dag_action_t* action = &g->actions.entries[it];

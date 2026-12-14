@@ -188,7 +188,7 @@ sp_test_each(dag_enumeration, runs, test_t, tests) {
     prepare_run(&env, run);
 
     spn_dag_t* g = dag_test_env_graph(&env.dag);
-    spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
       .kind = SPN_DAG_ACTION_DISCOVERED,
       .identity = dag_test_digest(it->name),
       .execute = execute_action,

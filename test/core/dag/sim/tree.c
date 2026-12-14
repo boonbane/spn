@@ -169,7 +169,7 @@ sp_test_each(dag_tree, exec, test_t, tests) {
     u32 hashed = dag_test_hashed(&env.dag);
 
     spn_dag_t* g = dag_test_env_graph(&env.dag);
-    spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
       .identity = dag_test_digest(run->identity),
       .execute = execute_action,
       .user_data = &env

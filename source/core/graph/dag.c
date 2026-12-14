@@ -111,7 +111,7 @@ static spn_dag_digest_t hash_compile(const spn_path_roots_t* roots, const spn_co
   return spn_dag_hash_final(&digest);
 }
 
-static spn_err_t add_publish_file(spn_dag_build_t* b, spn_dag_id_t source, spn_path_t dest) {
+static spn_err_t add_publish_file(spn_dag_build_t* b, spn_dag_artifact_id_t source, spn_path_t dest) {
   spn_dag_t* g = b->graph;
 
   spn_digest_ctx_t digest = sp_zero;
@@ -124,7 +124,7 @@ static spn_err_t add_publish_file(spn_dag_build_t* b, spn_dag_id_t source, spn_p
     .source = source,
     .dest = spn_dag_add_file(g, dest),
   };
-  spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+  spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
     .identity = spn_dag_hash_final(&digest),
     .execute = si_on_publish_file,
     .user_data = ctx,
@@ -133,7 +133,7 @@ static spn_err_t add_publish_file(spn_dag_build_t* b, spn_dag_id_t source, spn_p
   return spn_dag_action_add_output(g, action, ctx->dest);
 }
 
-static spn_dag_id_t add_log(spn_dag_t* g) {
+static spn_dag_artifact_id_t add_log(spn_dag_t* g) {
   return spn_dag_add_output(g, sp_str_lit("log.txt"));
 }
 
@@ -156,9 +156,9 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
 
   si_dag_build_ids_t* build_ids = si_ht_getp(b->ids.builds, build);
   sp_assert(build_ids);
-  spn_dag_id_t libc = build_ids->libc;
+  spn_dag_artifact_id_t libc = build_ids->libc;
 
-  si_da(spn_dag_id_t) needs = sp_zero;
+  si_da(spn_dag_artifact_id_t) needs = sp_zero;
   // @rip node-outputs: every declared output of the package's nodes was pushed here, to order the compiles after the nodes
   si_da_for_value(unit->includes, include) {
     si_dag_pkg_ids_t* dep = si_om_get(b->ids.packages, include);
@@ -209,7 +209,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     }
   }
 
-  si_da(spn_dag_id_t) object_ids = sp_zero;
+  si_da(spn_dag_artifact_id_t) object_ids = sp_zero;
   si_da_for_value(unit->objects, object) {
     si_compile_t* ctx = sp_alloc_type(b->mem, si_compile_t);
     *ctx = (si_compile_t) {
@@ -236,7 +236,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
         break;
       }
     }
-    spn_dag_id_t action = spn_dag_add_action(g, config);
+    spn_dag_action_id_t action = spn_dag_add_action(g, config);
     spn_dag_action_add_input(g, action, spn_dag_add_file(g, object->file));
     if (libc.occupied) {
       spn_dag_action_add_input(g, action, libc);
@@ -266,7 +266,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     si_da_push(b->mem, object_ids, embed.object);
   }
 
-  si_da(spn_dag_id_t) link_inputs = sp_zero;
+  si_da(spn_dag_artifact_id_t) link_inputs = sp_zero;
   si_da_for(object_ids, it) {
     si_da_push(mem, link_inputs, object_ids[it]);
   }
@@ -285,7 +285,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     spn_dag_hash_str(&digest, unit->pkg->pkg.manifest->name.str);
     spn_dag_hash_str(&digest, unit->target->info->name.str);
 
-    spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
       .identity = spn_dag_hash_final(&digest),
       .execute = si_on_write_rsp,
       .user_data = rsp,
@@ -293,7 +293,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     si_da_for(object_ids, it) {
       spn_dag_action_add_input(g, action, object_ids[it]);
     }
-    spn_dag_id_t file = spn_dag_add_output(g, sp_str_lit("objects.rsp"));
+    spn_dag_artifact_id_t file = spn_dag_add_output(g, sp_str_lit("objects.rsp"));
     rsp->output = file;
     spn_try(spn_dag_action_add_output(g, action, file));
 
@@ -317,7 +317,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     spn_dag_hash_str(&digest, sp_str_lit("spn.build.archive.v3"));
     spn_dag_hash_u64(&digest, toolchain->identity);
     hash_invocation(&digest, g->roots, &emit->archive.plan.value.base);
-    spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
       .identity = spn_dag_hash_final(&digest),
       .execute = si_on_archive,
       .user_data = ctx,
@@ -392,7 +392,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
       spn_dag_hash_s32(&digest, exports->rsp);
       spn_dag_hash_str(&digest, exports->library);
       hash_link_deps(&digest, link);
-      spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+      spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
         .identity = spn_dag_hash_final(&digest),
         .execute = si_on_write_exports,
         .user_data = exports_ctx,
@@ -416,7 +416,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     hash_invocation(&digest, g->roots, &plan->base);
     spn_dag_hash_args(&digest, g->roots, plan->tail);
     hash_link_deps(&digest, link);
-    spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
       .identity = spn_dag_hash_final(&digest),
       .execute = si_on_link,
       .user_data = ctx,
@@ -425,7 +425,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
       spn_dag_action_add_input(g, action, link_inputs[it]);
     }
     si_da_for(link->cc.scripts, it) {
-      spn_dag_id_t script = spn_dag_add_file(g, link->cc.scripts[it]);
+      spn_dag_artifact_id_t script = spn_dag_add_file(g, link->cc.scripts[it]);
       spn_dag_action_add_input(g, action, script);
       si_da_push(b->mem, ctx->scripts, script);
     }
@@ -488,8 +488,8 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
       spn_dag_hash_strs(&warm_digest, stub.system_libs);
       spn_dag_digest_t identity = spn_dag_hash_final(&warm_digest);
 
-      spn_dag_id_t stamp = sp_zero;
-      spn_dag_id_t* existing = sp_ht_getp(b->ids.warm, identity);
+      spn_dag_artifact_id_t stamp = sp_zero;
+      spn_dag_artifact_id_t* existing = sp_ht_getp(b->ids.warm, identity);
       if (existing) {
         stamp = *existing;
       }
@@ -505,7 +505,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
           .triple = spn_triple_to_str(b->mem, stub.triple),
         };
 
-        spn_dag_id_t warm_action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+        spn_dag_action_id_t warm_action = spn_dag_add_action(g, (spn_dag_action_config_t) {
           .identity = identity,
           .execute = si_on_zig_warmup,
           .user_data = warm,
@@ -566,7 +566,7 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
 
         si_libc_t* ctx = sp_alloc_type(b->mem, si_libc_t);
         *ctx = (si_libc_t) { .libc = paths };
-        spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+        spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
           .identity = spn_dag_hash_final(&digest),
           .execute = si_on_write_libc,
           .user_data = ctx,
@@ -609,7 +609,7 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
       hash_invocation(&digest, g->roots, &stdinc.builtin);
       config.identity = spn_dag_hash_final(&digest);
 
-      spn_dag_id_t* existing = si_ht_getp(b->ids.stdinc, config.identity);
+      spn_dag_artifact_id_t* existing = si_ht_getp(b->ids.stdinc, config.identity);
       if (existing) {
         build_ids->stdinc[lang] = *existing;
         continue;
@@ -623,7 +623,7 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
         .output = spn_dag_add_output(g, sp_str_lit("stdinc.txt")),
       };
       config.user_data = ctx;
-      spn_dag_id_t action = spn_dag_add_action(g, config);
+      spn_dag_action_id_t action = spn_dag_add_action(g, config);
       if (build_ids->libc.occupied) {
         spn_dag_action_add_input(g, action, build_ids->libc);
       }
@@ -682,7 +682,7 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
     si_dag_pkg_ids_t* ids = si_om_get(b->ids.packages, pkg);
     sp_assert(ids);
     ids->include = ctx->include;
-    spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
       .kind = SPN_DAG_ACTION_DISCOVERED,
       .identity = spn_dag_hash_final(&digest),
       .execute = si_on_publish,
@@ -812,9 +812,9 @@ spn_err_t spn_dag_build_run(spn_dag_build_t* b, u32 workers) {
   spn_dag_diag_t* diag = &b->run.diag;
   const spn_path_roots_t* roots = b->graph->roots;
   sp_mem_t mem = b->session->ctx->events->mem;
-  spn_dag_id_t artifact = diag->artifact;
+  spn_dag_artifact_id_t artifact = diag->artifact;
   if (!artifact.occupied && diag->action.occupied) {
-    si_da(spn_dag_id_t) produces = b->graph->actions.produces[diag->action.index];
+    si_da(spn_dag_artifact_id_t) produces = b->graph->actions.produces[diag->action.index];
     if (!si_da_empty(produces)) {
       artifact = produces[0];
     }

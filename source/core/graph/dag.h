@@ -8,25 +8,25 @@
 #include "unit/types.h"
 
 typedef struct {
-  spn_dag_id_t archive;
-  spn_dag_id_t link;
-  spn_dag_id_t implib;
-  spn_dag_id_t pdb;
+  spn_dag_artifact_id_t archive;
+  spn_dag_artifact_id_t link;
+  spn_dag_artifact_id_t implib;
+  spn_dag_artifact_id_t pdb;
 } spn_dag_target_ids_t;
 
 typedef struct {
-  spn_dag_id_t action;
-  spn_dag_id_t object;
-  spn_dag_id_t header;
+  spn_dag_action_id_t action;
+  spn_dag_artifact_id_t object;
+  spn_dag_artifact_id_t header;
 } spn_dag_embed_ids_t;
 
 typedef struct {
-  spn_dag_id_t include;
+  spn_dag_artifact_id_t include;
 } si_dag_pkg_ids_t;
 
 typedef struct {
-  spn_dag_id_t libc;
-  spn_dag_id_t stdinc [SPN_LANG_COUNT];
+  spn_dag_artifact_id_t libc;
+  spn_dag_artifact_id_t stdinc [SPN_LANG_COUNT];
 } si_dag_build_ids_t;
 
 typedef enum {
@@ -41,13 +41,13 @@ typedef struct {
     spn_path_t source;
     sp_str_t file_name;
   };
-  spn_dag_id_t artifact;
+  spn_dag_artifact_id_t artifact;
 } spn_dag_log_t;
 
 typedef struct {
   sp_str_t key;
   spn_path_t to;
-  spn_dag_id_t artifact;
+  spn_dag_artifact_id_t artifact;
 } spn_dag_stage_t;
 
 typedef struct {
@@ -65,8 +65,8 @@ struct spn_dag_build_t {
     sp_ht(spn_target_unit_t*, spn_dag_embed_ids_t) embeds;
     si_om(spn_pkg_unit_t*, si_dag_pkg_ids_t) packages;
     si_ht(spn_build_unit_t*, si_dag_build_ids_t) builds;
-    sp_ht(spn_dag_digest_t, spn_dag_id_t) warm;
-    si_ht(spn_dag_digest_t, spn_dag_id_t) stdinc;
+    sp_ht(spn_dag_digest_t, spn_dag_artifact_id_t) warm;
+    si_ht(spn_dag_digest_t, spn_dag_artifact_id_t) stdinc;
   } ids;
   struct {
     si_da(spn_dag_stage_t) profile;

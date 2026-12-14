@@ -65,7 +65,7 @@ static const test_t tests [] = {
 
 static sp_err_t build_key(sp_test_t* t, sp_mem_t mem, const spn_path_roots_t* roots, const action_t* spec, spn_dag_digest_t* key) {
   spn_dag_t* g = spn_dag_new(mem, roots);
-  spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+  spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
     .identity = dag_test_digest(spec->identity),
     .execute = dag_test_exec_noop
   });
@@ -75,7 +75,7 @@ static sp_err_t build_key(sp_test_t* t, sp_mem_t mem, const spn_path_roots_t* ro
       break;
     }
     sp_str_t str = sp_cstr_as_str(spec->inputs[it]);
-    spn_dag_id_t value = spn_dag_add_value(g, str.data, str.len);
+    spn_dag_artifact_id_t value = spn_dag_add_value(g, str.data, str.len);
     spn_dag_action_add_input(g, action, value);
   }
 
@@ -92,7 +92,7 @@ static sp_err_t build_key(sp_test_t* t, sp_mem_t mem, const spn_path_roots_t* ro
       break;
     }
     sp_str_t path = sp_fmt(mem, "/R/{}", sp_fmt_cstr(spec->outputs[it])).value;
-    spn_dag_id_t file = spn_dag_add_file(g, spn_path_make(roots, path));
+    spn_dag_artifact_id_t file = spn_dag_add_file(g, spn_path_make(roots, path));
     sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, file));
   }
 

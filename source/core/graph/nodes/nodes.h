@@ -16,18 +16,18 @@ typedef struct {
   sp_str_t file_name;
   spn_event_subject_t subject;
   spn_dag_build_objects_t objects;
-  si_da(spn_dag_id_t) scripts;
+  si_da(spn_dag_artifact_id_t) scripts;
   struct {
-    si_da(spn_dag_id_t) archives;
-    si_da(spn_dag_id_t) shared;
-    si_da(spn_dag_id_t) whole_archives;
+    si_da(spn_dag_artifact_id_t) archives;
+    si_da(spn_dag_artifact_id_t) shared;
+    si_da(spn_dag_artifact_id_t) whole_archives;
   } deps;
-  spn_dag_id_t exports;
-  spn_dag_id_t libc;
-  spn_dag_id_t output;
-  spn_dag_id_t implib;
-  spn_dag_id_t pdb;
-  spn_dag_id_t log;
+  spn_dag_artifact_id_t exports;
+  spn_dag_artifact_id_t libc;
+  spn_dag_artifact_id_t output;
+  spn_dag_artifact_id_t implib;
+  spn_dag_artifact_id_t pdb;
+  spn_dag_artifact_id_t log;
 } si_link_t;
 
 typedef struct {
@@ -35,8 +35,8 @@ typedef struct {
   sp_str_t file_name;
   spn_event_subject_t subject;
   spn_dag_build_objects_t objects;
-  spn_dag_id_t output;
-  spn_dag_id_t log;
+  spn_dag_artifact_id_t output;
+  spn_dag_artifact_id_t log;
 } si_archive_t;
 
 typedef struct {
@@ -46,71 +46,71 @@ typedef struct {
   sp_str_t library;
   spn_event_subject_t subject;
   spn_dag_build_objects_t objects;
-  si_da(spn_dag_id_t) whole_archives;
-  spn_dag_id_t output;
+  si_da(spn_dag_artifact_id_t) whole_archives;
+  spn_dag_artifact_id_t output;
 } si_exports_t;
 
 typedef struct {
   const spn_cc_compile_plan_t* plan;
   spn_path_t source;
   spn_event_subject_t subject;
-  spn_dag_id_t libc;
-  spn_dag_id_t header;
-  spn_dag_id_t object;
-  spn_dag_id_t log;
+  spn_dag_artifact_id_t libc;
+  spn_dag_artifact_id_t header;
+  spn_dag_artifact_id_t object;
+  spn_dag_artifact_id_t log;
 } si_compile_t;
 
 typedef struct {
   spn_rsp_style_t style;
-  si_da(spn_dag_id_t) objects;
-  spn_dag_id_t output;
+  si_da(spn_dag_artifact_id_t) objects;
+  spn_dag_artifact_id_t output;
 } si_rsp_t;
 
 typedef struct {
   const spn_libc_t* libc;
-  spn_dag_id_t output;
+  spn_dag_artifact_id_t output;
 } si_libc_t;
 
 typedef struct {
   spn_target_unit_t* unit;
   spn_event_subject_t subject;
-  spn_dag_id_t object;
-  spn_dag_id_t header;
+  spn_dag_artifact_id_t object;
+  spn_dag_artifact_id_t header;
 } si_embed_t;
 
 typedef struct {
   spn_user_node_t* node;
   spn_event_subject_t subject;
-  spn_dag_id_t script;
+  spn_dag_artifact_id_t script;
 } si_user_node_t;
 
 typedef struct {
   sp_str_t pkg;
   si_da(spn_publish_t) entries;
-  spn_dag_id_t include;
-  spn_dag_id_t share;
+  spn_dag_artifact_id_t include;
+  spn_dag_artifact_id_t share;
 } si_publish_t;
 
 typedef struct {
-  spn_dag_id_t source;
-  spn_dag_id_t dest;
+  spn_dag_artifact_id_t source;
+  spn_dag_artifact_id_t dest;
 } si_publish_file_t;
 
 typedef struct {
   spn_cc_stdinc_plan_t plan;
   sp_str_t toolchain;
-  spn_dag_id_t libc;
-  spn_dag_id_t output;
+  spn_dag_artifact_id_t libc;
+  spn_dag_artifact_id_t output;
 } si_stdinc_t;
 
 typedef struct {
   const spn_cc_t* cc;
   const spn_profile_info_t* profile;
-  spn_dag_id_t libc;
+  spn_dag_artifact_id_t libc;
   spn_cc_link_t link;
   sp_str_t name;
   sp_str_t triple;
-  spn_dag_id_t stamp;
+  spn_dag_artifact_id_t stamp;
 } si_zig_warmup_t;
 
 spn_err_t si_on_compile(const si_dag_ctx_t* c, void* user_data);

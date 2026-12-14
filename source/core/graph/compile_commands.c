@@ -22,9 +22,9 @@ static spn_err_t write_compile_commands(sp_mem_t mem, spn_session_t* session, co
   sp_for(lt, count) {
     spn_dag_build_t* b = lowered[lt].build;
 
-    si_ht(spn_dag_id_t, si_da(sp_str_t)) answers = sp_zero;
+    si_ht(spn_dag_artifact_id_t, si_da(sp_str_t)) answers = sp_zero;
     si_ht_for_kv(b->ids.stdinc, it) {
-      spn_dag_id_t id = *it.val;
+      spn_dag_artifact_id_t id = *it.val;
       spn_path_t location = spn_dag_run_artifact(&b->run, id).location;
       if (spn_path_empty(location)) {
         continue;

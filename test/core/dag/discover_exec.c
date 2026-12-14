@@ -246,14 +246,14 @@ sp_test_each(dag_discover_exec, runs, test_t, tests) {
     prepare_run(&env, run);
 
     spn_dag_t* g = dag_test_env_graph(&env.dag);
-    spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
       .kind = SPN_DAG_ACTION_DISCOVERED,
       .identity = dag_test_digest(it->input),
       .execute = execute_action,
       .user_data = &env
     });
     spn_dag_action_add_input(g, action, spn_dag_add_value(g, it->input, sp_cstr_len(it->input)));
-    spn_dag_id_t obj = spn_dag_add_file(g, dag_test_env_rooted(&env.dag, sp_str_lit("O")));
+    spn_dag_artifact_id_t obj = spn_dag_add_file(g, dag_test_env_rooted(&env.dag, sp_str_lit("O")));
     sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, obj));
 
     sp_sys_file_meta_t before = sp_zero;

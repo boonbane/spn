@@ -68,7 +68,13 @@ typedef struct {
   u32 index;
   u32 graph;
   u32 occupied;
-} spn_dag_id_t;
+} spn_dag_artifact_id_t;
+
+typedef struct {
+  u32 index;
+  u32 graph;
+  u32 occupied;
+} spn_dag_action_id_t;
 
 typedef struct spn_dag_obs_set_t spn_dag_obs_set_t;
 typedef struct si_dag_action_handle si_dag_action_handle_t;
@@ -76,8 +82,8 @@ typedef struct si_dag_run_state si_dag_run_state_t;
 
 typedef struct {
   si_dag_action_handle_t* handle;
-  const si_da(spn_dag_id_t) consumes;
-  const si_da(spn_dag_id_t) produces;
+  const si_da(spn_dag_artifact_id_t) consumes;
+  const si_da(spn_dag_artifact_id_t) produces;
   const spn_path_roots_t* roots;
   spn_path_t scratch;
   spn_dag_obs_set_t* obs;
@@ -93,7 +99,7 @@ typedef enum {
 } spn_dag_artifact_kind_t;
 
 typedef struct {
-  spn_dag_id_t id;
+  spn_dag_artifact_id_t id;
   spn_dag_artifact_kind_t kind;
   sp_str_t name;
   spn_path_t path;
@@ -107,7 +113,7 @@ typedef enum {
 } spn_dag_action_kind_t;
 
 struct spn_dag_action_t {
-  spn_dag_id_t id;
+  spn_dag_action_id_t id;
   spn_dag_action_kind_t kind;
   spn_dag_digest_t identity;
   si_dag_fn_t execute;
@@ -128,16 +134,16 @@ struct spn_dag_t {
   const spn_path_roots_t* roots;
   struct {
     si_da(spn_dag_artifact_t) entries;
-    si_da(spn_dag_id_t) producers;
-    si_da(si_da(spn_dag_id_t)) consumers;
+    si_da(spn_dag_action_id_t) producers;
+    si_da(si_da(spn_dag_action_id_t)) consumers;
   } artifacts;
   struct {
     si_da(spn_dag_action_t) entries;
-    si_da(si_da(spn_dag_id_t)) consumes;
-    si_da(si_da(spn_dag_id_t)) orders;
-    si_da(si_da(spn_dag_id_t)) produces;
+    si_da(si_da(spn_dag_artifact_id_t)) consumes;
+    si_da(si_da(spn_dag_artifact_id_t)) orders;
+    si_da(si_da(spn_dag_artifact_id_t)) produces;
   } actions;
-  sp_ht(spn_path_t, spn_dag_id_t) paths;
+  sp_ht(spn_path_t, spn_dag_artifact_id_t) paths;
 };
 
 typedef struct {
@@ -272,8 +278,8 @@ typedef struct {
 
 typedef struct {
   spn_err_t err;
-  spn_dag_id_t action;
-  spn_dag_id_t artifact;
+  spn_dag_action_id_t action;
+  spn_dag_artifact_id_t artifact;
   spn_path_t path;
 } spn_dag_diag_t;
 
