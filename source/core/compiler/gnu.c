@@ -189,7 +189,7 @@ static void add_sdk_compile(sp_mem_t mem, const spn_profile_info_t* profile, spn
   add_sdk_root(mem, sdk, invocation);
   if (sdk->kind == SPN_SDK_MSVC) {
     spn_cc_push_c(mem, invocation, "-nostdlibinc");
-    spn_cc_push_search(mem, invocation, "-isystem", spn_msvc_include_dirs(&sdk->msvc));
+    spn_cc_push_search(mem, invocation, "-idirafter", spn_msvc_include_dirs(&sdk->msvc));
   }
 }
 

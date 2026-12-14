@@ -422,12 +422,12 @@ static const test_t tests [] = {
       .args = {
         "--target=x86_64-windows-msvc", "-std=c99", "-fms-runtime-lib=static", "-mno-incremental-linker-compatible", "-c",
         "-nostdlibinc",
-        "-isystem/X/crt/include",
-        "-isystem/X/sdk/include/ucrt",
-        "-isystem/X/sdk/include/um",
-        "-isystem/X/sdk/include/shared",
-        "-isystem/X/sdk/include/winrt",
-        "-isystem/X/sdk/include/cppwinrt",
+        "-idirafter/X/crt/include",
+        "-idirafter/X/sdk/include/ucrt",
+        "-idirafter/X/sdk/include/um",
+        "-idirafter/X/sdk/include/shared",
+        "-idirafter/X/sdk/include/winrt",
+        "-idirafter/X/sdk/include/cppwinrt",
         "-gno-codeview-command-line", "-Werror=return-type", "main.c", "-Xclang", "-object-file-name=main.o", "-o", "main.o"
       },
     },
