@@ -220,24 +220,12 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
       .libc = libc,
       .header = embed.header,
     };
-    spn_dag_action_config_t config = {
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+      .kind = SPN_DAG_ACTION_DISCOVERED,
       .identity = hash_compile(g->roots, object),
+      .execute = si_on_compile,
       .user_data = ctx,
-    };
-    switch (object->plan.depfile) {
-      case SPN_CC_DEPFILE_NONE: {
-        config.kind = SPN_DAG_ACTION_STATIC;
-        config.execute = si_on_compile;
-        break;
-      }
-      case SPN_CC_DEPFILE_OPTIONAL:
-      case SPN_CC_DEPFILE_REQUIRED: {
-        config.kind = SPN_DAG_ACTION_DISCOVERED;
-        config.execute = si_on_compile_discover;
-        break;
-      }
-    }
-    spn_dag_action_id_t action = spn_dag_add_action(g, config);
+    });
     if (object->base.kind != SPN_PATH_BASE_NODE) {
       spn_dag_action_add_input(g, action, spn_dag_add_file(g, object->file));
     }

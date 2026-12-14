@@ -116,7 +116,6 @@ typedef struct {
 } si_zig_warmup_t;
 
 spn_err_t si_on_compile(const si_dag_ctx_t* c, void* user_data);
-spn_err_t si_on_compile_discover(const si_dag_ctx_t* c, void* user_data);
 spn_err_t si_on_archive(const si_dag_ctx_t* c, void* user_data);
 spn_err_t si_on_link(const si_dag_ctx_t* c, void* user_data);
 spn_err_t si_on_write_exports(const si_dag_ctx_t* c, void* user_data);

@@ -197,7 +197,6 @@ spn_err_t si_msvc_parse_depfile(sp_mem_t mem, sp_str_t content, si_da(sp_str_t)*
   if (sp_str_empty(deps.version) || sp_str_empty(deps.data.source)) {
     return SPN_ERROR;
   }
-  si_da_push(mem, *prereqs, deps.data.source);
   sp_da_for(deps.data.includes, it) {
     si_da_push(mem, *prereqs, deps.data.includes[it]);
   }

@@ -287,7 +287,6 @@ typedef struct {
 
 static const classified_t classified [] = {
   { si_on_compile, NODE_COMPILE },
-  { si_on_compile_discover, NODE_COMPILE },
   { si_on_archive, NODE_ARCHIVE },
   { si_on_link, NODE_LINK },
   { si_on_write_exports, NODE_EXPORTS },

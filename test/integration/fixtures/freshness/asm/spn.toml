@@ -1,0 +1,11 @@
+[package]
+name = "A"
+version = "0.0.1"
+
+[[bin]]
+name = "A"
+source = [
+  "main.c",
+  { path = "G.s", when = { driver = { not = "msvc" } } },
+  { path = "G.asm", when = { driver = "msvc" } },
+]

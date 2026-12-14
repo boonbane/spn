@@ -11,8 +11,22 @@
 #include "graph/build.h"
 #include "graph/nodes/nodes.h"
 
-static spn_err_t run_compiler(sp_mem_t mem, const si_dag_ctx_t* c, si_compile_t* compile, const spn_cc_compile_files_t* files) {
-  spn_invocation_t invocation = spn_cc_render_compile_command(mem, compile->plan, files);
+static spn_err_t compile_source(sp_mem_t mem, const si_dag_ctx_t* c, si_compile_t* compile) {
+  spn_cc_compile_files_t files = {
+    .cwd = c->scratch,
+    .source = compile->source,
+    .output = si_dag_resolve_output(c, compile->object),
+  };
+  if (compile->libc.occupied) {
+    files.libc = si_dag_resolve_input(c, compile->libc);
+  }
+  if (compile->header.occupied) {
+    files.include = spn_path_parent(si_dag_resolve_input(c, compile->header));
+  }
+  if (compile->plan->depfile != SPN_CC_DEPFILE_NONE) {
+    files.depfile = spn_path_join(mem, c->scratch, sp_str_lit("depfile"));
+  }
+  spn_invocation_t invocation = spn_cc_render_compile_command(mem, compile->plan, &files);
 
   spn_event_buffer_push(spn.events, (spn_event_t) {
     .kind = SPN_EVENT_COMPILE_START,
@@ -35,42 +49,30 @@ static spn_err_t run_compiler(sp_mem_t mem, const si_dag_ctx_t* c, si_compile_t*
     .kind = SPN_EVENT_TARGET_BUILD_PASSED,
     .target_passed = { .subject = compile->subject, .source_file = compile->source, .run = report },
   });
-  return SPN_OK;
-}
 
-static spn_cc_compile_files_t compile_files(const si_dag_ctx_t* c, const si_compile_t* compile) {
-  spn_cc_compile_files_t files = {
-    .cwd = c->scratch,
-    .source = compile->source,
-    .output = si_dag_resolve_output(c, compile->object),
-  };
-  if (compile->libc.occupied) {
-    files.libc = si_dag_resolve_input(c, compile->libc);
-  }
-  if (compile->header.occupied) {
-    files.include = spn_path_parent(si_dag_resolve_input(c, compile->header));
-  }
-  return files;
-}
+  si_da(spn_path_t) reads = sp_zero;
+  si_da_push(mem, reads, compile->source);
 
-static spn_err_t compile_discover(sp_mem_t mem, const si_dag_ctx_t* c, si_compile_t* compile) {
-  spn_cc_compile_files_t files = compile_files(c, compile);
-  files.depfile = spn_path_join(mem, c->scratch, sp_str_lit("depfile"));
-  spn_try(run_compiler(mem, c, compile, &files));
-
-  sp_path_t dep = spn_path_at(c->roots, files.depfile);
-  sp_sys_file_meta_t meta = sp_zero;
-  if (sp_fs_get_path_metadata_at(dep, &meta) || meta.kind == SP_FS_KIND_UNKNOWN) {
-    return compile->plan->depfile == SPN_CC_DEPFILE_REQUIRED ? SPN_ERR_DAG_DEPFILE : SPN_OK;
+  if (!spn_path_empty(files.depfile)) {
+    sp_path_t dep = spn_path_at(c->roots, files.depfile);
+    sp_sys_file_meta_t meta = sp_zero;
+    if (!sp_fs_get_path_metadata_at(dep, &meta) && meta.kind != SP_FS_KIND_UNKNOWN) {
+      sp_str_t content = sp_zero;
+      si_da(sp_str_t) prereqs = sp_zero;
+      if (sp_fs_read_at(mem, dep, &content) || spn_cc_parse_depfile(mem, compile->plan->driver, content, &prereqs)) {
+        return SPN_ERR_DAG_DEPFILE;
+      }
+      si_da_for(prereqs, it) {
+        si_da_push(mem, reads, spn_path_resolve(mem, files.cwd, prereqs[it]));
+      }
+    }
+    else if (compile->plan->depfile == SPN_CC_DEPFILE_REQUIRED) {
+      return SPN_ERR_DAG_DEPFILE;
+    }
   }
 
-  sp_str_t content = sp_zero;
-  si_da(sp_str_t) prereqs = sp_zero;
-  if (sp_fs_read_at(mem, dep, &content) || spn_cc_parse_depfile(mem, compile->plan->driver, content, &prereqs)) {
-    return SPN_ERR_DAG_DEPFILE;
-  }
-  si_da_for(prereqs, it) {
-    spn_path_t path = si_dag_canonicalize_path(c, spn_path_resolve(mem, files.cwd, prereqs[it]));
+  si_da_for(reads, it) {
+    spn_path_t path = si_dag_canonicalize_path(c, reads[it]);
     u64 slot = 0;
     if (si_ht_get_ex(compile->staged, path, slot)) {
       spn_event_buffer_push(spn.events, (spn_event_t) {
@@ -90,17 +92,8 @@ static spn_err_t compile_discover(sp_mem_t mem, const si_dag_ctx_t* c, si_compil
 
 spn_err_t si_on_compile(const si_dag_ctx_t* c, void* user_data) {
   si_compile_t* compile = sp_ptr_cast(si_compile_t*, user_data);
-  spn_cc_compile_files_t files = compile_files(c, compile);
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
-  spn_err_t err = run_compiler(s.mem, c, compile, &files);
-  sp_mem_end_scratch(s);
-  return err;
-}
-
-spn_err_t si_on_compile_discover(const si_dag_ctx_t* c, void* user_data) {
-  si_compile_t* compile = sp_ptr_cast(si_compile_t*, user_data);
-  sp_mem_arena_marker_t s = sp_mem_begin_scratch();
-  spn_err_t err = compile_discover(s.mem, c, compile);
+  spn_err_t err = compile_source(s.mem, c, compile);
   sp_mem_end_scratch(s);
   return err;
 }
