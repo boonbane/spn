@@ -36,7 +36,7 @@ static const depfile_test_t tests [] = {
     .name = "msvc",
     .driver = SPN_CC_DRIVER_MSVC,
     .expect = {
-      .prereqs = { "a.h", "b.h" },
+      .prereqs = { "main.c", "a.h", "b.h" },
     },
   },
   {

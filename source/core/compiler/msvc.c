@@ -189,7 +189,7 @@ void spn_msvc_render_compile_locations(sp_mem_t mem, const spn_cc_compile_plan_t
   spn_cc_push_path(mem, invocation, files->source);
 }
 
-spn_err_t spn_msvc_parse_depfile(sp_mem_t mem, sp_str_t content, si_da(sp_str_t)* prereqs) {
+spn_err_t si_msvc_parse_depfile(sp_mem_t mem, sp_str_t content, si_da(sp_str_t)* prereqs) {
   spn_cg_source_deps_t deps = sp_zero;
   if (spn_reflect_json_read(content, &spn_reflect_source_deps, &deps, mem)) {
     return SPN_ERROR;
@@ -197,6 +197,7 @@ spn_err_t spn_msvc_parse_depfile(sp_mem_t mem, sp_str_t content, si_da(sp_str_t)
   if (sp_str_empty(deps.version) || sp_str_empty(deps.data.source)) {
     return SPN_ERROR;
   }
+  si_da_push(mem, *prereqs, deps.data.source);
   sp_da_for(deps.data.includes, it) {
     si_da_push(mem, *prereqs, deps.data.includes[it]);
   }

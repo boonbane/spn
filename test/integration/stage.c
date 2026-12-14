@@ -255,6 +255,7 @@ typedef struct {
 } failure_t;
 
 static const failure_t failures [] = {
+  { .name = "unknown_node", .err = SPN_ERR_NODE_UNKNOWN },
   { .name = "unproduced", .err = SPN_ERR_STAGE_UNPRODUCED },
   // @rip node-outputs: overlap, observed_commands and list_staged were here
   // @rip claims: observed_node was here

@@ -48,6 +48,6 @@ spn_cc_link_plan_t si_msvc_render_link(sp_mem_t mem, const spn_cc_t* toolchain, 
 void si_msvc_render_link_locations(sp_mem_t mem, const spn_cc_link_plan_t* plan, const spn_cc_link_files_t* files, spn_invocation_t* invocation);
 spn_cc_archive_plan_t spn_msvc_render_archive(sp_mem_t mem, const spn_cc_t* toolchain, const spn_profile_info_t* profile);
 void spn_msvc_render_archive_locations(sp_mem_t mem, const spn_cc_archive_plan_t* plan, const spn_cc_archive_files_t* files, spn_invocation_t* invocation);
-spn_err_t spn_msvc_parse_depfile(sp_mem_t mem, sp_str_t content, si_da(sp_str_t)* prereqs);
+spn_err_t si_msvc_parse_depfile(sp_mem_t mem, sp_str_t content, si_da(sp_str_t)* prereqs);
 
 #endif

@@ -117,7 +117,7 @@ static spn_gated_path_list_t make_paths(sp_mem_t mem, list_t test) {
     }
     si_da_push(mem, gated, ((spn_gated_path_t) {
       .path = sp_cstr_as_str(value->value),
-      .tree = SPN_TREE_SOURCE,
+      .base = { .tree = SPN_TREE_SOURCE },
       .when = make_when(mem, value->when, sp_carr_len(value->when)),
     }));
   }
@@ -133,7 +133,7 @@ static si_da(spn_gated_source_t) make_sources(sp_mem_t mem, list_t test) {
     }
     si_da_push(mem, gated, ((spn_gated_source_t) {
       .path = sp_cstr_as_str(value->value),
-      .tree = SPN_TREE_SOURCE,
+      .base = { .tree = SPN_TREE_SOURCE },
       .when = make_when(mem, value->when, sp_carr_len(value->when)),
     }));
   }
@@ -603,7 +603,7 @@ sp_test_each(pkg_eval, publish, publish_test_t, publish_tests, .setup = spn_test
       .source = {
         .kind = it->entries[et].kind,
         .path = sp_cstr_as_str(it->entries[et].pattern),
-        .tree = SPN_TREE_SOURCE,
+        .base = { .tree = SPN_TREE_SOURCE },
         .when = make_when(mem, it->entries[et].when, sp_carr_len(it->entries[et].when)),
       },
     }));
@@ -660,7 +660,7 @@ sp_test_each(pkg_eval, target_embeds, embed_test_t, embed_tests, .setup = spn_te
     si_da_push(mem, exe->embed, ((spn_gated_embed_t) {
       .kind = SPN_EMBED_DIR,
       .path = sp_cstr_as_str(it->embeds[et].dest),
-      .tree = SPN_TREE_SOURCE,
+      .base = { .tree = SPN_TREE_SOURCE },
       .dest = sp_cstr_as_str(it->embeds[et].dest),
       .types = { .data = sp_str_lit("u8"), .size = sp_str_lit("u64") },
       .when = make_when(mem, it->embeds[et].when, sp_carr_len(it->embeds[et].when)),
@@ -687,28 +687,38 @@ sp_test_each(pkg_eval, target_embeds, embed_test_t, embed_tests, .setup = spn_te
 
 typedef struct {
   const c8* name;
-  const c8* path;
   const c8* node;
   const c8* expect;
-} node_test_t;
+} base_test_t;
 
-static const node_test_t node_tests [] = {
-  { .name = "path_joins_the_nodes_directory", .path = "gen/G.c", .node = "N", .expect = "W/N/gen/G.c" },
-  { .name = "empty_names_the_nodes_directory", .path = "", .node = "N", .expect = "W/N" },
-  { .name = "no_node_stays_in_its_tree", .path = "gen/G.c", .expect = "gen/G.c" },
+static const base_test_t base_tests [] = {
+  { .name = "tree", .expect = "G.c" },
+  { .name = "node", .node = "N", .expect = "W/N/G.c" },
 };
 
-sp_test_each(pkg_eval, nodes, node_test_t, node_tests, .setup = spn_test_ctx_setup) {
+static sp_err_t expect_base(sp_test_t* t, spn_path_base_t actual, const c8* node) {
+  if (node) {
+    sp_must_eq(t, (u32)SPN_PATH_BASE_NODE, (u32)actual.kind);
+    sp_expect_str_eq_c(t, actual.node, node);
+    return SP_OK;
+  }
+  sp_must_eq(t, (u32)SPN_PATH_BASE_TREE, (u32)actual.kind);
+  sp_expect_eq(t, (u32)SPN_TREE_SOURCE, (u32)actual.tree);
+  return SP_OK;
+}
+
+sp_test_each(pkg_eval, bases, base_test_t, base_tests, .setup = spn_test_ctx_setup) {
   sp_mem_t mem = sp_test_arena(t);
   si_pkg_info_t manifest = test_manifest_make(sp_str_lit("P"));
   si_target_info_t* exe = test_manifest_target(mem, &manifest, sp_str_lit("main"), SPN_TARGET_KIND_EXE);
-  sp_str_t path = sp_cstr_as_str(it->path);
-  sp_str_t node = it->node ? sp_cstr_as_str(it->node) : sp_zero_s(sp_str_t);
-  spn_tree_t tree = it->node ? SPN_TREE_WORK : SPN_TREE_SOURCE;
-  si_da_push(mem, exe->source, ((spn_gated_source_t) { .kind = SPN_SOURCE_FILE, .path = path, .tree = tree, .node = node }));
-  si_da_push(mem, exe->include, ((spn_gated_path_t) { .path = path, .tree = tree, .node = node }));
-  si_da_push(mem, exe->embed, ((spn_gated_embed_t) { .kind = SPN_EMBED_FILE, .path = path, .tree = tree, .node = node, .dest = sp_str_lit("E") }));
-  si_da_push(mem, manifest.include, ((spn_gated_path_t) { .path = path, .tree = tree, .node = node }));
+  sp_str_t path = sp_str_lit("G.c");
+  spn_path_base_t base = it->node
+    ? (spn_path_base_t) { .kind = SPN_PATH_BASE_NODE, .node = sp_cstr_as_str(it->node) }
+    : (spn_path_base_t) { .tree = SPN_TREE_SOURCE };
+  si_da_push(mem, exe->source, ((spn_gated_source_t) { .kind = SPN_SOURCE_FILE, .path = path, .base = base }));
+  si_da_push(mem, exe->include, ((spn_gated_path_t) { .path = path, .base = base }));
+  si_da_push(mem, exe->embed, ((spn_gated_embed_t) { .kind = SPN_EMBED_FILE, .path = path, .base = base, .dest = sp_str_lit("E") }));
+  si_da_push(mem, manifest.include, ((spn_gated_path_t) { .path = path, .base = base }));
 
   spn_when_env_t env = make_env(mem, sp_zero_s(spn_when_facts_t));
   spn_path_roots_t roots = sp_zero;
@@ -722,16 +732,16 @@ sp_test_each(pkg_eval, nodes, node_test_t, node_tests, .setup = spn_test_ctx_set
 
   sp_must_eq(t, 1, (u32)si_da_size(target->source));
   sp_expect_str_eq_c(t, target->source[0].path.sub, it->expect);
-  sp_expect_str_eq_c(t, target->source[0].node, it->node ? it->node : "");
+  sp_try(expect_base(t, target->source[0].base, it->node));
   sp_must_eq(t, 1, (u32)si_da_size(target->include));
   sp_expect_str_eq_c(t, target->include[0].path.sub, it->expect);
-  sp_expect_str_eq_c(t, target->include[0].node, it->node ? it->node : "");
+  sp_try(expect_base(t, target->include[0].base, it->node));
   sp_must_eq(t, 1, (u32)si_da_size(target->embed));
   sp_expect_str_eq_c(t, target->embed[0].path.sub, it->expect);
-  sp_expect_str_eq_c(t, target->embed[0].node, it->node ? it->node : "");
+  sp_try(expect_base(t, target->embed[0].base, it->node));
   sp_must_eq(t, 1, (u32)si_da_size(pkg.include));
   sp_expect_str_eq_c(t, pkg.include[0].path.sub, it->expect);
-  sp_expect_str_eq_c(t, pkg.include[0].node, it->node ? it->node : "");
+  sp_try(expect_base(t, pkg.include[0].base, it->node));
   return SP_OK;
 }
 
@@ -767,7 +777,7 @@ sp_test_each(pkg_eval, has_scripts, scripts_test_t, scripts_tests, .setup = spn_
     decl = test_manifest_target(mem, &manifest, sp_str_lit("T"), it->targets[tt].kind);
     si_da_push(mem, decl->source, ((spn_gated_source_t) {
       .path = sp_cstr_as_str(it->targets[tt].source),
-      .tree = SPN_TREE_SOURCE,
+      .base = { .tree = SPN_TREE_SOURCE },
       .when = make_when(mem, &it->targets[tt].when, 1),
     }));
   }

@@ -97,7 +97,7 @@ spn_err_t spn_cc_parse_depfile(sp_mem_t mem, spn_cc_driver_t driver, sp_str_t co
       return spn_gnu_parse_depfile(mem, content, prereqs);
     }
     case SPN_CC_DRIVER_MSVC: {
-      return spn_msvc_parse_depfile(mem, content, prereqs);
+      return si_msvc_parse_depfile(mem, content, prereqs);
     }
     case SPN_CC_DRIVER_NONE: {
       sp_unreachable_case();

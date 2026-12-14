@@ -35,10 +35,18 @@ typedef struct {
   spn_path_t work;
 } spn_tree_roots_t;
 
+typedef enum {
+  SPN_PATH_BASE_TREE,
+  SPN_PATH_BASE_NODE,
+} spn_path_base_kind_t;
+
 typedef struct {
-  spn_tree_t tree;
-  sp_str_t sub;
-} spn_tree_rel_t;
+  spn_path_base_kind_t kind;
+  union {
+    spn_tree_t tree;
+    sp_str_t node;
+  };
+} spn_path_base_t;
 
 typedef struct {
   sp_str_t prefix;

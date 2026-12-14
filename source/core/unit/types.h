@@ -111,17 +111,9 @@ typedef struct {
   spn_lang_t lang;
   sp_str_t name;
   spn_path_t file;
-  spn_user_node_t* node;
+  spn_path_base_t base;
   spn_cc_compile_plan_t plan;
 } spn_compile_unit_t;
-
-typedef struct {
-  spn_embed_kind_t kind;
-  spn_path_t path;
-  sp_str_t dest;
-  spn_embed_types_t types;
-  spn_user_node_t* node;
-} spn_embed_unit_t;
 
 typedef enum {
   SPN_LINK_ROLE_ARCHIVE,
@@ -177,7 +169,6 @@ struct spn_target_unit {
 
   bool langs [SPN_LANG_COUNT];
   si_da(spn_compile_unit_t*) objects;
-  si_da(spn_embed_unit_t) embeds;
   si_da(spn_requirement_t) requires;
   spn_link_plan_t link;
   spn_target_emit_t emit;

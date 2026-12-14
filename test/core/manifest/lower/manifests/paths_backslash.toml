@@ -19,4 +19,4 @@ name = "F"
 shared = [{ path = 'C\F.dll', stub = 'C\F.lib' }]
 
 [stage]
-copy = [{ node = 'N', from = 'C\G.txt', to = 'D\G.txt' }]
+copy = [{ from = 'C\G.txt', to = 'D\G.txt' }]

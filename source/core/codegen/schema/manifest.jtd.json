@@ -352,22 +352,25 @@
 
     "stage_entry": {
       "properties": {
-        "node": {
-          "type": "string",
-          "metadata": {
-            "doc": "Tag of the build script node that writes `from`"
-          }
-        },
         "from": {
           "type": "string",
           "metadata": {
-            "doc": "A file or directory the node writes, relative to its directory"
+            "doc": "A file or directory to copy"
           }
         },
         "to": {
           "type": "string",
           "metadata": {
             "doc": "Destination, relative to the project directory"
+          }
+        }
+      },
+      "optionalProperties": {
+        "tree": { "ref": "tree", "metadata": { "default": "source" } },
+        "node": {
+          "type": "string",
+          "metadata": {
+            "doc": "Tag of the build script node that writes `from`. `from` is then relative to that node's directory"
           }
         }
       }

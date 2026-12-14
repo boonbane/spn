@@ -115,15 +115,14 @@ add_executable(core
   paths/canonicalize.c
   paths/cwd.c
   paths/head.c
-  paths/label.c
   paths/normal.c
   paths/path.c
   paths/resolve.c
   paths/roots.c
+  paths/segment.c
   paths/set.c
   paths/stage.c
   paths/tree_path.c
-  paths/tree_rel.c
   profile/overlay.c
   profile/profile.c
   publish/publish.c

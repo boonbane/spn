@@ -1,0 +1,10 @@
+[package]
+name = "N"
+version = "0.0.1"
+
+[[bin]]
+name = "N"
+source = ["main.c"]
+
+[stage]
+copy = [{ node = "G", from = "G.txt", to = "G.txt" }]

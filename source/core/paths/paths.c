@@ -103,6 +103,10 @@ spn_err_t spn_path_check_relative(sp_str_t path) {
   return SPN_OK;
 }
 
+bool spn_path_segment(sp_str_t name) {
+  return !sp_str_empty(name) && !sp_str_contains(name, sp_str_lit("/")) && !spn_path_check_relative(name);
+}
+
 static spn_path_t classify(sp_mem_t mem, const spn_path_roots_t* roots, spn_path_t path) {
   if (path.root != SPN_PATH_ROOT_NONE && sp_str_empty(roots->dirs[path.root])) {
     return spn_path_copy(mem, path);
@@ -401,47 +405,26 @@ sp_str_t spn_arg_str(const spn_path_roots_t* roots, sp_mem_t mem, spn_arg_t arg)
   return sp_fmt(mem, "{}{}{}", sp_fmt_str(arg.prefix), sp_fmt_str(spn_path_str(roots, mem, arg.path)), sp_fmt_str(arg.suffix)).value;
 }
 
-sp_str_t spn_path_root_label(spn_path_root_t root) {
-  switch (root) {
-    case SPN_PATH_ROOT_NONE:      return sp_str_lit("absolute");
-    case SPN_PATH_ROOT_PROJECT:   return sp_str_lit("project");
-    case SPN_PATH_ROOT_STORAGE:   return sp_str_lit("storage");
-    case SPN_PATH_ROOT_TOOLCHAIN: return sp_str_lit("toolchain");
-    case SPN_PATH_ROOT_COUNT:     break;
-  }
-  sp_unreachable_return(sp_str_lit(""));
-}
-
-spn_path_t spn_tree_root(spn_tree_roots_t roots, spn_tree_t tree) {
-  switch (tree) {
-    case SPN_TREE_MANIFEST: return roots.recipe;
-    case SPN_TREE_SOURCE:   return roots.source;
-    case SPN_TREE_WORK:     return roots.work;
-    case SPN_TREE_NONE:     break;
-  }
-  sp_unreachable_return(sp_zero_struct(spn_path_t));
-}
-
-spn_path_t spn_tree_path(sp_mem_t mem, const spn_path_roots_t* roots, spn_tree_roots_t tree, spn_tree_t decl, sp_str_t str) {
+spn_path_t si_tree_path(sp_mem_t mem, const spn_path_roots_t* roots, spn_tree_roots_t trees, spn_path_base_t base, sp_str_t str) {
   sp_assert(!sp_fs_is_absolute(str));
   sp_assert(spn_path_normal(str));
   sp_mem_arena_marker_t s = sp_mem_begin_scratch_for(mem);
-  spn_path_t result = classify(mem, roots, spn_path_join(s.mem, spn_tree_root(tree, decl), str));
-  sp_mem_end_scratch(s);
-  return result;
-}
-
-spn_tree_rel_t spn_tree_rel(spn_tree_roots_t roots, spn_path_t path) {
-  spn_tree_t trees [] = { SPN_TREE_MANIFEST, SPN_TREE_SOURCE, SPN_TREE_WORK };
-  spn_tree_rel_t nearest = { .tree = SPN_TREE_NONE, .sub = sp_str_strip_left(path.sub, sp_str_lit("/")) };
-  u32 depth = 0;
-  sp_carr_for(trees, it) {
-    spn_path_t root = spn_tree_root(roots, trees[it]);
-    spn_path_rel_t rel = spn_path_within(root, path);
-    if (rel.within && (nearest.tree == SPN_TREE_NONE || root.sub.len > depth)) {
-      nearest = (spn_tree_rel_t) { .tree = trees[it], .sub = rel.sub };
-      depth = root.sub.len;
+  spn_path_t dir = sp_zero;
+  switch (base.kind) {
+    case SPN_PATH_BASE_TREE: {
+      switch (base.tree) {
+        case SPN_TREE_MANIFEST: dir = trees.recipe; break;
+        case SPN_TREE_SOURCE:   dir = trees.source; break;
+        case SPN_TREE_NONE:     sp_unreachable_case();
+      }
+      break;
+    }
+    case SPN_PATH_BASE_NODE: {
+      dir = spn_path_join(s.mem, trees.work, base.node);
+      break;
     }
   }
-  return nearest;
+  spn_path_t result = classify(mem, roots, spn_path_join(s.mem, dir, str));
+  sp_mem_end_scratch(s);
+  return result;
 }

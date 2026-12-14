@@ -228,7 +228,6 @@ sp_str_t spn_tree_to_str(spn_tree_t tree) {
   switch (tree) {
     case SPN_TREE_SOURCE:   return sp_str_lit("source");
     case SPN_TREE_MANIFEST: return sp_str_lit("manifest");
-    case SPN_TREE_WORK:     return sp_str_lit("work");
     case SPN_TREE_NONE:     return sp_str_lit("");
   }
   SP_UNREACHABLE_RETURN(sp_str_lit(""));

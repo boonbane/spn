@@ -11,10 +11,11 @@
 #include "event/event.h"
 #include "unit/unit.h"
 #include "intern/intern.h"
+#include "paths/paths.h"
 
 spn_node_t* spn_add_node(spn_config_t* config, const c8* tag) {
   spn_pkg_unit_t* unit = spn_api_unit(config);
-  if (sp_str_contains(sp_cstr_as_str(tag), sp_str_lit("/"))) {
+  if (!spn_path_segment(sp_cstr_as_str(tag))) {
     return SP_NULLPTR;
   }
 

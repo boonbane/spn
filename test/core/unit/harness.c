@@ -37,7 +37,7 @@ static spn_gated_path_list_t gated_paths(sp_mem_t mem, const c8* const* items, u
     if (!items[it]) {
       break;
     }
-    si_da_push(mem, list, ((spn_gated_path_t) { .path = sp_cstr_as_str(items[it]), .tree = SPN_TREE_SOURCE }));
+    si_da_push(mem, list, ((spn_gated_path_t) { .path = sp_cstr_as_str(items[it]), .base = { .tree = SPN_TREE_SOURCE } }));
   }
   return list;
 }
@@ -59,7 +59,7 @@ static si_da(spn_gated_prebuilt_t) gated_prebuilt(sp_mem_t mem, const graph_preb
     if (!items[it].path && !items[it].stub) {
       break;
     }
-    spn_gated_prebuilt_t prebuilt = { .tree = SPN_TREE_SOURCE };
+    spn_gated_prebuilt_t prebuilt = { .base = { .tree = SPN_TREE_SOURCE } };
     if (items[it].path) {
       prebuilt.path = sp_cstr_as_str(items[it].path);
     }
@@ -84,7 +84,7 @@ static si_da(spn_gated_source_t) gated_sources(sp_mem_t mem, const c8* const* it
     si_da_push(mem, list, ((spn_gated_source_t) {
       .kind = sp_str_contains(path, sp_str_lit("*")) || sp_str_contains(path, sp_str_lit("[")) ? SPN_SOURCE_GLOB : SPN_SOURCE_FILE,
       .path = path,
-      .tree = SPN_TREE_SOURCE,
+      .base = { .tree = SPN_TREE_SOURCE },
     }));
   }
   return list;
@@ -108,7 +108,7 @@ static si_da(spn_gated_embed_t) gated_embeds(sp_mem_t mem, const c8* const* item
     si_da_push(mem, list, ((spn_gated_embed_t) {
       .kind = SPN_EMBED_FILE,
       .path = sp_cstr_as_str(items[it]),
-      .tree = SPN_TREE_SOURCE,
+      .base = { .tree = SPN_TREE_SOURCE },
       .dest = sp_cstr_as_str(items[it]),
     }));
   }
@@ -123,7 +123,7 @@ static si_da(spn_gated_publish_t) gated_publish(sp_mem_t mem, const c8* const* i
     }
     si_da_push(mem, list, ((spn_gated_publish_t) {
       .root = SPN_PUBLISH_ROOT_INCLUDE,
-      .source = { .kind = SPN_SOURCE_FILE, .path = sp_cstr_as_str(items[it]), .tree = SPN_TREE_SOURCE },
+      .source = { .kind = SPN_SOURCE_FILE, .path = sp_cstr_as_str(items[it]), .base = { .tree = SPN_TREE_SOURCE } },
     }));
   }
   return list;

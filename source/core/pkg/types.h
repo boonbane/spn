@@ -66,7 +66,7 @@ typedef struct {
 } spn_pkg_patch_t;
 
 typedef struct {
-  sp_str_t node;
+  spn_path_base_t base;
   sp_str_t sub;
   sp_str_t to;
 } spn_stage_copy_t;

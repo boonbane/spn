@@ -28,25 +28,27 @@ static s32 compare_objects(const void* a, const void* b) {
   return sp_str_compare_alphabetical((*(spn_compile_unit_t* const*)a)->file.sub, (*(spn_compile_unit_t* const*)b)->file.sub);
 }
 
-// A manifest names a node by its tag, and a package's nodes only exist once its configure script has run
-static spn_err_t resolve_node(spn_units_t* u, spn_pkg_unit_t* pkg, sp_str_t tag, spn_user_node_t** node) {
-  *node = SP_NULLPTR;
-  if (sp_str_empty(tag)) {
-    return SPN_OK;
-  }
-  si_da_for_ptr(pkg->user_nodes, it) {
-    if (sp_str_equal(it->tag, tag)) {
-      *node = it;
+static spn_err_t check_base(spn_units_t* u, spn_pkg_unit_t* pkg, spn_path_base_t base) {
+  switch (base.kind) {
+    case SPN_PATH_BASE_TREE: {
       return SPN_OK;
     }
+    case SPN_PATH_BASE_NODE: {
+      si_da_for_ptr(pkg->user_nodes, node) {
+        if (sp_str_equal(node->tag, base.node)) {
+          return SPN_OK;
+        }
+      }
+      return spn_err_emit(u->ctx, (spn_err_union_t) {
+        .kind = SPN_ERR_NODE_UNKNOWN,
+        .node_unknown = { .pkg = pkg->pkg.manifest->name.str, .node = base.node },
+      });
+    }
   }
-  return spn_err_emit(u->ctx, (spn_err_union_t) {
-    .kind = SPN_ERR_NODE_UNKNOWN,
-    .node_unknown = { .pkg = pkg->pkg.manifest->name.str, .node = tag },
-  });
+  sp_unreachable_return(SPN_ERROR);
 }
 
-static void add_object(spn_units_t* u, spn_target_unit_t* target, spn_path_t file, spn_user_node_t* node, spn_lang_t lang) {
+static void add_object(spn_units_t* u, spn_target_unit_t* target, spn_path_t file, spn_path_base_t base, spn_lang_t lang) {
   spn_compile_unit_id_t id = {
     .target = target->id,
     .source = { .root = file.root, .sub = sp_intern(u->ctx->intern, file.sub).id },
@@ -55,17 +57,14 @@ static void add_object(spn_units_t* u, spn_target_unit_t* target, spn_path_t fil
     return;
   }
 
-  spn_tree_rel_t rel = spn_tree_rel(target->pkg->paths.roots, file);
-  sp_str_t prefix = rel.tree == SPN_TREE_NONE ? spn_path_root_label(file.root) : spn_tree_to_str(rel.tree);
   sp_str_t extension = spn_cc_object_extension(target->pkg->build->toolchain->cc.driver);
-  sp_str_t name = sp_fmt(u->mem, "{}/{}.{}", sp_fmt_str(prefix), sp_fmt_str(rel.sub), sp_fmt_str(extension)).value;
   si_om_insert(u->mem, u->objects, id, ((spn_compile_unit_t) {
     .id = id,
     .target = target,
     .lang = lang,
-    .name = name,
+    .name = sp_fmt(u->mem, "{}.{}", sp_fmt_str(sp_fs_get_name(file.sub)), sp_fmt_str(extension)).value,
     .file = { .root = file.root, .sub = sp_intern_find(u->ctx->intern, id.source.sub) },
-    .node = node,
+    .base = base,
   }));
   si_da_push(u->mem, target->objects, si_om_back(u->objects));
 }
@@ -474,8 +473,7 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
       si_da_push(u->mem, plan->nodes, node);
     }
     si_da_for_value(pkg->pkg.include, include) {
-      spn_user_node_t* node = SP_NULLPTR;
-      spn_try(resolve_node(u, pkg, include.node, &node));
+      spn_try(check_base(u, pkg, include.base));
     }
   }
 
@@ -523,8 +521,7 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
       });
     }
     si_da_for_value(target->target->include, include) {
-      spn_user_node_t* node = SP_NULLPTR;
-      spn_try(resolve_node(u, target->pkg, include.node, &node));
+      spn_try(check_base(u, target->pkg, include.base));
     }
     si_da_for_value(target->target->source, source) {
       spn_lang_t lang = SPN_LANG_C;
@@ -532,23 +529,20 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
         sp_unreachable_return(SPN_ERROR);
       }
       target->langs[lang] = true;
-      spn_user_node_t* node = SP_NULLPTR;
-      spn_try(resolve_node(u, target->pkg, source.node, &node));
+      spn_try(check_base(u, target->pkg, source.base));
       switch (source.kind) {
         case SPN_SOURCE_FILE: {
-          add_object(u, target, source.path, node, lang);
+          add_object(u, target, source.path, source.base, lang);
           break;
         }
         case SPN_SOURCE_GLOB: {
-          // What a node writes does not exist until it has run, so the manifest loader rejects a glob there
-          sp_assert(!node);
           u64 first = si_da_size(target->objects);
           bool matched = false;
           spn_dag_glob_it_t glob = spn_dag_glob_it_new(scratch, &u->ctx->roots, source.path);
           while (spn_dag_glob_it_next(&glob)) {
             if (glob.entry.kind != SP_FS_KIND_DIR) {
               matched = true;
-              add_object(u, target, spn_path_join(scratch, glob.base, glob.entry.rel), node, lang);
+              add_object(u, target, spn_path_join(scratch, glob.base, glob.entry.rel), source.base, lang);
             }
           }
           spn_dag_glob_it_deinit(&glob);
@@ -568,15 +562,7 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
       }
     }
     si_da_for_value(target->target->embed, embed) {
-      spn_user_node_t* node = SP_NULLPTR;
-      spn_try(resolve_node(u, target->pkg, embed.node, &node));
-      si_da_push(u->mem, target->embeds, ((spn_embed_unit_t) {
-        .kind = embed.kind,
-        .path = embed.path,
-        .dest = embed.dest,
-        .types = embed.types,
-        .node = node,
-      }));
+      spn_try(check_base(u, target->pkg, embed.base));
     }
     if (target->langs[SPN_LANG_CXX]) {
       spn_build_unit_t* build = target->pkg->build;
@@ -802,6 +788,9 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
 
   // @rip node-outputs: a [stage] entry was matched to the declared output of the same name here, planned as a copy into the project, and its destination claimed
   if (root && !si_da_empty(root->pkg.manifest->stage)) {
+    si_da_for_value(root->pkg.manifest->stage, copy) {
+      spn_try(check_base(u, root, copy.base));
+    }
     return spn_err_emit(u->ctx, (spn_err_union_t) {
       .kind = SPN_ERR_STAGE_UNPRODUCED,
       .dag = { .path = root->pkg.manifest->stage[0].sub },
