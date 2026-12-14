@@ -16,9 +16,15 @@ typedef struct SP_ALIGNED {
 #define si_da_for(__ARR, __IT)  for (u64 __IT = 0; __IT < si_da_size((__ARR)); __IT++)
 #define si_da_rfor(__ARR, __IT) for (u64 __IT = si_da_size(__ARR); __IT-- > 0; )
 
-#define si_da_value_t(arr) sp_type_of(arr[0])
+#define si_da_value_t(arr) sp_type_of((arr)[0])
+
+// #define si_da_for_ptr(arr, it) \
+//   for (sp_type_of(arr) it = (arr); (it - (arr)) < si_da_size(arr); it++)
 
 #define si_da_for_ptr(arr, it) \
+  for (si_da_value_t(arr)* it = (arr); (it - (arr)) < si_da_size(arr); it++)
+
+#define si_da_for_const_ptr(arr, it) \
   for (sp_type_of(arr) it = (arr); (it - (arr)) < si_da_size(arr); it++)
 
 #define si_da_for_value(__arr, __it) \

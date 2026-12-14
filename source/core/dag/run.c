@@ -600,8 +600,8 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
   si_dag_run_state_t* state = sp_alloc_type(mem, si_dag_run_state_t);
   *state = (si_dag_run_state_t) { .mem = mem, .scratch = scratch };
 
-  si_da_for(g->artifacts, it) {
-    const spn_dag_artifact_t* artifact = &g->artifacts[it];
+  si_da_for(g->artifacts, i) {
+    const spn_dag_artifact_t* artifact = &g->artifacts[i];
     spn_dag_artifact_state_t settled = sp_zero;
     switch (artifact->kind) {
       case SPN_DAG_ARTIFACT_KIND_VALUE: {
@@ -624,7 +624,7 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
         break;
       }
     }
-    run->artifacts[it] = settled;
+    run->artifacts[i] = settled;
     si_da_push(mem, state->waiters, SP_NULLPTR);
   }
 
@@ -635,18 +635,16 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
   sp_atomic_u64_store(&run->progress.warm, 0, SP_ATOMIC_SEQ_CST);
   progress_wake(run);
 
-  si_da_for(g->actions, ai) {
-    const spn_dag_action_t* action = &g->actions[ai];
+  si_da_for_ptr(g->actions, action) {
     u32 pending = 0;
-    si_da_for(action->consumes, ci) {
-      spn_dag_id_t consumed = action->consumes[ci];
+    si_da_for_value(action->consumes, consumed) {
       if (spn_dag_find_artifact(g, consumed).producer.occupied) {
         si_da_push(mem, state->waiters[consumed.index], action->id);
         pending++;
       }
     }
-    si_da_for(action->orders, oi) {
-      spn_dag_id_t ordered = action->orders[oi];
+    si_da_for(action->orders, k) {
+      spn_dag_id_t ordered = action->orders[k];
       if (spn_dag_find_artifact(g, ordered).producer.occupied) {
         si_da_push(mem, state->waiters[ordered.index], action->id);
         pending++;
@@ -814,8 +812,8 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id, spn_dag_diag_t di
   progress_wake(run);
 
   spn_dag_action_t action = spn_dag_find_action(run->g, id);
-  si_da_for(action.produces, i) {
-    si_da_for_value(state->waiters[action.produces[i].index], waiter) {
+  si_da_for_value(action.produces, produced) {
+    si_da_for_value(state->waiters[produced.index], waiter) {
       if (!--state->pending[waiter.index]) {
         si_da_push(state->mem, state->ready, waiter);
       }
