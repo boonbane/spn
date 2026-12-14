@@ -83,6 +83,7 @@ typedef si_da(spn_gated_str_t) spn_gated_list_t;
 typedef struct {
   sp_str_t path;
   spn_tree_t tree;
+  sp_str_t node;
   spn_when_t when;
 } spn_gated_path_t;
 

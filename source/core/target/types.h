@@ -34,6 +34,7 @@ typedef struct {
   spn_embed_kind_t kind;
   sp_str_t path;
   spn_tree_t tree;
+  sp_str_t node;
   sp_str_t dest;
   spn_embed_types_t types;
   spn_when_t when;
@@ -53,6 +54,7 @@ typedef struct {
   spn_source_kind_t kind;
   sp_str_t path;
   spn_tree_t tree;
+  sp_str_t node;
   spn_when_t when;
 } spn_gated_source_t;
 

@@ -220,9 +220,6 @@ spn_tree_t spn_tree_from_str(sp_str_t str) {
   if (sp_str_equal_cstr(str, "manifest")) {
     return SPN_TREE_MANIFEST;
   }
-  if (sp_str_equal_cstr(str, "work")) {
-    return SPN_TREE_WORK;
-  }
 
   sp_unreachable_return(SPN_TREE_NONE);
 }
