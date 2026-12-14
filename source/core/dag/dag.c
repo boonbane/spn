@@ -43,6 +43,7 @@ static spn_dag_id_t add_artifact(spn_dag_t* g, spn_dag_artifact_t artifact) {
     .occupied = true
   };
   si_da_push(g->mem, g->artifacts, artifact);
+  si_da_push(g->mem, g->consumers, SP_NULLPTR);
   return artifact.id;
 }
 
@@ -107,12 +108,14 @@ void spn_dag_action_add_input(spn_dag_t* g, spn_dag_id_t action_id, spn_dag_id_t
   spn_dag_action_t action = spn_dag_find_action(g, action_id);
   si_da_push(g->mem, action.consumes, artifact_id);
   g->actions[action_id.index] = action;
+  si_da_push(g->mem, g->consumers[artifact_id.index], action_id);
 }
 
 void spn_dag_action_add_order(spn_dag_t* g, spn_dag_id_t action_id, spn_dag_id_t artifact_id) {
   spn_dag_action_t action = spn_dag_find_action(g, action_id);
   si_da_push(g->mem, action.orders, artifact_id);
   g->actions[action_id.index] = action;
+  si_da_push(g->mem, g->consumers[artifact_id.index], action_id);
 }
 
 spn_err_t spn_dag_action_add_output(spn_dag_t* g, spn_dag_id_t action_id, spn_dag_id_t artifact_id) {

@@ -215,7 +215,6 @@ struct si_dag_action_handle {
 struct si_dag_run_state {
   sp_mem_t mem;
   si_da(u32) pending;
-  si_da(si_da(spn_dag_id_t)) waiters;
   si_da(spn_dag_id_t) ready;
   u64 completed;
   spn_path_t scratch;
@@ -625,7 +624,6 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
       }
     }
     run->artifacts[i] = settled;
-    si_da_push(mem, state->waiters, SP_NULLPTR);
   }
 
   sp_atomic_s32_store(&run->progress.total, (s32)si_da_size(g->actions), SP_ATOMIC_SEQ_CST);
@@ -639,14 +637,11 @@ static spn_err_t begin(spn_dag_run_t* run, sp_mem_t mem, spn_path_t scratch) {
     u32 pending = 0;
     si_da_for_value(action->consumes, consumed) {
       if (spn_dag_find_artifact(g, consumed).producer.occupied) {
-        si_da_push(mem, state->waiters[consumed.index], action->id);
         pending++;
       }
     }
-    si_da_for(action->orders, k) {
-      spn_dag_id_t ordered = action->orders[k];
+    si_da_for_value(action->orders, ordered) {
       if (spn_dag_find_artifact(g, ordered).producer.occupied) {
-        si_da_push(mem, state->waiters[ordered.index], action->id);
         pending++;
       }
     }
@@ -813,9 +808,9 @@ void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_id_t id, spn_dag_diag_t di
 
   spn_dag_action_t action = spn_dag_find_action(run->g, id);
   si_da_for_value(action.produces, produced) {
-    si_da_for_value(state->waiters[produced.index], waiter) {
-      if (!--state->pending[waiter.index]) {
-        si_da_push(state->mem, state->ready, waiter);
+    si_da_for_value(run->g->consumers[produced.index], consumer) {
+      if (!--state->pending[consumer.index]) {
+        si_da_push(state->mem, state->ready, consumer);
       }
     }
   }

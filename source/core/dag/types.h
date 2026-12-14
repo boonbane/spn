@@ -131,6 +131,7 @@ struct spn_dag_t {
   sp_mem_t mem;
   const spn_path_roots_t* roots;
   si_da(spn_dag_artifact_t) artifacts;
+  si_da(si_da(spn_dag_id_t)) consumers;
   si_da(spn_dag_action_t) actions;
   sp_ht(spn_path_t, spn_dag_id_t) paths;
 };
