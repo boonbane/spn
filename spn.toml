@@ -1,12 +1,9 @@
 [package]
 name = "spn"
-version = "0.15.1"
+version = "0.15.2"
 repo = "boonbane/spn"
 include = ["include", { path = "gen/include", tree = "work" }]
 system_deps = [
-  # spn self install reads and writes HKCU\Environment and broadcasts
-  # WM_SETTINGCHANGE. these sit on the package, not the bin, because stage0 is
-  # 0.4.3 and only applies package system deps
   { lib = "advapi32", when = { os = "windows" } },
   { lib = "user32", when = { os = "windows" } },
   { lib = "shell32", when = { os = "windows" } },
