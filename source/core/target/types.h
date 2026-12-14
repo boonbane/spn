@@ -26,6 +26,7 @@ typedef struct {
 typedef struct {
   spn_embed_kind_t kind;
   spn_path_t path;
+  sp_str_t node;
   sp_str_t dest;
   spn_embed_types_t types;
 } spn_embed_t;
@@ -48,7 +49,13 @@ typedef enum {
 typedef struct {
   spn_source_kind_t kind;
   spn_path_t path;
+  sp_str_t node;
 } spn_source_t;
+
+typedef struct {
+  spn_path_t path;
+  sp_str_t node;
+} spn_include_t;
 
 typedef struct {
   spn_source_kind_t kind;
@@ -160,7 +167,7 @@ struct si_target {
   const si_target_info_t* info;
   si_da(spn_source_t) source;
   si_da(spn_publish_t) publish;
-  si_da(spn_path_t) include;
+  si_da(spn_include_t) include;
   si_da(sp_str_t) define;
   si_da(sp_str_t) flags;
   si_da(sp_str_t) link_flags;

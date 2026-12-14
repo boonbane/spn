@@ -33,6 +33,17 @@ static si_da(spn_requirement_t) eval_requires(eval_ctx_t* ctx, si_da(spn_gated_r
   return plain;
 }
 
+// What a node writes is in its own directory under the work tree
+static spn_path_t eval_path(eval_ctx_t* ctx, spn_tree_t tree, sp_str_t node, sp_str_t path) {
+  if (sp_str_empty(node)) {
+    return spn_tree_path(ctx->mem, ctx->roots, ctx->trees, tree, path);
+  }
+  sp_mem_arena_marker_t s = sp_mem_begin_scratch_for(ctx->mem);
+  spn_path_t result = spn_tree_path(ctx->mem, ctx->roots, ctx->trees, tree, sp_str_empty(path) ? node : sp_fs_join_path(s.mem, node, path));
+  sp_mem_end_scratch(s);
+  return result;
+}
+
 static si_da(spn_path_t) eval_paths(eval_ctx_t* ctx, spn_gated_path_list_t gated) {
   si_da(spn_path_t) plain = SP_NULLPTR;
   si_da_for_ptr(gated, entry) {
@@ -40,6 +51,20 @@ static si_da(spn_path_t) eval_paths(eval_ctx_t* ctx, spn_gated_path_list_t gated
       continue;
     }
     si_da_push(ctx->mem, plain, spn_tree_path(ctx->mem, ctx->roots, ctx->trees, entry->tree, entry->path));
+  }
+  return plain;
+}
+
+static si_da(spn_include_t) eval_includes(eval_ctx_t* ctx, spn_gated_path_list_t gated) {
+  si_da(spn_include_t) plain = SP_NULLPTR;
+  si_da_for_ptr(gated, entry) {
+    if (!spn_when_eval(&entry->when, ctx->env)) {
+      continue;
+    }
+    si_da_push(ctx->mem, plain, ((spn_include_t) {
+      .path = eval_path(ctx, entry->tree, entry->node, entry->path),
+      .node = entry->node,
+    }));
   }
   return plain;
 }
@@ -52,7 +77,8 @@ static si_da(spn_source_t) eval_sources(eval_ctx_t* ctx, si_da(spn_gated_source_
     }
     si_da_push(ctx->mem, plain, ((spn_source_t) {
       .kind = entry->kind,
-      .path = spn_tree_path(ctx->mem, ctx->roots, ctx->trees, entry->tree, entry->path),
+      .path = eval_path(ctx, entry->tree, entry->node, entry->path),
+      .node = entry->node,
     }));
   }
   return plain;
@@ -81,7 +107,7 @@ static si_target_t eval_target(eval_ctx_t* ctx, const si_target_info_t* decl) {
     .info = decl,
     .source = eval_sources(ctx, decl->source),
     .publish = eval_publish(ctx, decl->publish),
-    .include = eval_paths(ctx, decl->include),
+    .include = eval_includes(ctx, decl->include),
     .define = eval_list(ctx, decl->define),
     .flags = eval_list(ctx, decl->flags),
     .link_flags = eval_list(ctx, decl->link_flags),
@@ -113,7 +139,8 @@ static si_target_t eval_target(eval_ctx_t* ctx, const si_target_info_t* decl) {
     }
     spn_target_add_embed(ctx->mem, &target, (spn_embed_t) {
       .kind = embed.kind,
-      .path = spn_tree_path(ctx->mem, ctx->roots, ctx->trees, embed.tree, embed.path),
+      .path = eval_path(ctx, embed.tree, embed.node, embed.path),
+      .node = embed.node,
       .dest = embed.dest,
       .types = embed.types,
     });
@@ -125,7 +152,7 @@ si_pkg_t si_evaluate_package(sp_mem_t mem, const si_pkg_info_t* manifest, const 
   eval_ctx_t ctx = { .mem = mem, .roots = roots, .trees = trees, .env = env };
   si_pkg_t pkg = {
     .manifest = manifest,
-    .include = eval_paths(&ctx, manifest->include),
+    .include = eval_includes(&ctx, manifest->include),
     .define = eval_list(&ctx, manifest->define),
     .public_define = eval_list(&ctx, manifest->publish.define),
     .requires = eval_requires(&ctx, manifest->requires),

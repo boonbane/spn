@@ -280,10 +280,10 @@ static spn_err_t lower_target(spn_units_t* u, spn_target_unit_t* unit) {
     si_da_push(scratch.mem, compile.include, build->include[it]);
   }
   si_da_for(pkg->pkg.include, it) {
-    si_da_push(scratch.mem, compile.include, pkg->pkg.include[it]);
+    si_da_push(scratch.mem, compile.include, pkg->pkg.include[it].path);
   }
   si_da_for(target->include, it) {
-    si_da_push(scratch.mem, compile.include, target->include[it]);
+    si_da_push(scratch.mem, compile.include, target->include[it].path);
   }
   si_da_for_value(unit->includes, dep) {
     si_da_push(scratch.mem, compile.include, dep->paths.include);
