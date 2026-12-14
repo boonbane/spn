@@ -216,6 +216,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
       .plan = &object->plan,
       .source = object->file,
       .subject = target_unit_subject(unit),
+      .staged = b->session->staged,
       .libc = libc,
       .header = embed.header,
     };
@@ -459,8 +460,6 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     }
 
     if (toolchain->cc.driver == SPN_CC_DRIVER_ZIG) {
-      // @rip pinned: asserted here that the zig cache directory is not under a pinned root
-
       spn_cc_link_t stub_link = {
         .kind = link->cc.kind,
         .lang = link->cc.lang,
@@ -710,7 +709,6 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
 
   // @rip overlap: every output below an embedded directory, and any tree output holding it, was made an input of the embed action here
 
-  // @rip claims: plan->claims was fed to the graph here; nothing consumes it now
   // @rip node-outputs: a planned [stage] copy became a checkout row here, sourced from the declared output it named
   si_da_for_value(plan->closures, closure) {
     sp_str_t key = closure.exe.target->target->info->name.str;

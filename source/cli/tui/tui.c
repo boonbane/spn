@@ -2017,6 +2017,10 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
           sp_tty_fmt(&w, "The compiler did not write a valid dependency file for {.cyan}", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
           break;
         }
+        case SPN_ERR_DAG_STAGED_READ: {
+          sp_tty_fmt(&w, "{.cyan} was staged by spn, so a compile may not read it; include the node's output from work instead", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
+          break;
+        }
         case SPN_ERR_DAG_STORE_READ: {
           sp_tty_fmt(&w, "{.cyan} could not be read from the content store", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
           break;

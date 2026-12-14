@@ -15,6 +15,7 @@
 #include "profile/types.h"
 #include "resolve/types.h"
 #include "session/registry/types.h"
+#include "stage/types.h"
 #include "target/types.h"
 #include "toolchain/types.h"
 #include "unit/types.h"
@@ -52,6 +53,7 @@ struct spn_session_t {
 
   si_target_selection_t selection;
   spn_build_plan_t plan;
+  si_staged_t staged;
 
   struct {
     spn_build_unit_t* program;

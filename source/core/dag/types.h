@@ -201,6 +201,7 @@ typedef struct {
   sp_mutex_t mutex;
   const spn_path_roots_t* roots;
   spn_path_t dir;
+  si_da(spn_path_t) untracked;
   sp_ht(spn_dag_digest_t, spn_dag_pathset_t) entries;
   spn_dag_stats_t* stats;
 } spn_dag_obs_table_t;

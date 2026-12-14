@@ -85,6 +85,28 @@ static const rebuild_test_t tests [] = {
     },
   },
   {
+    .name = "staged_read",
+    .project = "test/integration/fixtures/freshness/bin",
+    .copy = { "main.staged.c", "G.h", "staged" },
+    .first = {
+      .args = { "build" },
+      .expect.exists = { exe("main") },
+    },
+    .rebuilds = {
+      {
+        .change.moves = {
+          { .from = "G.h", .to = "gen/G.h" },
+          { .from = "staged", .to = ".spn/staged" },
+          { .from = "main.staged.c", .to = "main.c" },
+        },
+        .command = {
+          .args = { "build" },
+          .expect = { .rc = 1, .err = SPN_ERR_DAG_STAGED_READ },
+        },
+      },
+    },
+  },
+  {
     .name = "staged_lib_noop",
     .project = "test/integration/fixtures/freshness/shared",
     .copy = { "packages/*", "t.c" },

@@ -62,6 +62,7 @@ void                  spn_dag_action_cache_put(spn_dag_action_cache_t* c, spn_da
 bool                  spn_dag_action_cache_remove(spn_dag_action_cache_t* c, spn_dag_digest_t key);
 
 void                  spn_dag_obs_table_init(spn_dag_obs_table_t* t, sp_mem_t mem, const spn_path_roots_t* roots, spn_path_t dir);
+void                  si_dag_obs_table_untrack(spn_dag_obs_table_t* t, spn_path_t dir);
 bool                  spn_dag_obs_table_get(spn_dag_obs_table_t* t, spn_dag_digest_t key, spn_dag_pathset_t* set);
 void                  spn_dag_observe(spn_dag_obs_set_t* set, spn_dag_obs_t obs);
 void                  spn_dag_obs_set_put(spn_dag_obs_set_t* set, spn_dag_digest_t key);

@@ -122,6 +122,7 @@
     "dag_scratch": { "properties": {} },
     "dag_action": { "properties": {} },
     "dag_depfile": { "ref": "dag" },
+    "dag_staged_read": { "ref": "dag" },
     "dag_store_read": { "ref": "dag" },
     "dag_store_write": { "ref": "dag" },
     "dag_output_write": { "ref": "dag" },

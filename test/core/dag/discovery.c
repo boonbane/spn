@@ -17,6 +17,7 @@ typedef struct {
 
 typedef struct {
   const c8* name;
+  dag_test_obs_t untracked;
   entry_t entries [DAG_TEST_MAX_OPS];
   plant_t plant;
   bool reload;
@@ -121,6 +122,45 @@ static const test_t tests [] = {
     }
   },
   {
+    .name = "untracked_dir_makes_no_row",
+    .untracked = { .path = "/T" },
+    .entries = {
+      {
+        .key = "K",
+        .obs = {
+          { .path = "/A" },
+          { .path = "/T/H" },
+          { .kind = SPN_DAG_OBS_ENUMERATION, .path = "/T" },
+          { .path = "/TT" }
+        }
+      }
+    },
+    .key = "K",
+    .expect = {
+      .hit = true,
+      .obs = { { .path = "/A" }, { .path = "/TT" } }
+    }
+  },
+  {
+    .name = "untracked_root_makes_no_row",
+    .untracked = { .path = "", .root = SPN_PATH_ROOT_STORAGE },
+    .entries = {
+      {
+        .key = "K",
+        .obs = {
+          { .path = "H", .root = SPN_PATH_ROOT_PROJECT },
+          { .path = "P/H", .root = SPN_PATH_ROOT_STORAGE },
+          { .path = "/X/H" }
+        }
+      }
+    },
+    .key = "K",
+    .expect = {
+      .hit = true,
+      .obs = { { .path = "H", .root = SPN_PATH_ROOT_PROJECT }, { .path = "/X/H" } }
+    }
+  },
+  {
     .name = "reload_roundtrips_roots",
     .entries = {
       {
@@ -187,6 +227,9 @@ sp_test_each(dag_discovery, table, test_t, tests) {
 
   spn_dag_obs_table_t discovery = sp_zero;
   spn_dag_obs_table_init(&discovery, mem, &roots, dir);
+  if (it->untracked.path) {
+    si_dag_obs_table_untrack(&discovery, (spn_path_t) { .root = it->untracked.root, .sub = sp_cstr_as_str(it->untracked.path) });
+  }
 
   sp_carr_for(it->entries, et) {
     if (!it->entries[et].key) {

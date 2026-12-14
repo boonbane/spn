@@ -257,7 +257,7 @@ typedef struct {
 static const failure_t failures [] = {
   { .name = "unproduced", .err = SPN_ERR_STAGE_UNPRODUCED },
   // @rip node-outputs: overlap, observed_commands and list_staged were here
-  // @rip claims: observed_node and observed_header were here
+  // @rip claims: observed_node was here
   { .name = "collision", .copy = "gen", .err = SPN_ERR_STAGE_COLLISION },
 };
 

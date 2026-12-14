@@ -382,11 +382,16 @@ void spn_dag_obs_table_init(spn_dag_obs_table_t* d, sp_mem_t mem, const spn_path
   d->mem = sp_mem_arena_as_allocator(d->arena);
   d->roots = roots;
   d->dir = spn_path_copy(d->mem, dir);
+  d->untracked = SP_NULLPTR;
   sp_ht_init(d->mem, d->entries);
 
   if (!spn_path_empty(d->dir)) {
     sp_fs_create_dir_at(spn_path_at(roots, d->dir));
   }
+}
+
+void si_dag_obs_table_untrack(spn_dag_obs_table_t* d, spn_path_t dir) {
+  si_da_push(d->mem, d->untracked, spn_path_copy(d->mem, dir));
 }
 
 bool spn_dag_obs_table_get(spn_dag_obs_table_t* d, spn_dag_digest_t weak, spn_dag_pathset_t* set) {
@@ -438,6 +443,12 @@ bool spn_dag_obs_table_get(spn_dag_obs_table_t* d, spn_dag_digest_t weak, spn_da
 
 void spn_dag_observe(spn_dag_obs_set_t* set, spn_dag_obs_t obs) {
   spn_dag_obs_table_t* d = set->table;
+  si_da_for(d->untracked, it) {
+    if (spn_path_within(d->untracked[it], obs.path).within) {
+      return;
+    }
+  }
+
   sp_mutex_lock(&d->mutex);
   obs.path.sub = sp_str_copy(d->mem, obs.path.sub);
   obs.filter = sp_str_copy(d->mem, obs.filter);

@@ -15,19 +15,12 @@
 #include "paths/paths.h"
 #include "pkg/pkg.h"
 #include "profile/types.h"
-#include "project/types.h"
 #include "session/session.h"
 #include "session/types.h"
 #include "stage/stage.h"
 #include "triple/triple.h"
 #include "unit/types.h"
 #include "unit/unit.h"
-
-static void claim_spn_files(sp_mem_t mem, spn_project_t* project, spn_build_plan_t* plan) {
-  si_da_push(mem, plan->claims, ((spn_plan_claim_t) { .path = spn_path_project_compile_commands(), .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
-  si_da_push(mem, plan->claims, ((spn_plan_claim_t) { .path = project->paths.lock, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
-  si_da_push(mem, plan->claims, ((spn_plan_claim_t) { .path = spn_path_project_staged(), .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
-}
 
 static spn_err_t stage_rows(sp_mem_t scratch, spn_dag_build_t* b, si_da(spn_dag_stage_t) stages, si_da(spn_stage_t)* rows) {
   si_da_for_ptr(stages, stage) {
@@ -134,7 +127,6 @@ spn_err_t spn_op_build(spn_op_t* op) {
   spn_session_t* session = op->session;
   spn_ctx_t* ctx = session->ctx;
   sp_mem_t mem = session->mem;
-  spn_project_t* project = session->project;
   const spn_path_roots_t* roots = &ctx->roots;
 
   spn_path_t log_path = spn_path_join(mem, session->builds.program->paths.root, sp_str_lit(".spn/build.jsonl"));
@@ -147,12 +139,20 @@ spn_err_t spn_op_build(spn_op_t* op) {
 
   spn_try(spn_resolve_and_sync(op));
 
+  if (si_stage_read(session->mem, roots, spn_path_project_staged(), &session->staged)) {
+    return spn_err_emit(ctx, (spn_err_union_t) {
+      .kind = SPN_ERR_FS_READ,
+      .fs = { .path = spn_path_project_staged() },
+    });
+  }
+
   // Initialize shared state across the DAGs
   session->dag.files_path = spn_path_join(session->mem, session->paths.build, sp_str_lit(".spn/files"));
   spn_dag_file_cache_init(&session->dag.files, session->mem, roots);
   spn_dag_file_cache_load(&session->dag.files, session->dag.files_path);
 
-  spn_dag_layout_t layout = spn_dag_layout(session->mem, spn_path_anchor(session->mem, roots, spn_path_from_id(SPN_DIR_ID_DAG)));
+  spn_path_t dag = spn_path_anchor(session->mem, roots, spn_path_from_id(SPN_DIR_ID_DAG));
+  spn_dag_layout_t layout = spn_dag_layout(session->mem, dag);
   session->dag.scratch = layout.scratch;
   sp_fs_create_dir_at(spn_path_at(roots, session->dag.scratch));
   spn_dag_store_init(&session->dag.store, (spn_dag_store_config_t) {
@@ -163,6 +163,9 @@ spn_err_t spn_op_build(spn_op_t* op) {
   });
   spn_dag_action_cache_init(&session->dag.actions, spn.mem, roots, layout.strong);
   spn_dag_obs_table_init(&session->dag.discovery, spn.mem, roots, layout.weak);
+  si_dag_obs_table_untrack(&session->dag.discovery, spn_path_from_root(SPN_PATH_ROOT_TOOLCHAIN));
+  si_dag_obs_table_untrack(&session->dag.discovery, spn_path_from_id(SPN_DIR_ID_CHECKOUTS));
+  si_dag_obs_table_untrack(&session->dag.discovery, dag);
   session->dag.files.stats = &session->dag.stats;
   session->dag.actions.stats = &session->dag.stats;
   session->dag.discovery.stats = &session->dag.stats;
@@ -221,7 +224,6 @@ spn_err_t spn_op_build(spn_op_t* op) {
 
   spn_build_plan_t plan = sp_zero;
   spn_try(spn_plan_new(&configure, SP_NULLPTR, SP_NULLPTR, &plan));
-  claim_spn_files(mem, project, &plan);
   spn_dag_build_t* reactors = spn_dag_build_new(op);
   spn_try(si_dag_build_lower(reactors, &plan));
   spn_try(spn_dag_build_run(reactors, spn_cpu_count()));
@@ -236,7 +238,6 @@ spn_err_t spn_op_build(spn_op_t* op) {
   }
 
   spn_try(spn_plan_new(&units, root, targets, &session->plan));
-  claim_spn_files(mem, project, &session->plan);
 
   spn_dag_build_t* b = spn_dag_build_new(op);
   spn_try(si_dag_build_lower(b, &session->plan));

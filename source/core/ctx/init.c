@@ -206,8 +206,6 @@ spn_ctx_t* spn_ctx_new(spn_wake_fn_t wake, void* wake_data) {
 
   ctx->host = spn_host_detect();
 
-  // @rip pinned: CHECKOUTS and TOOLCHAIN_STORE were registered as immutable roots here
-
   spn_op_thread_start(ctx);
   return ctx;
 }

@@ -70,10 +70,19 @@ static spn_err_t compile_discover(sp_mem_t mem, const si_dag_ctx_t* c, si_compil
     return SPN_ERR_DAG_DEPFILE;
   }
   si_da_for(prereqs, it) {
-    spn_path_t path = spn_path_resolve(mem, files.cwd, prereqs[it]);
+    spn_path_t path = si_dag_canonicalize_path(c, spn_path_resolve(mem, files.cwd, prereqs[it]));
+    u64 slot = 0;
+    if (si_ht_get_ex(compile->staged, path, slot)) {
+      spn_event_buffer_push(spn.events, (spn_event_t) {
+        .kind = SPN_EVENT_ERR,
+        .pkg = compile->subject.pkg,
+        .err = { .kind = SPN_ERR_DAG_STAGED_READ, .dag = { .path = spn_path_str(c->roots, spn.events->mem, path) } },
+      });
+      return SPN_ERR_DAG_ACTION;
+    }
     si_dag_observe(c, (spn_dag_obs_t) {
       .kind = SPN_DAG_OBS_FILE,
-      .path = si_dag_canonicalize_path(c, path),
+      .path = path,
     });
   }
   return SPN_OK;

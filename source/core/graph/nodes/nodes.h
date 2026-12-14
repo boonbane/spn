@@ -8,6 +8,7 @@
 #include "external/cc.h"
 #include "core/types.h"
 #include "graph/build.h"
+#include "stage/types.h"
 #include "toolchain/types.h"
 #include "unit/types.h"
 
@@ -54,6 +55,7 @@ typedef struct {
   const spn_cc_compile_plan_t* plan;
   spn_path_t source;
   spn_event_subject_t subject;
+  si_staged_t staged;
   spn_dag_artifact_id_t libc;
   spn_dag_artifact_id_t header;
   spn_dag_artifact_id_t object;
