@@ -54,6 +54,11 @@ static spn_err_t check_base(spn_units_t* u, spn_pkg_unit_t* pkg, spn_path_base_t
   sp_unreachable_return(SPN_ERROR);
 }
 
+sp_str_t si_object_name(sp_mem_t mem, const spn_target_unit_t* target, spn_path_t file) {
+  sp_str_t extension = spn_cc_object_extension(target->pkg->build->toolchain->cc.driver);
+  return sp_fmt(mem, "{}.{}", sp_fmt_str(sp_fs_get_name(file.sub)), sp_fmt_str(extension)).value;
+}
+
 static void add_object(spn_units_t* u, spn_target_unit_t* target, spn_path_t file, spn_path_base_t base, spn_lang_t lang) {
   spn_compile_unit_id_t id = {
     .target = target->id,
@@ -63,12 +68,11 @@ static void add_object(spn_units_t* u, spn_target_unit_t* target, spn_path_t fil
     return;
   }
 
-  sp_str_t extension = spn_cc_object_extension(target->pkg->build->toolchain->cc.driver);
   si_om_insert(u->mem, u->objects, id, ((spn_compile_unit_t) {
     .id = id,
     .target = target,
     .lang = lang,
-    .name = sp_fmt(u->mem, "{}.{}", sp_fmt_str(sp_fs_get_name(file.sub)), sp_fmt_str(extension)).value,
+    .name = si_object_name(u->mem, target, file),
     .file = { .root = file.root, .sub = sp_intern_find(u->ctx->intern, id.source.sub) },
     .base = base,
   }));
