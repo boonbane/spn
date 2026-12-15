@@ -34,6 +34,7 @@ set(SPN_CORE_SOURCES
   core/error/error.c
   core/error/json.c
   core/event/event.c
+  core/expand/expand.c
   core/external/cc.c
   core/external/git.c
   core/external/git_cli.c
