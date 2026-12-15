@@ -58,7 +58,7 @@ add_custom_command(
     ${CMAKE_SOURCE_DIR}/assets/zig/stub.c=zig/stub.c
     ${CMAKE_SOURCE_DIR}/assets/init=init
     ${CMAKE_SOURCE_DIR}/docs/content=docs
-    ${CMAKE_SOURCE_DIR}/example=example
+    ${CMAKE_SOURCE_DIR}/example=examples
   DEPENDS embed ${CMAKE_SOURCE_DIR}/include/spn.h ${CMAKE_SOURCE_DIR}/include/spn/guest.h ${GEN_DIR}/errors.guest.h ${CMAKE_SOURCE_DIR}/source/core/toolchain/toolchains.toml ${CMAKE_SOURCE_DIR}/assets/zig/stub.c ${SPN_INIT_TEMPLATES} ${SPN_DOCS} ${SPN_EXAMPLES}
   COMMENT "spn.embed.o"
   VERBATIM)
