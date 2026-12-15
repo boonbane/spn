@@ -1,0 +1,10 @@
+[package]
+name = "A"
+version = "1.0.0"
+
+[config.B]
+source = ["B.c"]
+
+[[lib]]
+name = "C"
+use = ["B"]

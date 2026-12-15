@@ -30,6 +30,7 @@ add_executable(integration
   target.c
   units.c
   upstream.c
+  use.c
   warm.c
   warning.c
   ${TEST_TOOLS}/caps.c

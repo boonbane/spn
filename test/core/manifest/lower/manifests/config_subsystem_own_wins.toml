@@ -1,0 +1,11 @@
+[package]
+name = "A"
+version = "1.0.0"
+
+[config.B]
+windows = { subsystem = "windows" }
+
+[[bin]]
+name = "C"
+windows = { subsystem = "console" }
+use = ["B"]

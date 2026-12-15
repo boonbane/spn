@@ -1,0 +1,12 @@
+[package]
+name = "B"
+version = "1.0.0"
+
+[config.C]
+define = ["C=2"]
+
+[[lib]]
+name = "B"
+kinds = ["static"]
+source = ["B.c"]
+use = ["C"]

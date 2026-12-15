@@ -331,6 +331,7 @@ source = [
   "test/integration/target.c",
   "test/integration/units.c",
   "test/integration/upstream.c",
+  "test/integration/use.c",
   "test/integration/warm.c",
   "test/integration/warning.c",
   "test/integration/tools/harness.c",

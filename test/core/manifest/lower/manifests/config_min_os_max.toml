@@ -1,0 +1,14 @@
+[package]
+name = "A"
+version = "1.0.0"
+
+[config.B]
+macos = { min_os = { major = 11 } }
+
+[config.C]
+macos = { min_os = { major = 13 } }
+
+[[bin]]
+name = "D"
+macos = { min_os = { major = 12 } }
+use = ["B", "C"]

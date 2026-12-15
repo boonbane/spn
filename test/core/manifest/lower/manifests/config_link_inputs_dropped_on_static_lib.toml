@@ -1,0 +1,19 @@
+[package]
+name = "A"
+version = "1.0.0"
+
+[config.B]
+link_flags = ["-B"]
+linker_script = ["B.ld"]
+
+[[lib]]
+name = "C"
+kinds = ["static"]
+source = ["C.c"]
+use = ["B"]
+
+[[lib]]
+name = "D"
+kinds = ["static", "shared"]
+source = ["D.c"]
+use = ["B"]

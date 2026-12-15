@@ -1,0 +1,41 @@
+[package]
+name = "A"
+version = "0.1.0"
+use = ["B"]
+
+[config.B]
+include = ["B"]
+define = ["B=1"]
+
+[config.C]
+source = ["C.c"]
+deps = ["G"]
+
+[config.D]
+when = { mode = "debug" }
+define = ["D=1", { value = "H=1", when = { mode = "release" } }]
+flags = ["-DI=1"]
+link_flags = ["-J"]
+
+[config.E]
+when = { mode = "release" }
+source = ["E.c"]
+
+[config.F]
+source = ["F.c"]
+
+[[lib]]
+name = "G"
+kinds = ["static"]
+source = ["G.c"]
+use = ["D", "E"]
+
+[[bin]]
+name = "A"
+source = ["main.c"]
+use = ["C"]
+
+[[test]]
+name = "K"
+source = ["main.c"]
+use = ["C"]

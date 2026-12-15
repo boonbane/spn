@@ -1,0 +1,24 @@
+[package]
+name = "A"
+version = "1.0.0"
+
+[config.B]
+when = { mode = "debug" }
+source = ["C.c"]
+include = ["D"]
+define = ["E", { value = "F", when = { os = "linux" } }]
+flags = ["-G"]
+link_flags = ["-H"]
+linker_script = ["I.ld"]
+system_deps = ["J", { framework = "K" }]
+host_deps = ["L"]
+deps = ["M"]
+embed = ["N"]
+
+[[lib]]
+name = "M"
+source = ["M.c"]
+
+[[bin]]
+name = "O"
+use = ["B"]

@@ -80,6 +80,12 @@ typedef struct {
   gated_t frameworks [4];
   embed_t embed [4];
   spn_cxx_decl_t cxx;
+  struct {
+    spn_os_version_t min_os;
+  } macos;
+  struct {
+    spn_win_subsystem_t subsystem;
+  } windows;
 } target_t;
 
 typedef struct {
@@ -2080,6 +2086,243 @@ static const test_t tests [] = {
       { SPN_ERR_CODEGEN_INVALID, "options.tls.default[0].whne" }
     },
   },
+  {
+    .name = "config_all_fields",
+    .manifest = "config_all_fields",
+    .exes = {
+      {
+        .name = "N",
+        .source = { { "C.c" } },
+        .include = { { "D" } },
+        .define = { { "E" } },
+        .flags = { { "-F" } },
+        .link_flags = { { "-G" } },
+        .linker_script = { { "H.ld" } },
+        .system_deps = { { "I" } },
+        .host_deps = { { "K" } },
+        .deps = { { "L" } },
+        .frameworks = { { "J" } },
+        .embed = { { "M", .dest = "M" } },
+      },
+    },
+  },
+  {
+    .name = "config_use_per_target",
+    .manifest = "config_use_per_target",
+    .libs = {
+      { .name = "E", .linkages = { .static_lib = true }, .source = { { "E.c" } }, .define = { { "B" } } },
+    },
+    .exes = {
+      { .name = "F", .define = { { "B" }, { "C" } } },
+    },
+    .tools = {
+      { .name = "G", .define = { { "C" } } },
+    },
+    .tests = {
+      { .name = "H", .define = { { "C" } } },
+    },
+    .examples = {
+      { .name = "I" },
+    },
+  },
+  {
+    .name = "config_use_order",
+    .manifest = "config_use_order",
+    .exes = {
+      { .name = "E", .define = { { "B" }, { "D" }, { "C" }, { "E" } } },
+    },
+  },
+  {
+    .name = "config_package_use",
+    .manifest = "config_package_use",
+    .build_source = { { "C.c" } },
+    .libs = {
+      { .name = "D", .linkages = { .static_lib = true }, .source = { { "D.c" } }, .define = { { "B" } } },
+    },
+    .exes = {
+      { .name = "E", .define = { { "B" } } },
+    },
+    .tools = {
+      { .name = "F", .define = { { "B" } } },
+    },
+    .tests = {
+      { .name = "G", .define = { { "B" } } },
+    },
+    .examples = {
+      { .name = "H", .define = { { "B" } } },
+    },
+  },
+  {
+    .name = "config_when_gated",
+    .manifest = "config_when_gated",
+    .exes = {
+      {
+        .name = "O",
+        .source = { { "C.c", "mode = \"debug\"" } },
+        .include = { { "D", "mode = \"debug\"" } },
+        .define = { { "E", "mode = \"debug\"" }, { "F", "mode = \"debug\", os = \"linux\"" } },
+        .flags = { { "-G", "mode = \"debug\"" } },
+        .link_flags = { { "-H", "mode = \"debug\"" } },
+        .linker_script = { { "I.ld", "mode = \"debug\"" } },
+        .system_deps = { { "J", "mode = \"debug\"" } },
+        .host_deps = { { "L", "mode = \"debug\"" } },
+        .deps = { { "M", "mode = \"debug\"" } },
+        .frameworks = { { "K", "mode = \"debug\"" } },
+        .embed = { { "N", .dest = "N", .when = "mode = \"debug\"" } },
+      },
+    },
+  },
+  {
+    .name = "config_source_satisfies_lib",
+    .manifest = "config_source_satisfies_lib",
+    .libs = {
+      { .name = "C", .linkages = { .static_lib = true }, .source = { { "B.c" } } },
+    },
+  },
+  {
+    .name = "config_link_inputs_dropped_on_static_lib",
+    .manifest = "config_link_inputs_dropped_on_static_lib",
+    .libs = {
+      { .name = "C", .linkages = { .static_lib = true }, .source = { { "C.c" } } },
+      {
+        .name = "D",
+        .linkages = { .static_lib = true, .shared = true },
+        .source = { { "D.c" } },
+        .link_flags = { { "-B" } },
+        .linker_script = { { "B.ld" } },
+      },
+    },
+  },
+  {
+    .name = "config_subsystem_dropped_on_lib",
+    .manifest = "config_subsystem_dropped_on_lib",
+    .libs = {
+      { .name = "C", .linkages = { .static_lib = true }, .source = { { "C.c" } } },
+    },
+    .exes = {
+      { .name = "D", .windows.subsystem = SPN_WIN_SUBSYSTEM_WINDOWS },
+    },
+  },
+  {
+    .name = "config_subsystem_own_wins",
+    .manifest = "config_subsystem_own_wins",
+    .exes = {
+      { .name = "C", .windows.subsystem = SPN_WIN_SUBSYSTEM_CONSOLE },
+    },
+  },
+  {
+    .name = "config_cxx_per_field",
+    .manifest = "config_cxx_per_field",
+    .exes = {
+      { .name = "D", .cxx = { .standard = SPN_CXX14, .exceptions = SPN_CXX_EXCEPTIONS_OFF, .no_rtti = true } },
+    },
+  },
+  {
+    .name = "config_cxx_own_wins",
+    .manifest = "config_cxx_own_wins",
+    .exes = {
+      { .name = "C", .cxx = { .standard = SPN_CXX20 } },
+    },
+  },
+  {
+    .name = "config_cxx_agree",
+    .manifest = "config_cxx_agree",
+    .exes = {
+      { .name = "D", .cxx = { .standard = SPN_CXX14 } },
+    },
+  },
+  {
+    .name = "config_min_os_max",
+    .manifest = "config_min_os_max",
+    .exes = {
+      { .name = "D", .macos.min_os = { .major = 13 } },
+    },
+  },
+  {
+    .name = "validate_use_unknown",
+    .manifest = "validate_use_unknown",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "bin[0].use[0]" },
+    },
+  },
+  {
+    .name = "validate_package_use_unknown",
+    .manifest = "validate_package_use_unknown",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "package.use[0]" },
+    },
+  },
+  {
+    .name = "validate_use_duplicate",
+    .manifest = "validate_use_duplicate",
+    .issues = {
+      { SPN_ERR_CODEGEN_DUPLICATE_KEY, "bin[0].use[1]" },
+    },
+  },
+  {
+    .name = "validate_use_repeats_package_use",
+    .manifest = "validate_use_repeats_package_use",
+    .issues = {
+      { SPN_ERR_CODEGEN_DUPLICATE_KEY, "bin[0].use[0]" },
+    },
+  },
+  {
+    .name = "validate_use_cxx_conflict",
+    .manifest = "validate_use_cxx_conflict",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "bin[0].use[1]" },
+    },
+  },
+  {
+    .name = "validate_use_subsystem_conflict",
+    .manifest = "validate_use_subsystem_conflict",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "bin[0].use[1]" },
+    },
+  },
+  {
+    .name = "validate_config_target_only_keys",
+    .manifest = "validate_config_target_only_keys",
+    .issues = {
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "config.B" },
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "config.B" },
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "config.B" },
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "config.B" },
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "config.B" },
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "config.B" },
+    },
+  },
+  {
+    .name = "validate_config_when",
+    .manifest = "validate_config_when",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "config[0].when.os" },
+      { SPN_ERR_CODEGEN_INVALID, "config[1].when.os" },
+    },
+  },
+  {
+    .name = "validate_config_entry_when",
+    .manifest = "validate_config_entry_when",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "config[0].define[0].when.os" },
+    },
+  },
+  {
+    .name = "validate_config_dep_not_lib",
+    .manifest = "validate_config_dep_not_lib",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "config[0].deps[0]" },
+    },
+  },
+  {
+    .name = "validate_config_gated_scalars",
+    .manifest = "validate_config_gated_scalars",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "config[0].cxx" },
+      { SPN_ERR_CODEGEN_INVALID, "config[1].macos" },
+      { SPN_ERR_CODEGEN_INVALID, "config[2].windows" },
+    },
+  },
 };
 
 //////////////
@@ -2265,6 +2508,9 @@ static sp_err_t check_targets(sp_test_t* t, si_pkg_info_t* pkg, const target_t* 
     sp_expect_eq(t, (u32)arr[i].cxx.standard, (u32)info->cxx.standard);
     sp_expect_eq(t, (u32)arr[i].cxx.exceptions, (u32)info->cxx.exceptions);
     sp_expect_eq(t, arr[i].cxx.no_rtti, info->cxx.no_rtti);
+    sp_expect_eq(t, (u32)arr[i].macos.min_os.major, (u32)info->macos.min_os.major);
+    sp_expect_eq(t, (u32)arr[i].macos.min_os.minor, (u32)info->macos.min_os.minor);
+    sp_expect_eq(t, (u32)arr[i].windows.subsystem, (u32)info->windows.subsystem);
   }
   return SP_OK;
 }

@@ -1,0 +1,26 @@
+[package]
+name = "A"
+version = "1.0.0"
+use = ["B"]
+
+[package.build]
+source = ["C.c"]
+
+[config.B]
+define = ["B"]
+
+[[lib]]
+name = "D"
+source = ["D.c"]
+
+[[bin]]
+name = "E"
+
+[[tool]]
+name = "F"
+
+[[test]]
+name = "G"
+
+[[example]]
+name = "H"

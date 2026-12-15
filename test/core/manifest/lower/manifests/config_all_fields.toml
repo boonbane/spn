@@ -1,0 +1,23 @@
+[package]
+name = "A"
+version = "1.0.0"
+
+[config.B]
+source = ["C.c"]
+include = ["D"]
+define = ["E"]
+flags = ["-F"]
+link_flags = ["-G"]
+linker_script = ["H.ld"]
+system_deps = ["I", { framework = "J" }]
+host_deps = ["K"]
+deps = ["L"]
+embed = ["M"]
+
+[[lib]]
+name = "L"
+source = ["L.c"]
+
+[[bin]]
+name = "N"
+use = ["B"]

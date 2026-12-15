@@ -1,0 +1,11 @@
+[package]
+name = "A"
+version = "1.0.0"
+
+[config.B]
+name = "B"
+kinds = ["static"]
+publish = { include = [{ from = "B.h" }] }
+link = false
+shared = ["B.so"]
+use = ["B"]
