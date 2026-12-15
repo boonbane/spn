@@ -52,7 +52,6 @@ typedef struct {
 typedef struct {
   const c8* sub;
   const c8* to;
-  spn_tree_t tree;
   const c8* node;
 } stage_t;
 
@@ -296,7 +295,7 @@ static const test_t tests [] = {
     .manifest = "paths_backslash",
     .include = { { "C/D" } },
     .publish.entries = { { "C/*.h", "D/E", .kind = SPN_SOURCE_GLOB } },
-    .stage = { { "C/G.txt", "D/G.txt" } },
+    .stage = { { "C/G.txt", "D/G.txt", "N" } },
     .libs = {
       {
         .name = "B",
@@ -1915,22 +1914,20 @@ static const test_t tests [] = {
   {
     .name = "stage_copy",
     .manifest = "stage_copy",
-    .stage = {
-      { "G.txt", "gen/G.txt", .node = "N" },
-      { "D", "share/D", .tree = SPN_TREE_MANIFEST },
-      { "H.txt", "H.txt" },
-    },
+    .stage = { { "G.txt", "gen/G.txt", "N" } },
   },
   {
     .name = "validate_stage_node",
     .manifest = "validate_stage_node",
     .stage = {
-      { "G.txt", "gen/G.txt", .node = "N" },
-      { "H.txt", "gen/H.txt", .node = "a/b" },
+      { "G.txt", "gen/G.txt", "" },
+      { "H.txt", "gen/H.txt", "N" },
+      { "I.txt", "gen/I.txt", "a/b" },
     },
     .issues = {
-      { SPN_ERR_CODEGEN_INVALID, "stage.copy[0].tree" },
-      { SPN_ERR_CODEGEN_INVALID, "stage.copy[1].node" },
+      { SPN_ERR_CODEGEN_MISSING_KEY, "stage.copy[0].node" },
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "stage.copy[1]" },
+      { SPN_ERR_CODEGEN_INVALID, "stage.copy[2].node" },
     },
   },
   {
@@ -2391,7 +2388,7 @@ static sp_err_t check_publish_list(sp_test_t* t, si_da(spn_gated_publish_t) actu
 static sp_err_t check_stage_list(sp_test_t* t, si_da(spn_stage_copy_t) actual, const stage_t* expected, u32 n) {
   sp_must_eq(t, n, (u32)si_da_size(actual));
   sp_for(it, n) {
-    sp_try(check_base(t, actual[it].base, expected[it].tree, expected[it].node));
+    sp_expect_str_eq_c(t, actual[it].node, expected[it].node);
     sp_expect_str_eq_c(t, actual[it].sub, expected[it].sub);
     sp_expect_str_eq_c(t, actual[it].to, expected[it].to);
   }

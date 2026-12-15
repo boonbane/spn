@@ -3,8 +3,4 @@ name = "t"
 version = "0.0.1"
 
 [stage]
-copy = [
-  { from = "G.txt", to = "gen/G.txt", node = "N" },
-  { from = "D", to = "share/D", tree = "manifest" },
-  { from = "H.txt", to = "H.txt" },
-]
+copy = [{ node = "N", from = "G.txt", to = "gen/G.txt" }]

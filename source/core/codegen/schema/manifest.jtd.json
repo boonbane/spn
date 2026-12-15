@@ -363,10 +363,7 @@
           "metadata": {
             "doc": "Destination, relative to the project directory"
           }
-        }
-      },
-      "optionalProperties": {
-        "tree": { "ref": "tree", "metadata": { "default": "source" } },
+        },
         "node": {
           "type": "string",
           "metadata": {

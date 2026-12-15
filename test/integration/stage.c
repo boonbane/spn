@@ -209,7 +209,6 @@ static const rebuild_test_t rebuilds [] = {
       },
     },
   },
-  // @rip claims: source_glob and observed_hit were here
 };
 
 sp_test_each(stage, rebuilds, rebuild_test_t, rebuilds) {
@@ -257,8 +256,6 @@ typedef struct {
 static const failure_t failures [] = {
   { .name = "unknown_node", .err = SPN_ERR_NODE_UNKNOWN },
   { .name = "unproduced", .err = SPN_ERR_STAGE_UNPRODUCED },
-  // @rip node-outputs: overlap, observed_commands and list_staged were here
-  // @rip claims: observed_node was here
   { .name = "collision", .copy = "gen", .err = SPN_ERR_STAGE_COLLISION },
 };
 

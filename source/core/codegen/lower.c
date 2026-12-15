@@ -302,10 +302,9 @@ static void lower_stage(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, si_
     const spn_cg_stage_entry_t* entry = &cg->stage.copy[it];
     sp_str_t from = entry->from;
     sp_str_t to = entry->to;
-    spn_path_base_t base = lower_base(entry);
     spn_toml_loader_push_index(ctx, it);
     spn_toml_loader_push_key(ctx, "from");
-    bool ok = lower_tree_path(ctx, base, &from);
+    bool ok = lower_path(ctx, &from);
     if (ok && !sp_glob_parse_meta(from).literal) {
       spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_INVALID, from);
       ok = false;
@@ -316,7 +315,7 @@ static void lower_stage(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, si_
     spn_toml_loader_pop(ctx);
     spn_toml_loader_pop(ctx);
     if (ok) {
-      si_da_push(ctx->mem, out->stage, ((spn_stage_copy_t) { .base = base, .sub = from, .to = to }));
+      si_da_push(ctx->mem, out->stage, ((spn_stage_copy_t) { .node = entry->node, .sub = from, .to = to }));
     }
   }
   spn_toml_loader_pop(ctx);
@@ -1518,7 +1517,7 @@ static void validate_nodes(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
   spn_toml_loader_push_key(ctx, "copy");
   sp_da_for(cg->stage.copy, it) {
     spn_toml_loader_push_index(ctx, it);
-    validate_node(ctx, !sp_opt_is_null(cg->stage.copy[it].tree), cg->stage.copy[it].node);
+    validate_node(ctx, false, cg->stage.copy[it].node);
     spn_toml_loader_pop(ctx);
   }
   spn_toml_loader_pop(ctx);

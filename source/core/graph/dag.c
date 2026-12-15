@@ -751,7 +751,16 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
     spn_try(err);
   }
 
-  // @rip node-outputs: a planned [stage] copy became a checkout row here, sourced from the declared output it named
+  si_da_for_value(plan->stages, stage) {
+    si_dag_pkg_ids_t* ids = si_om_get(b->ids.packages, stage.node.pkg);
+    sp_assert(ids);
+    si_da_push(b->mem, b->stages.checkout, ((si_dag_stage_copy_t) {
+      .tree = ids->nodes[stage.node.index],
+      .sub = stage.sub,
+      .to = stage.to,
+    }));
+  }
+
   si_da_for_value(plan->closures, closure) {
     sp_str_t key = closure.exe.target->target->info->name.str;
     spn_dag_target_ids_t* exe = sp_ht_getp(b->ids.targets, closure.exe.target);

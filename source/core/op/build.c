@@ -22,41 +22,6 @@
 #include "unit/types.h"
 #include "unit/unit.h"
 
-static spn_err_t stage_rows(sp_mem_t scratch, spn_dag_build_t* b, si_da(spn_dag_stage_t) stages, si_da(spn_stage_t)* rows) {
-  si_da_for_ptr(stages, stage) {
-    spn_dag_artifact_state_t state = spn_dag_run_artifact(&b->run, stage->artifact);
-    switch (spn_dag_find_artifact(b->graph, stage->artifact).kind) {
-      case SPN_DAG_ARTIFACT_KIND_FILE: {
-        si_da_push(scratch, *rows, ((spn_stage_t) { .key = stage->key, .to = stage->to, .digest = state.digest, .location = state.location }));
-        break;
-      }
-      case SPN_DAG_ARTIFACT_KIND_TREE: {
-        si_da(spn_dag_action_output_t) entries = sp_zero;
-        spn_err_t listed = spn_dag_tree_entries(b->run.store, state.digest, scratch, &entries);
-        if (listed) {
-          return spn_err_emit(b->session->ctx, (spn_err_union_t) {
-            .kind = listed,
-            .dag = { .path = spn_path_str(b->graph->roots, b->session->ctx->events->mem, stage->to) },
-          });
-        }
-        si_da_for(entries, et) {
-          si_da_push(scratch, *rows, ((spn_stage_t) {
-            .key = stage->key,
-            .to = spn_path_join(scratch, stage->to, entries[et].name),
-            .digest = entries[et].digest,
-            .location = spn_path_join(scratch, state.location, entries[et].name),
-          }));
-        }
-        break;
-      }
-      case SPN_DAG_ARTIFACT_KIND_VALUE: {
-        sp_unreachable_case();
-      }
-    }
-  }
-  return SPN_OK;
-}
-
 static spn_err_t stage(sp_mem_t scratch, spn_dag_build_t* b, spn_pkg_unit_t* root) {
   spn_session_t* session = b->session;
   const spn_path_roots_t* roots = b->graph->roots;
@@ -65,15 +30,48 @@ static spn_err_t stage(sp_mem_t scratch, spn_dag_build_t* b, spn_pkg_unit_t* roo
   si_om_for_each(root->pkg.targets, target) {
     si_da_push(scratch, targets, target->info->name.str);
   }
-  si_da(sp_str_t) copies = sp_zero;
-  si_da_for_value(session->manifest->stage, copy) {
-    si_da_push(scratch, copies, copy.to);
+  si_da(spn_stage_t) profile = sp_zero;
+  si_da_for_ptr(b->stages.profile, file) {
+    spn_dag_artifact_state_t state = spn_dag_run_artifact(&b->run, file->artifact);
+    si_da_push(scratch, profile, ((spn_stage_t) { .key = file->key, .to = file->to, .digest = state.digest, .location = state.location }));
   }
 
-  si_da(spn_stage_t) profile = sp_zero;
+  si_da(sp_str_t) copies = sp_zero;
   si_da(spn_stage_t) checkout = sp_zero;
-  spn_try(stage_rows(scratch, b, b->stages.profile, &profile));
-  spn_try(stage_rows(scratch, b, b->stages.checkout, &checkout));
+  si_da_for_ptr(b->stages.checkout, copy) {
+    spn_dag_artifact_state_t tree = spn_dag_run_artifact(&b->run, copy->tree);
+    si_da(spn_dag_action_output_t) entries = sp_zero;
+    spn_err_t listed = spn_dag_tree_entries(b->run.store, tree.digest, scratch, &entries);
+    if (listed) {
+      return spn_err_emit(session->ctx, (spn_err_union_t) {
+        .kind = listed,
+        .dag = { .path = spn_path_str(roots, session->ctx->events->mem, copy->to) },
+      });
+    }
+
+    spn_path_t from = spn_path_join(scratch, tree.location, copy->sub);
+    u64 first = si_da_size(checkout);
+    si_da_for(entries, et) {
+      spn_path_t location = spn_path_join(scratch, tree.location, entries[et].name);
+      spn_path_rel_t rel = spn_path_within(from, location);
+      if (!rel.within) {
+        continue;
+      }
+      si_da_push(scratch, checkout, ((spn_stage_t) {
+        .key = copy->to.sub,
+        .to = spn_path_join(scratch, copy->to, rel.sub),
+        .digest = entries[et].digest,
+        .location = location,
+      }));
+    }
+    if (si_da_size(checkout) == first) {
+      return spn_err_emit(session->ctx, (spn_err_union_t) {
+        .kind = SPN_ERR_STAGE_UNPRODUCED,
+        .dag = { .path = copy->sub },
+      });
+    }
+    si_da_push(scratch, copies, copy->to.sub);
+  }
 
   spn_path_t manifest = spn_path_join(scratch, session->builds.program->paths.root, sp_str_lit(".spn/staged"));
   spn_stage_diag_t diag = spn_stage_apply(scratch, roots, b->run.files, manifest, targets, profile);

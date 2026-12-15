@@ -98,11 +98,18 @@ struct spn_user_node_t {
 };
 
 typedef struct {
+  spn_node_ref_t node;
+  sp_str_t sub;
+  spn_path_t to;
+} si_stage_plan_t;
+
+typedef struct {
   si_da(spn_pkg_unit_t*) pkgs;
   si_da(spn_target_unit_t*) targets;
   si_da(spn_publish_plan_t) publishes;
   si_da(spn_user_node_t*) nodes;
   si_da(spn_stage_closure_t) closures;
+  si_da(si_stage_plan_t) stages;
 } spn_build_plan_t;
 
 typedef struct {

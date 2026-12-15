@@ -82,7 +82,7 @@ sp_test_each(unit_nodes, plan, test_t, tests, .setup = spn_test_ctx_setup, .tear
       break;
     }
     case USE_STAGE: {
-      si_da_push(mem, manifest->stage, ((spn_stage_copy_t) { .base = node, .sub = sp_str_lit("G.txt"), .to = sp_str_lit("G.txt") }));
+      si_da_push(mem, manifest->stage, ((spn_stage_copy_t) { .node = node.node, .sub = sp_str_lit("G.txt"), .to = sp_str_lit("G.txt") }));
       break;
     }
   }

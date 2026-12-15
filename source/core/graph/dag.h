@@ -52,6 +52,12 @@ typedef struct {
 } spn_dag_stage_t;
 
 typedef struct {
+  spn_dag_artifact_id_t tree;
+  sp_str_t sub;
+  spn_path_t to;
+} si_dag_stage_copy_t;
+
+typedef struct {
   spn_dag_build_t* build;
   const spn_build_plan_t* plan;
 } spn_dag_lowered_t;
@@ -71,7 +77,7 @@ struct spn_dag_build_t {
   } ids;
   struct {
     si_da(spn_dag_stage_t) profile;
-    si_da(spn_dag_stage_t) checkout;
+    si_da(si_dag_stage_copy_t) checkout;
   } stages;
   si_da(spn_dag_log_t) logs;
   spn_dag_run_t run;

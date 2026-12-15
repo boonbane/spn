@@ -28,21 +28,27 @@ static s32 compare_objects(const void* a, const void* b) {
   return sp_str_compare_alphabetical((*(spn_compile_unit_t* const*)a)->file.sub, (*(spn_compile_unit_t* const*)b)->file.sub);
 }
 
+static spn_err_t find_node(spn_units_t* u, spn_pkg_unit_t* pkg, sp_str_t tag, spn_node_ref_t* node) {
+  si_da_for(pkg->user_nodes, it) {
+    if (sp_str_equal(pkg->user_nodes[it].tag, tag)) {
+      *node = (spn_node_ref_t) { .pkg = pkg, .index = (u32)it };
+      return SPN_OK;
+    }
+  }
+  return spn_err_emit(u->ctx, (spn_err_union_t) {
+    .kind = SPN_ERR_NODE_UNKNOWN,
+    .node = { .pkg = pkg->pkg.manifest->name.str, .tag = tag },
+  });
+}
+
 static spn_err_t check_base(spn_units_t* u, spn_pkg_unit_t* pkg, spn_path_base_t base) {
   switch (base.kind) {
     case SPN_PATH_BASE_TREE: {
       return SPN_OK;
     }
     case SPN_PATH_BASE_NODE: {
-      si_da_for_ptr(pkg->user_nodes, node) {
-        if (sp_str_equal(node->tag, base.node)) {
-          return SPN_OK;
-        }
-      }
-      return spn_err_emit(u->ctx, (spn_err_union_t) {
-        .kind = SPN_ERR_NODE_UNKNOWN,
-        .node = { .pkg = pkg->pkg.manifest->name.str, .tag = base.node },
-      });
+      spn_node_ref_t node = sp_zero;
+      return find_node(u, pkg, base.node, &node);
     }
   }
   sp_unreachable_return(SPN_ERROR);
@@ -801,15 +807,13 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
     }
   }
 
-  // @rip node-outputs: a [stage] entry was matched to the declared output of the same name here, planned as a copy into the project, and its destination claimed
-  if (root && !si_da_empty(root->pkg.manifest->stage)) {
+  if (root) {
+    spn_path_t project = spn_path_from_root(SPN_PATH_ROOT_PROJECT);
     si_da_for_value(root->pkg.manifest->stage, copy) {
-      spn_try(check_base(u, root, copy.base));
+      si_stage_plan_t stage = { .sub = copy.sub, .to = spn_path_join(u->mem, project, copy.to) };
+      spn_try(find_node(u, root, copy.node, &stage.node));
+      si_da_push(u->mem, plan->stages, stage);
     }
-    return spn_err_emit(u->ctx, (spn_err_union_t) {
-      .kind = SPN_ERR_STAGE_UNPRODUCED,
-      .dag = { .path = root->pkg.manifest->stage[0].sub },
-    });
   }
   return SPN_OK;
 }
