@@ -898,7 +898,7 @@ spn_dag_build_t* si_dag_build_new(spn_op_t* op) {
 spn_err_t si_dag_build_run(spn_dag_build_t* b, u32 workers) {
   spn_thread_pool_t pool = sp_zero;
   spn_thread_pool_init(&pool, spn.mem, (spn_thread_pool_config_t) {
-    .workers = sp_min(workers, (u32)si_da_size(b->graph->actions.entries)),
+    .workers = si_om_empty(b->expansions) ? sp_min(workers, (u32)si_da_size(b->graph->actions.entries)) : workers,
     .on_worker_exit = spn_wasm_thread_exit,
   });
 
