@@ -84,6 +84,7 @@ typedef struct {
   spn_user_node_t* node;
   spn_event_subject_t subject;
   spn_dag_artifact_id_t script;
+  spn_dag_artifact_id_t tree;
 } si_user_node_t;
 
 typedef struct {

@@ -10,6 +10,7 @@ s32 gen(spn_t* spn) {
   if (!dir) {
     return 1;
   }
+  mkdir("/work/gen", 0755);
   mkdir("/work/gen/G", 0755);
   for (struct dirent* entry = readdir(dir); entry; entry = readdir(dir)) {
     if (entry->d_name[0] == '.') {

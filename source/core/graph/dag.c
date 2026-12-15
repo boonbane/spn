@@ -158,8 +158,13 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
   sp_assert(build_ids);
   spn_dag_artifact_id_t libc = build_ids->libc;
 
+  si_dag_pkg_ids_t* pkg_ids = si_om_get(b->ids.packages, unit->pkg);
+  sp_assert(pkg_ids);
+
   si_da(spn_dag_artifact_id_t) needs = sp_zero;
-  // @rip node-outputs: every declared output of the package's nodes was pushed here, to order the compiles after the nodes
+  si_da_for(pkg_ids->nodes, it) {
+    si_da_push(mem, needs, pkg_ids->nodes[it]);
+  }
   si_da_for_value(unit->includes, include) {
     si_dag_pkg_ids_t* dep = si_om_get(b->ids.packages, include);
     sp_assert(dep);
@@ -201,6 +206,9 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     sp_ht_insert(b->ids.embeds, unit, embed);
     spn_try(spn_dag_action_add_output(g, embed.action, embed.object));
     spn_try(spn_dag_action_add_output(g, embed.action, embed.header));
+    si_da_for(pkg_ids->nodes, it) {
+      spn_dag_action_add_order(g, embed.action, pkg_ids->nodes[it]);
+    }
     si_da_for(unit->target->embed, it) {
       spn_embed_t* entry = &unit->target->embed[it];
       if (entry->kind == SPN_EMBED_FILE && entry->base.kind != SPN_PATH_BASE_NODE) {
@@ -681,13 +689,46 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
     spn_try(spn_dag_action_add_output(g, action, ctx->share));
   }
 
-  // @rip node-outputs: a node's action was built here: keyed on its tag, its function and its declared outputs, consuming its script and the declared outputs of the nodes linked to it. The new node action gets built here
-  if (!si_da_empty(plan->nodes)) {
-    spn_user_node_t* node = plan->nodes[0];
-    return spn_err_emit(b->session->ctx, spn_err_about((spn_err_union_t) {
-      .kind = SPN_ERR_NODE_NO_OUTPUTS,
-      .wasm = { .error = node->tag },
-    }, node->unit->pkg.manifest->name.str));
+  si_da_for_value(plan->nodes, node) {
+    spn_pkg_unit_t* pkg = node->unit;
+    spn_dag_artifact_id_t script = sp_zero;
+    if (!sp_str_empty(node->fn)) {
+      spn_dag_target_ids_t* ids = sp_ht_getp(b->ids.targets, pkg->metaprogram);
+      sp_assert(ids);
+      script = ids->link;
+    }
+
+    spn_digest_ctx_t digest = sp_zero;
+    spn_digest_init(&digest);
+    spn_dag_hash_str(&digest, sp_str_lit("spn.build.user.v13"));
+    spn_dag_hash_str(&digest, pkg->pkg.manifest->name.str);
+    spn_dag_hash_u64(&digest, pkg->fingerprint);
+    hash_pin(&digest, &pkg->pin);
+    spn_dag_hash_str(&digest, node->tag);
+    spn_dag_hash_str(&digest, node->fn);
+
+    spn_path_base_t base = { .kind = SPN_PATH_BASE_NODE, .node = node->tag };
+    si_user_node_t* ctx = sp_alloc_type(b->mem, si_user_node_t);
+    *ctx = (si_user_node_t) {
+      .node = node,
+      .subject = pkg_unit_subject(pkg),
+      .script = script,
+      .tree = spn_dag_add_tree(g, si_tree_path(b->mem, g->roots, pkg->paths.roots, base, sp_str_lit(""))),
+    };
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+      .kind = SPN_DAG_ACTION_DISCOVERED,
+      .identity = spn_dag_hash_final(&digest),
+      .execute = si_on_user_node,
+      .user_data = ctx,
+    });
+    if (script.occupied) {
+      spn_dag_action_add_input(g, action, script);
+    }
+    spn_try(spn_dag_action_add_output(g, action, ctx->tree));
+
+    si_dag_pkg_ids_t* pkg_ids = si_om_get(b->ids.packages, pkg);
+    sp_assert(pkg_ids);
+    si_da_push(b->mem, pkg_ids->nodes, ctx->tree);
   }
 
   si_da_for_value(plan->targets, target) {
@@ -696,8 +737,6 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
     sp_mem_end_scratch(scratch);
     spn_try(err);
   }
-
-  // @rip overlap: every output below an embedded directory, and any tree output holding it, was made an input of the embed action here
 
   // @rip node-outputs: a planned [stage] copy became a checkout row here, sourced from the declared output it named
   si_da_for_value(plan->closures, closure) {

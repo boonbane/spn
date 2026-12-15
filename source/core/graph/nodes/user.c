@@ -10,18 +10,15 @@
 spn_err_t si_on_user_node(const si_dag_ctx_t* c, void* user_data) {
   si_user_node_t* ctx = (si_user_node_t*)user_data;
   spn_user_node_t* node = ctx->node;
-  spn_pkg_unit_t* unit = node->unit;
 
   spn_event_buffer_push(spn.events, (spn_event_t) {
     .kind = SPN_EVENT_SCRIPT_USER_FN,
     .script_user_fn = { .subject = ctx->subject, .tag = node->tag }
   });
 
-  // @rip node-work: declared outputs were deleted from the shared /work here, and their parent directories created
-
   if (ctx->script.occupied) {
     spn_wasm_script_t script = sp_zero;
-    if (spn_wasm_script_open(unit, si_dag_resolve_input(c, ctx->script), c->obs, &script)) {
+    if (spn_wasm_script_open(node->unit, si_dag_resolve_input(c, ctx->script), si_dag_resolve_output(c, ctx->tree), c->obs, &script)) {
       return SPN_ERR_DAG_ACTION;
     }
     spn_err_t err = spn_wasm_script_call(&script, node->fn, SP_NULLPTR, 0);
@@ -30,8 +27,6 @@ spn_err_t si_on_user_node(const si_dag_ctx_t* c, void* user_data) {
       return SPN_ERR_DAG_ACTION;
     }
   }
-
-  // @rip node-work: declared outputs were copied from the shared /work to their staging paths here
 
   return SPN_OK;
 }

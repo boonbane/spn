@@ -246,7 +246,6 @@ static const rebuild_test_t tests [] = {
     .name = "node_asm_change",
     .project = "test/integration/fixtures/freshness/node_asm",
     .copy = { "V", "W" },
-    .skip = "no node action is built until SPN-424",
     .first = {
       .args = { "build" },
       .expect.exists = { exe("A") },

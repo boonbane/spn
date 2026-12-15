@@ -127,7 +127,41 @@ static const test_t tests [] = {
       { NODE_PUBLISH_FILE, .consumes = { "libA.a" }, .produces = { "build/debug/store/P/lib/libA.a" } },
     },
   },
-  // @rip node-outputs: user_node_outputs_order_the_package_compiles was here
+  {
+    .name = "node_tree_orders_its_package_compiles",
+    .graph.pkgs = {
+      {
+        .name = "P",
+        .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "main.c" } } },
+        .nodes = { { "N" } },
+      },
+    },
+    .roots = { { "A", SPN_TARGET_KIND_EXE } },
+    .actions = {
+      { NODE_USER, .produces = { "build/debug/.spn/P/N" } },
+      { NODE_COMPILE, .consumes = { "main.c" }, .orders = { "build/debug/.spn/P/N" }, .produces = { "main.c.o", "log.txt" } },
+      { NODE_LINK, .consumes = { "main.c.o" }, .produces = { "A", "log.txt" } },
+      { NODE_PUBLISH_FILE, .consumes = { "A" }, .produces = { "build/debug/store/P/bin/A" } },
+    },
+  },
+  {
+    .name = "node_tree_orders_its_package_embed",
+    .graph.pkgs = {
+      {
+        .name = "P",
+        .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "main.c" }, .embed = { "e.txt" } } },
+        .nodes = { { "N" } },
+      },
+    },
+    .roots = { { "A", SPN_TARGET_KIND_EXE } },
+    .actions = {
+      { NODE_USER, .produces = { "build/debug/.spn/P/N" } },
+      { NODE_EMBED, .consumes = { "e.txt" }, .orders = { "build/debug/.spn/P/N" }, .produces = { "A.embed.o", "A.embed.h" } },
+      { NODE_COMPILE, .consumes = { "main.c", "A.embed.h" }, .orders = { "build/debug/.spn/P/N" }, .produces = { "main.c.o", "log.txt" } },
+      { NODE_LINK, .consumes = { "main.c.o", "A.embed.o" }, .produces = { "A", "log.txt" } },
+      { NODE_PUBLISH_FILE, .consumes = { "A" }, .produces = { "build/debug/store/P/bin/A" } },
+    },
+  },
   {
     .name = "shared_file_links_its_stub",
     .graph.pkgs = {

@@ -1703,7 +1703,7 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
           break;
         }
         case SPN_ERR_HANDLE_NULL: {
-          sp_tty_fmt(&w, "Build script {.cyan} passed a null handle; {.yellow} returns one when its tag contains '/'", sp_fmt_str(contextual_path(mem, event->err.wasm.path)), sp_fmt_cstr("spn_add_node"));
+          sp_tty_fmt(&w, "Build script {.cyan} passed a null handle", sp_fmt_str(contextual_path(mem, event->err.wasm.path)));
           break;
         }
         case SPN_ERR_HANDLE_KIND: {
@@ -1712,10 +1712,6 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
         }
         case SPN_ERR_NODE_NO_SCRIPT: {
           sp_tty_fmt(&w, "Build script {.cyan} set a node function, but the package has no {.yellow} script", sp_fmt_str(contextual_path(mem, event->err.wasm.path)), sp_fmt_cstr("[package.build]"));
-          break;
-        }
-        case SPN_ERR_NODE_NO_OUTPUTS: {
-          sp_tty_fmt(&w, "Node {.yellow} has no outputs, and a node without outputs is not built", sp_fmt_str(event->err.wasm.error));
           break;
         }
         case SPN_ERR_STR_NULL: {
@@ -1824,8 +1820,26 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
           sp_tty_fmt(
             &w,
             "{.cyan} names the node {.yellow} in its manifest, but its configure script adds no node with that tag",
-            sp_fmt_str(event->err.node_unknown.pkg),
-            sp_fmt_str(event->err.node_unknown.node)
+            sp_fmt_str(event->err.node.pkg),
+            sp_fmt_str(event->err.node.tag)
+          );
+          break;
+        }
+        case SPN_ERR_NODE_TAG: {
+          sp_tty_fmt(
+            &w,
+            "{.cyan} adds a node tagged {.yellow}; a tag names the node's directory, so it must be a single path segment",
+            sp_fmt_str(event->err.node.pkg),
+            sp_fmt_str(event->err.node.tag)
+          );
+          break;
+        }
+        case SPN_ERR_NODE_DUPLICATE: {
+          sp_tty_fmt(
+            &w,
+            "{.cyan} adds the node {.yellow} more than once; a tag names the node's directory, so it must be unique in its package",
+            sp_fmt_str(event->err.node.pkg),
+            sp_fmt_str(event->err.node.tag)
           );
           break;
         }

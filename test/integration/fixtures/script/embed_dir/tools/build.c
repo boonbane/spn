@@ -12,6 +12,7 @@ s32 gen(spn_t* spn) {
   c8 content [64] = { 0 };
   fread(content, 1, sizeof(content) - 1, file);
   fclose(file);
+  mkdir("/work/gen", 0755);
   mkdir("/work/gen/G", 0755);
   file = fopen("/work/gen/G/a.h", "w");
   if (!file) {

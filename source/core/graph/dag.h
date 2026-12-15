@@ -22,6 +22,7 @@ typedef struct {
 
 typedef struct {
   spn_dag_artifact_id_t include;
+  si_da(spn_dag_artifact_id_t) nodes;
 } si_dag_pkg_ids_t;
 
 typedef struct {

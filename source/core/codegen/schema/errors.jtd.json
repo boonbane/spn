@@ -5,7 +5,6 @@
     "handle_null": { "metadata": { "guest": "2" }, "ref": "wasm" },
     "handle_kind": { "metadata": { "guest": "3" }, "ref": "wasm" },
     "node_no_script": { "metadata": { "guest": "4" }, "ref": "wasm" },
-    "node_no_outputs": { "metadata": { "guest": "5" }, "ref": "wasm" },
     "str_null": { "metadata": { "guest": "11" }, "ref": "wasm" },
     "manifest_parse": { "ref": "manifest_parse" },
     "manifest_issues": { "ref": "manifest" },
@@ -151,7 +150,9 @@
     "target_prebuilts": { "ref": "target_source" },
     "target_stub_required": { "ref": "target_source" },
     "target_host_deps": { "ref": "host_deps" },
-    "node_unknown": { "ref": "node_unknown" },
+    "node_unknown": { "ref": "node" },
+    "node_tag": { "ref": "node" },
+    "node_duplicate": { "ref": "node" },
     "script_missing": { "ref": "script" },
     "script_failed": { "ref": "script" },
     "triple_invalid": { "ref": "triple_parse" },
@@ -571,10 +572,10 @@
         "source": { "type": "string" }
       }
     },
-    "node_unknown": {
+    "node": {
       "properties": {
         "pkg": { "type": "string" },
-        "node": { "type": "string" }
+        "tag": { "type": "string" }
       }
     },
     "target_no_sources": {

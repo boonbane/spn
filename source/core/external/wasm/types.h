@@ -40,10 +40,6 @@ typedef struct {
 } spn_wasi_mount_t;
 
 typedef struct {
-  spn_wasi_mount_t dirs [SPN_WASM_MOUNT_ID_COUNT];
-} spn_wasm_mounts_t;
-
-typedef struct {
   spn_pkg_unit_t* unit;
   spn_path_t path;
   sp_mem_arena_t* arena;

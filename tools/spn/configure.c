@@ -2,7 +2,6 @@
 
 #define countof(array) (sizeof(array) / sizeof((array)[0]))
 
-// @rip node-outputs: each node listed the generated files it writes under the work root here
 static const c8* codegens [] = {
   "codegen",
   "codegen_test",

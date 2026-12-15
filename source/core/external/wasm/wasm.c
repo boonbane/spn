@@ -64,16 +64,6 @@ static spn_err_t fail(spn_pkg_unit_t* unit, spn_err_t err, spn_err_wasm_t wasm) 
   return err;
 }
 
-spn_wasm_mounts_t spn_wasm_mounts(const spn_pkg_unit_t* unit) {
-  return (spn_wasm_mounts_t) {
-    .dirs = {
-      [SPN_WASM_MOUNT_ID_WORK]     = { .guest = "/work",     .host = unit->paths.work,         .writable = true },
-      [SPN_WASM_MOUNT_ID_SOURCE]   = { .guest = "/source",   .host = unit->paths.roots.source },
-      [SPN_WASM_MOUNT_ID_MANIFEST] = { .guest = "/manifest", .host = unit->paths.roots.recipe },
-    },
-  };
-}
-
 static spn_err_t instantiate(spn_pkg_unit_t* unit, spn_path_t module, const spn_wasi_mount_t* mounts, u32 count, spn_dag_obs_set_t* obs, spn_wasm_script_t* script) {
   *script = (spn_wasm_script_t) { .unit = unit, .path = module };
   if (!wasm_runtime_init_thread_env()) {
@@ -145,11 +135,13 @@ static spn_err_t instantiate(spn_pkg_unit_t* unit, spn_path_t module, const spn_
   return SPN_OK;
 }
 
-spn_err_t spn_wasm_script_open(spn_pkg_unit_t* unit, spn_path_t module, spn_dag_obs_set_t* obs, spn_wasm_script_t* script) {
-  // @rip node-work: still here. /work mounts the package's shared work directory, writable
-  sp_fs_create_dir_at(spn_path_at(&unit->units->ctx->roots, unit->paths.work));
-  spn_wasm_mounts_t mounts = spn_wasm_mounts(unit);
-  return instantiate(unit, module, mounts.dirs, sp_carr_len(mounts.dirs), obs, script);
+spn_err_t spn_wasm_script_open(spn_pkg_unit_t* unit, spn_path_t module, spn_path_t work, spn_dag_obs_set_t* obs, spn_wasm_script_t* script) {
+  spn_wasi_mount_t mounts [SPN_WASM_MOUNT_ID_COUNT] = {
+    [SPN_WASM_MOUNT_ID_WORK]     = { .guest = "/work",     .host = work, .writable = true },
+    [SPN_WASM_MOUNT_ID_SOURCE]   = { .guest = "/source",   .host = unit->paths.roots.source },
+    [SPN_WASM_MOUNT_ID_MANIFEST] = { .guest = "/manifest", .host = unit->paths.roots.recipe },
+  };
+  return instantiate(unit, module, mounts, sp_carr_len(mounts), obs, script);
 }
 
 void spn_wasm_script_close(spn_wasm_script_t* script) {

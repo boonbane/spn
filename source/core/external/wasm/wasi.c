@@ -102,7 +102,6 @@ static void wasi_on_open(spn_wasi_t* w, u32 fd, const c8* path, u32 path_len, u1
 
   wasi_track_dir(w, new_fd, guest);
 
-  // @rip wasi-writes: an open that could write had its path recorded here, and a path so recorded made no row when it was later opened, statted or listed
   bool write = (oflags & (SPN_WASI_OFLAGS_CREAT | SPN_WASI_OFLAGS_TRUNC)) || (rights & SPN_WASI_RIGHTS_FD_WRITE);
   if (!write && !(oflags & SPN_WASI_OFLAGS_DIRECTORY)) {
     wasi_push_obs(w, SPN_DAG_OBS_FILE, host);
@@ -187,7 +186,6 @@ static void wasi_hook(wasm_exec_env_t exec_env, s32 op, u32 fd, const c8* path, 
       wasi_on_renumber(w, fd, new_fd, error);
       break;
     }
-    // @rip wasi-writes: ops 5 to 8 (create_directory, rename, unlink_file, remove_directory) had the path they changed recorded here; the hook still sends them
   }
 }
 

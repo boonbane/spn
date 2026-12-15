@@ -41,7 +41,7 @@ static spn_err_t check_base(spn_units_t* u, spn_pkg_unit_t* pkg, spn_path_base_t
       }
       return spn_err_emit(u->ctx, (spn_err_union_t) {
         .kind = SPN_ERR_NODE_UNKNOWN,
-        .node_unknown = { .pkg = pkg->pkg.manifest->name.str, .node = base.node },
+        .node = { .pkg = pkg->pkg.manifest->name.str, .tag = base.node },
       });
     }
   }
@@ -469,7 +469,22 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
     if (!si_da_empty(publish.entries)) {
       si_da_push(u->mem, plan->publishes, publish);
     }
-    si_da_for_ptr(pkg->user_nodes, node) {
+    si_da_for(pkg->user_nodes, it) {
+      spn_user_node_t* node = &pkg->user_nodes[it];
+      if (!si_path_segment(node->tag)) {
+        return spn_err_emit(u->ctx, (spn_err_union_t) {
+          .kind = SPN_ERR_NODE_TAG,
+          .node = { .pkg = pkg->pkg.manifest->name.str, .tag = node->tag },
+        });
+      }
+      sp_for(prior, it) {
+        if (sp_str_equal(pkg->user_nodes[prior].tag, node->tag)) {
+          return spn_err_emit(u->ctx, (spn_err_union_t) {
+            .kind = SPN_ERR_NODE_DUPLICATE,
+            .node = { .pkg = pkg->pkg.manifest->name.str, .tag = node->tag },
+          });
+        }
+      }
       si_da_push(u->mem, plan->nodes, node);
     }
     si_da_for_value(pkg->pkg.include, include) {
