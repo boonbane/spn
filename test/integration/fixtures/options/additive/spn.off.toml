@@ -6,7 +6,7 @@ version = "0.1.0"
 liba = "1.0.0"
 libb = "1.0.0"
 
-[config.codec]
+[profile.default.deps.codec]
 options = { audio = false }
 
 [[bin]]

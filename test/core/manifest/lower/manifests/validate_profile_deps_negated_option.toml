@@ -2,5 +2,5 @@
 name = "p"
 version = "1.0.0"
 
-[config.net]
+[profile.default.deps.net]
 options = { ssl = { not = "off" } }

@@ -59,10 +59,6 @@ sp_test_each(options_session, apply, session_test_t, tests, .setup = spn_test_ct
     },
   };
   si_pkg_info_t* root = &project.package;
-  if (it->config) {
-    sp_intern_str_t name = spn_intern_cstr(it->config);
-    si_om_insert(mem, project.config, name.id, ((spn_pkg_config_t) { .name = name }));
-  }
   if (it->direct_dep || it->gated_dep) {
     spn_requested_dep_t dep = {
       .name = spn_intern_lit("spum"),
@@ -89,6 +85,10 @@ sp_test_each(options_session, apply, session_test_t, tests, .setup = spn_test_ct
   spn_build_unit_t program = {
     .profile = { .target.os = SPN_OS_LINUX },
   };
+  if (it->config) {
+    sp_intern_str_t name = spn_intern_cstr(it->config);
+    si_om_insert(mem, program.profile.config, name.id, ((spn_pkg_config_t) { .name = name }));
+  }
   spn_session_t session = {
     .ctx = &spn,
     .mem = mem,
@@ -102,7 +102,7 @@ sp_test_each(options_session, apply, session_test_t, tests, .setup = spn_test_ct
   session.root = sp_ht_getp(session.resolve, root_id);
 
   bool reresolve = sp_zero;
-  spn_err_t err = spn_session_apply_options(&session, &reresolve);
+  spn_err_t err = si_session_apply_options(&session, &reresolve);
   sp_expect_eq(t, err, it->expect.err);
   sp_expect_eq(t, session.gates.resolves, it->expect.resolves);
   sp_expect_eq(t, reresolve, it->expect.reresolve);

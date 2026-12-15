@@ -13,5 +13,5 @@ url = "https://github.com/boonbane/spam.git"
 [deps.package]
 vulkan = "1.4.362"
 
-[config.vulkan]
+[profile.default.deps.vulkan]
 kind = "shared"

@@ -270,7 +270,7 @@ include/
 
 - `kinds` is `static`, `shared`, or both, and `["static"]` when omitted.
 - Offer `shared` only when upstream supports a shared build.
-- A dependent links the static kind when the library offers it, unless the root sets [`[config.foo] kind`](/docs/dependencies#linkage).
+- A dependent links the static kind when the library offers it, unless the root's profile sets [`deps.foo.kind`](/docs/dependencies#linkage).
 - Which kinds are built for your own package is the profile's [`emit`](/docs/building#libraries).
 
 Targets declare what kinds of linkage they support:

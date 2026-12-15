@@ -447,38 +447,49 @@ static void lower_toolchains(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg
   }
 }
 
-static spn_profile_decl_t lower_profile(spn_toml_loader_t* ctx, sp_str_t name, const spn_cg_profile_t* p) {
-  sp_intern_str_t interned = sp_intern(ctx->intern, name);
-  return (spn_profile_decl_t) {
-    .id = interned.id,
-    .name = interned,
-    .os = sp_opt_is_null(p->os) ? SPN_OS_NONE : sp_opt_get(p->os),
-    .arch = sp_opt_is_null(p->arch) ? SPN_ARCH_NONE : sp_opt_get(p->arch),
-    .toolchain = lower_gated_values(ctx, p->toolchain),
-    .abi = lower_gated_values(ctx, p->abi),
-    .runtime = lower_gated_values(ctx, p->runtime),
-    .libc = lower_gated_values(ctx, p->libc),
-    .standard = lower_gated_values(ctx, p->standard),
-    .mode = lower_gated_values(ctx, p->mode),
-    .opt = lower_gated_values(ctx, p->opt),
-    .strip = lower_gated_values(ctx, p->strip),
-    .sanitizers = spn_sanitizer_set_from_list(p->sanitize),
-    .sanitizers_set = p->sanitize != SP_NULLPTR,
-    .emit = lower_emit(p->emit),
-    .emit_set = p->emit != SP_NULLPTR,
-    .static_deps = !sp_opt_is_null(p->static_deps) && sp_opt_get(p->static_deps),
-    .static_deps_set = !sp_opt_is_null(p->static_deps),
-    .options = p->options,
-    .msvc = {
-      .toolset = p->msvc.toolset,
-      .sdk = p->msvc.sdk,
-    },
-  };
-}
-
 static void lower_profiles(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, spn_project_t* project) {
   sp_da_for(cg->profile, i) {
-    spn_profile_decl_t decl = lower_profile(ctx, cg->profile[i].key, &cg->profile[i].value);
+    const spn_cg_profile_t* p = &cg->profile[i].value;
+    sp_intern_str_t name = sp_intern(ctx->intern, cg->profile[i].key);
+    spn_profile_decl_t decl = {
+      .id = name.id,
+      .name = name,
+      .os = sp_opt_is_null(p->os) ? SPN_OS_NONE : sp_opt_get(p->os),
+      .arch = sp_opt_is_null(p->arch) ? SPN_ARCH_NONE : sp_opt_get(p->arch),
+      .toolchain = lower_gated_values(ctx, p->toolchain),
+      .abi = lower_gated_values(ctx, p->abi),
+      .runtime = lower_gated_values(ctx, p->runtime),
+      .libc = lower_gated_values(ctx, p->libc),
+      .standard = lower_gated_values(ctx, p->standard),
+      .mode = lower_gated_values(ctx, p->mode),
+      .opt = lower_gated_values(ctx, p->opt),
+      .strip = lower_gated_values(ctx, p->strip),
+      .sanitizers = spn_sanitizer_set_from_list(p->sanitize),
+      .sanitizers_set = p->sanitize != SP_NULLPTR,
+      .emit = lower_emit(p->emit),
+      .emit_set = p->emit != SP_NULLPTR,
+      .static_deps = !sp_opt_is_null(p->static_deps) && sp_opt_get(p->static_deps),
+      .static_deps_set = !sp_opt_is_null(p->static_deps),
+      .options = p->options,
+      .msvc = {
+        .toolset = p->msvc.toolset,
+        .sdk = p->msvc.sdk,
+      },
+    };
+    sp_da_for(p->deps, it) {
+      sp_intern_str_t dep = sp_intern(ctx->intern, p->deps[it].key);
+      spn_pkg_config_t config = {
+        .name = dep,
+        .options = p->deps[it].value.options,
+      };
+      if (!sp_opt_is_null(p->deps[it].value.kind)) {
+        sp_opt_set(config.kind, sp_opt_get(p->deps[it].value.kind));
+      }
+      if (!sp_opt_is_null(p->deps[it].value.defaults)) {
+        sp_opt_set(config.defaults, sp_opt_get(p->deps[it].value.defaults));
+      }
+      si_om_insert(ctx->mem, decl.config, dep.id, config);
+    }
     si_om_insert(ctx->mem, project->profiles, decl.id, decl);
   }
 }
@@ -632,21 +643,6 @@ static void lower_patches(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, s
     si_da_push(ctx->mem, project->patches, patch);
   }
   spn_toml_loader_pop(ctx);
-}
-
-static void lower_config(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, spn_project_t* project) {
-  sp_da_for(cg->config, i) {
-    sp_intern_str_t name = sp_intern(ctx->intern, cg->config[i].key);
-    spn_pkg_config_t config = {
-      .name = name,
-      .options = cg->config[i].value.options,
-      .defaults_declined = !sp_opt_is_null(cg->config[i].value.defaults) && !sp_opt_get(cg->config[i].value.defaults),
-    };
-    if (!sp_opt_is_null(cg->config[i].value.kind)) {
-      sp_opt_set(config.kind, sp_opt_get(cg->config[i].value.kind));
-    }
-    si_om_insert(ctx->mem, project->config, name.id, config);
-  }
 }
 
 static bool when_key_is_sanitizer_fact(sp_str_t key) {
@@ -867,25 +863,26 @@ static void validate_option_set(spn_toml_loader_t* ctx, const spn_when_t* set) {
 // this manifest's declarations; config sets other packages' options, whose
 // declarations only exist once those manifests load, so values wait for merge
 static void validate_option_sets(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, const spn_project_t* project) {
-  spn_toml_loader_push_key(ctx, "config");
-  sp_da_for(cg->config, it) {
-    spn_toml_loader_push_index(ctx, it);
-    validate_option_set(ctx, &cg->config[it].value.options);
-    spn_toml_loader_pop(ctx);
-  }
-  spn_toml_loader_pop(ctx);
-
   spn_toml_loader_push_key(ctx, "profile");
   sp_da_for(cg->profile, it) {
+    const spn_cg_profile_t* profile = &cg->profile[it].value;
     spn_toml_loader_push_index(ctx, it);
-    validate_option_set(ctx, &cg->profile[it].value.options);
+    validate_option_set(ctx, &profile->options);
     spn_toml_loader_push_key(ctx, "options");
-    si_da_for(cg->profile[it].value.options.clauses, jt) {
-      const spn_when_clause_t* clause = &cg->profile[it].value.options.clauses[jt];
+    si_da_for(profile->options.clauses, jt) {
+      const spn_when_clause_t* clause = &profile->options.clauses[jt];
       spn_option_info_t** option = si_om_getp(project->package.options, sp_intern(ctx->intern, clause->key).id);
       if (!option || !when_option_value_valid(*option, clause->value)) {
         spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, clause->key.data);
       }
+    }
+    spn_toml_loader_pop(ctx);
+
+    spn_toml_loader_push_key(ctx, "deps");
+    sp_da_for(profile->deps, ct) {
+      spn_toml_loader_push_index(ctx, ct);
+      validate_option_set(ctx, &profile->deps[ct].value.options);
+      spn_toml_loader_pop(ctx);
     }
     spn_toml_loader_pop(ctx);
     spn_toml_loader_pop(ctx);
@@ -1420,7 +1417,7 @@ void spn_manifest_lower(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, si_
   validate_whens(ctx, cg, &collections, pkg);
 }
 
-void spn_project_lower(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, spn_project_t* project) {
+void si_project_lower(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, spn_project_t* project) {
   spn_manifest_lower(ctx, cg, &project->package);
 
   si_da(spn_requested_dep_t) deps = sp_zero;
@@ -1437,7 +1434,6 @@ void spn_project_lower(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, spn_
   lower_toolchains(ctx, cg, project);
   lower_profiles(ctx, cg, project);
   lower_indexes(ctx, cg, project);
-  lower_config(ctx, cg, project);
   lower_patches(ctx, cg, project);
 
   validate_dep_whens(ctx, deps, &project->package);

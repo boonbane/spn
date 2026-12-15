@@ -94,7 +94,6 @@ static spn_err_t resolve(sp_mem_t scratch, spn_op_t* op, const spn_lock_t* lock,
       .index = &index,
       .registry = &session->registry,
       .profile = session->builds.program->profile,
-      .config = session->project->config,
       .seeds = session->gates.seeds,
       .preferences = pins,
     };

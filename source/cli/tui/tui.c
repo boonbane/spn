@@ -1770,7 +1770,7 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
               sp_tty_fmt(
                 &w,
                 ". Set {.cyan} in the root manifest to link it as {}",
-                sp_fmt_str(sp_fmt(mem, "[config.{}] kind = \"{}\"", sp_fmt_str(event->err.target.pkg), sp_fmt_str(kind)).value),
+                sp_fmt_str(sp_fmt(mem, "[profile.default.deps.{}] kind = \"{}\"", sp_fmt_str(event->err.target.pkg), sp_fmt_str(kind)).value),
                 sp_fmt_str(kind)
               );
               break;

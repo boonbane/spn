@@ -60,16 +60,6 @@ typedef struct {
   };
 } spn_requested_dep_t;
 
-
-typedef struct {
-  sp_intern_str_t name;
-  sp_opt(spn_linkage_t) kind;
-  spn_when_t options;
-  bool defaults_declined;
-} spn_pkg_config_t;
-
-typedef si_om(sp_intern_id_t, spn_pkg_config_t) spn_pkg_config_map_t;
-
 typedef struct {
   sp_intern_str_t name;
   si_da(spn_path_t) files;

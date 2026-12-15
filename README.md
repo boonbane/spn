@@ -427,7 +427,7 @@ include/
 
 - `kinds` is `static`, `shared`, or both, and `["static"]` when omitted.
 - Offer `shared` only when upstream supports a shared build.
-- A dependent links the static kind when the library offers it, unless the root sets [`[config.foo] kind`](https://spn.spader.zone/docs/dependencies#linkage).
+- A dependent links the static kind when the library offers it, unless the root's profile sets [`deps.foo.kind`](https://spn.spader.zone/docs/dependencies#linkage).
 - Which kinds are built for your own package is the profile's [`emit`](#libraries-1).
 
 Targets declare what kinds of linkage they support:
@@ -647,7 +647,7 @@ spn build --sanitize none --profile safe
 | `gcc` | `address`, `thread`, `undefined`, `leak`[^3] | `address`, `thread`, `undefined` | none |
 | `msvc`, `llvm` | | | `address`[^5] |
 
-Of course, without brittle probing, `spn` can't provide a default that covers every real toolchain installed on a user's machine. If your system's toolchain is different, or if you're pinning to an external toolchain, [it's easy to declare what sanitizers it supports](https://spn.spader.zone/docs/toolchains#custom-toolchains).
+Of course, without brittle probing, `spn` can't provide a default that covers every real toolchain installed on a user's machine. If your system's toolchain is different, or if you're pinning to an external toolchain, [it's easy to declare what sanitizers it supports](https://spn.spader.zone/docs/toolchains#sanitizers).
 
 ### Toolchain selection
 
@@ -734,10 +734,10 @@ If you don't want this fallback to dynamic linkage, setting `static_deps` on you
 static_deps = true
 ```
 
-This isn't an *override*. Rather, it's a *check*. It tells the build system "Unless I explicitly asked for a shared library, do not allow one". You can control how individual dependencies link in the `[config]` section:
+This isn't an *override*. Rather, it's a *check*. It tells the build system "Unless I explicitly asked for a shared library, do not allow one". You can control how individual dependencies link in the profile's `deps`:
 
 ```toml
-[config.foo]
+[profile.whatever.deps.foo]
 kind = "shared"
 ```
 

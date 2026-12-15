@@ -58,12 +58,6 @@
       }
     },
     "deps": { "ref": "deps" },
-    "config": {
-      "values": { "ref": "config_entry" },
-      "metadata": {
-        "doc": "Settings for the dependency called `<name>`. Read from the root package only"
-      }
-    },
     "patch": {
       "values": { "ref": "patch_entry" },
       "metadata": {
@@ -591,7 +585,7 @@
           "type": "boolean",
           "metadata": {
             "default": false,
-            "doc": "Fail the build if a dependency can only be linked as a shared library. One set to `shared` in `[config]` is still allowed"
+            "doc": "Fail the build if a dependency can only be linked as a shared library. One set to `shared` in `deps` is still allowed"
           }
         },
         "runtime": {
@@ -676,7 +670,13 @@
           "metadata": {
             "extern": "when",
             "include": "when/types.h",
-            "doc": "Values for this package's own options"
+            "doc": "Values for this package's own options. `default`'s still apply to every option this profile leaves out"
+          }
+        },
+        "deps": {
+          "values": { "ref": "profile_dep_entry" },
+          "metadata": {
+            "doc": "Settings for any package in the dependency graph, keyed by its name, as in `[profile.release.deps.foo]`. `default`'s still apply to every setting this profile leaves out"
           }
         }
       }
@@ -765,7 +765,7 @@
       }
     },
 
-    "config_entry": {
+    "profile_dep_entry": {
       "optionalProperties": {
         "kind": {
           "ref": "linkage",

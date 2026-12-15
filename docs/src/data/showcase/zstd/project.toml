@@ -9,5 +9,5 @@ source = ["main.c"]
 [deps.package]
 zstd = "1.6.0"
 
-[config.zstd]
+[profile.default.deps.zstd]
 options = { compression = false }

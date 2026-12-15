@@ -18,7 +18,6 @@ struct spn_project_t {
   spn_profile_map_t profiles;
   spn_index_map_t indexes;
   spn_toolchain_map_t toolchains;
-  spn_pkg_config_map_t config;
   si_da(spn_pkg_patch_t) patches;
 };
 

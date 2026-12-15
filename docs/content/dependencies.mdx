@@ -119,12 +119,25 @@ When you "depend" on a package, what does that actually mean?
 
 ## Configuration
 
-### Options
-
-Packages can [provide options](/docs/conditions#options), either as an enumeration or a boolean. Options for `foo` are set in `[config.foo]`, like this:
+Dependencies are configured in a profile, under `[profile.<name>.deps.<dependency>]`. What `default` sets holds in every profile, and another profile overrides it one setting at a time:
 
 ```toml
-[config.foo]
+[profile.default.deps.foo]
+kind = "shared"
+options = { tls = "openssl" }
+
+[profile.release.deps.foo]
+kind = "static"
+```
+
+Here, `release` links `foo` statically and still builds it with `tls = "openssl"`.
+
+### Options
+
+Packages can [provide options](/docs/conditions#options), either as an enumeration or a boolean. Options for `foo` are set in `deps.foo`, like this:
+
+```toml
+[profile.default.deps.foo]
 options = { tls = "openssl", zstd = true }
 ```
 
@@ -139,11 +152,11 @@ Libraries declare the linkages they support:
 - `static`
 
 ```toml
-[config.foo]
+[profile.default.deps.foo]
 kind = "shared"
 ```
 
-Anything that links the library uses one kind: `static` when the library offers it, unless the root manifest sets `[config.foo] kind = "shared"`.
+Anything that links the library uses one kind: `static` when the library offers it, unless the root manifest's profile sets `kind = "shared"` in `deps.foo`.
 
 ## Patching
 
@@ -163,9 +176,9 @@ For security and sanity, dependencies can't patch.
 
 ## Root-only tables
 
-`[config]`, `[profile]`, `[[toolchain]]`, `[[index]]`, `[stage]`, `[deps.test]`, and `[deps.tool]` take effect only in the project being built; in a manifest used as a dependency they are ignored without a warning.
+`[profile]`, `[[toolchain]]`, `[[index]]`, `[stage]`, `[deps.test]`, and `[deps.tool]` take effect only in the project being built; in a manifest used as a dependency they are ignored without a warning.
 
-A package intended to be consumed can still use e.g. `[profile.default]` and `[config]` to build its own examples, but these settings have no effect downstream.
+A package intended to be consumed can still use e.g. `[profile.default]` and its `deps` to build its own examples, but these settings have no effect downstream.
 
 ## Version resolution
 

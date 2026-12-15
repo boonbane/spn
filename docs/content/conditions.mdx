@@ -109,15 +109,16 @@ deps = [
 <Stub />
 
 - Your own package's options are set in a profile's `options` table; there is no command line flag.
-- A dependency's options are set in `[config.foo] options` in the root manifest, which wins over everything.
+- A dependency's options are set in a profile's `deps.foo` in the root manifest, which wins over everything.
+- A profile's `options` and `deps` are laid over `default`'s one option at a time.
 - `options` on a dependency entry is a request, and every package that asks has to agree.
-- `[config]` and `[profile]` are read only from the root, so a package that needs an option on its own dependency asks on the entry.
+- `[profile]` is read only from the root, so a package that needs an option on its own dependency asks on the entry.
 
 ```toml
 [profile.default]
 options = { freetype = false }
 
-[config.foo]
+[profile.default.deps.foo]
 options = { tls = "openssl" }
 
 [deps.package]
