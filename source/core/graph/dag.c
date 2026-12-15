@@ -187,6 +187,14 @@ spn_err_t si_dag_build_add_compile(spn_dag_build_t* b, const si_compile_edges_t*
   return SPN_OK;
 }
 
+static void add_receiver(spn_dag_build_t* b, si_expansion_t* expansion, spn_dag_action_id_t action) {
+  if (!expansion) {
+    return;
+  }
+  spn_dag_action_add_order(b->graph, action, expansion->output);
+  si_da_push(b->mem, expansion->receivers, action);
+}
+
 static void hash_link_deps(spn_digest_ctx_t* digest, const spn_link_plan_t* link) {
   si_da_for(link->deps, it) {
     spn_link_dep_t* dep = &link->deps[it];
@@ -335,6 +343,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     si_da_for(object_ids, it) {
       spn_dag_action_add_input(g, action, object_ids[it]);
     }
+    add_receiver(b, expansion, action);
     spn_dag_artifact_id_t file = spn_dag_add_output(g, sp_str_lit("objects.rsp"));
     rsp->output = file;
     spn_try(spn_dag_action_add_output(g, action, file));
@@ -367,6 +376,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     si_da_for(link_inputs, it) {
       spn_dag_action_add_input(g, action, link_inputs[it]);
     }
+    add_receiver(b, expansion, action);
     spn_try(spn_dag_action_add_output(g, action, ids->archive));
     spn_try(spn_dag_action_add_output(g, action, ctx->log));
     if (root) {
@@ -442,6 +452,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
       si_da_for(link_inputs, it) {
         spn_dag_action_add_input(g, action, link_inputs[it]);
       }
+      add_receiver(b, expansion, action);
       si_da_for(ctx->deps.whole_archives, it) {
         spn_dag_action_add_input(g, action, ctx->deps.whole_archives[it]);
       }
@@ -466,6 +477,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     si_da_for(link_inputs, it) {
       spn_dag_action_add_input(g, action, link_inputs[it]);
     }
+    add_receiver(b, expansion, action);
     si_da_for(link->cc.scripts, it) {
       spn_dag_artifact_id_t script = spn_dag_add_file(g, link->cc.scripts[it]);
       spn_dag_action_add_input(g, action, script);
