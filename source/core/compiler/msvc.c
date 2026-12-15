@@ -133,6 +133,7 @@ spn_cc_compile_plan_t spn_msvc_render_compile(sp_mem_t mem, const spn_cc_t* tool
   sp_opt_set(invocation->echo, sp_str_lit(""));
   spn_cc_push_c(mem, invocation, "/utf-8");
   spn_cc_push_c(mem, invocation, "/Brepro");
+  spn_cc_push_c(mem, invocation, "/experimental:deterministic");
   spn_cc_flags_t flags = sp_zero;
   render_flags(mem, profile, &flags);
   sp_str_t standard = lang == SPN_LANG_CXX ?
@@ -184,6 +185,14 @@ void spn_msvc_render_compile_locations(sp_mem_t mem, const spn_cc_compile_plan_t
   if (!spn_path_empty(files->depfile)) {
     spn_cc_push_c(mem, invocation, "/sourceDependencies");
     spn_cc_push_path(mem, invocation, files->depfile);
+  }
+  if (!spn_path_empty(files->cwd)) {
+    spn_cc_push(mem, invocation, (spn_arg_t) {
+      .prefix = sp_str_lit("/pathmap:"),
+      .path = files->cwd,
+      .suffix = sp_str_lit("=."),
+      .kind = SP_FS_PATH_WINDOWS,
+    });
   }
   spn_cc_push_glued(mem, invocation, "/Fo", files->output);
   spn_cc_push_path(mem, invocation, files->source);

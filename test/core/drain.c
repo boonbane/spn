@@ -32,9 +32,9 @@ static const drain_test_t drain_tests [] = {
     .name = "drains_in_push_order",
     .ops = {
       { .kind = DRAIN_OP_PUSH, .event = SPN_EVENT_RESOLVE_START, .fired = 1 },
-      { .kind = DRAIN_OP_PUSH, .event = SPN_EVENT_COMPILE_START, .fired = 1 },
+      { .kind = DRAIN_OP_PUSH, .event = SPN_EVENT_CONFIGURE, .fired = 1 },
       { .kind = DRAIN_OP_DRAIN, .event = SPN_EVENT_RESOLVE_START, .fired = 1 },
-      { .kind = DRAIN_OP_DRAIN, .event = SPN_EVENT_COMPILE_START, .fired = 1 },
+      { .kind = DRAIN_OP_DRAIN, .event = SPN_EVENT_CONFIGURE, .fired = 1 },
       { .kind = DRAIN_OP_DRY, .fired = 1 },
     },
   },
@@ -44,7 +44,7 @@ static const drain_test_t drain_tests [] = {
       { .kind = DRAIN_OP_PUSH, .event = SPN_EVENT_RESOLVE_START, .fired = 1 },
       { .kind = DRAIN_OP_DRAIN, .event = SPN_EVENT_RESOLVE_START, .fired = 1 },
       { .kind = DRAIN_OP_DRY, .fired = 1 },
-      { .kind = DRAIN_OP_PUSH, .event = SPN_EVENT_COMPILE_START, .fired = 2 },
+      { .kind = DRAIN_OP_PUSH, .event = SPN_EVENT_CONFIGURE, .fired = 2 },
     },
   },
   {
@@ -52,8 +52,8 @@ static const drain_test_t drain_tests [] = {
     .ops = {
       { .kind = DRAIN_OP_PUSH, .event = SPN_EVENT_RESOLVE_START, .fired = 1 },
       { .kind = DRAIN_OP_DRAIN, .event = SPN_EVENT_RESOLVE_START, .fired = 1 },
-      { .kind = DRAIN_OP_PUSH, .event = SPN_EVENT_COMPILE_START, .fired = 1 },
-      { .kind = DRAIN_OP_DRAIN, .event = SPN_EVENT_COMPILE_START, .fired = 1 },
+      { .kind = DRAIN_OP_PUSH, .event = SPN_EVENT_CONFIGURE, .fired = 1 },
+      { .kind = DRAIN_OP_DRAIN, .event = SPN_EVENT_CONFIGURE, .fired = 1 },
       { .kind = DRAIN_OP_DRY, .fired = 1 },
       { .kind = DRAIN_OP_PUSH, .event = SPN_EVENT_RESOLVE_START, .fired = 2 },
     },
@@ -72,7 +72,7 @@ static const drain_test_t drain_tests [] = {
       { .kind = DRAIN_OP_PUSH, .event = SPN_EVENT_RESOLVE_START, .fired = 1 },
       { .kind = DRAIN_OP_DRAIN, .event = SPN_EVENT_RESOLVE_START, .fired = 1 },
       { .kind = DRAIN_OP_DRY, .fired = 1 },
-      { .kind = DRAIN_OP_PUSH, .event = SPN_EVENT_COMPILE_START, .fired = 2 },
+      { .kind = DRAIN_OP_PUSH, .event = SPN_EVENT_CONFIGURE, .fired = 2 },
     },
   },
 };

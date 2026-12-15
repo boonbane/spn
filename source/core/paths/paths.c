@@ -394,7 +394,7 @@ spn_arg_t spn_arg_wrap(sp_str_t prefix, spn_path_t path, sp_str_t suffix) {
 }
 
 spn_arg_t spn_arg_prepend(sp_mem_t mem, sp_str_t prefix, spn_arg_t arg) {
-  return (spn_arg_t) { .prefix = sp_str_concat(mem, prefix, arg.prefix), .path = arg.path, .suffix = arg.suffix };
+  return (spn_arg_t) { .prefix = sp_str_concat(mem, prefix, arg.prefix), .path = arg.path, .suffix = arg.suffix, .kind = arg.kind };
 }
 
 bool spn_arg_empty(spn_arg_t arg) {
@@ -402,7 +402,11 @@ bool spn_arg_empty(spn_arg_t arg) {
 }
 
 sp_str_t spn_arg_str(const spn_path_roots_t* roots, sp_mem_t mem, spn_arg_t arg) {
-  return sp_fmt(mem, "{}{}{}", sp_fmt_str(arg.prefix), sp_fmt_str(spn_path_str(roots, mem, arg.path)), sp_fmt_str(arg.suffix)).value;
+  sp_str_t path = spn_path_str(roots, mem, arg.path);
+  if (arg.kind == SP_FS_PATH_WINDOWS) {
+    path = sp_str_replace_c8(mem, path, '/', '\\');
+  }
+  return sp_fmt(mem, "{}{}{}", sp_fmt_str(arg.prefix), sp_fmt_str(path), sp_fmt_str(arg.suffix)).value;
 }
 
 spn_path_t si_tree_path(sp_mem_t mem, const spn_path_roots_t* roots, spn_tree_roots_t trees, spn_path_base_t base, sp_str_t str) {

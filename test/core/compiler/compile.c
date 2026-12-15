@@ -213,7 +213,7 @@ static const test_t tests [] = {
     .define = "SPUM=1",
     .expect = {
       .command = "cc",
-      .args = { "/nologo", "/utf-8", "/Brepro", "/std:c11", "/MT", "/c", "/Iinc", "/DSPUM=1", "/we4715", "/Fomain.o", "main.c" },
+      .args = { "/nologo", "/utf-8", "/Brepro", "/experimental:deterministic", "/std:c11", "/MT", "/c", "/Iinc", "/DSPUM=1", "/we4715", "/Fomain.o", "main.c" },
       .echo = "",
     },
   },
@@ -228,7 +228,7 @@ static const test_t tests [] = {
     .embed_include = "E",
     .expect = {
       .command = "cc",
-      .args = { "/nologo", "/utf-8", "/Brepro", "/std:c11", "/MT", "/c", "/Iinc", "/we4715", "/IE", "/Fomain.o", "main.c" },
+      .args = { "/nologo", "/utf-8", "/Brepro", "/experimental:deterministic", "/std:c11", "/MT", "/c", "/Iinc", "/we4715", "/IE", "/Fomain.o", "main.c" },
       .echo = "",
     },
   },
@@ -241,7 +241,20 @@ static const test_t tests [] = {
     .depfile = "main.o.d",
     .expect = {
       .command = "cc",
-      .args = { "/nologo", "/utf-8", "/Brepro", "/MT", "/c", "/we4715", "/sourceDependencies", "main.o.d", "/Fomain.o", "main.c" },
+      .args = { "/nologo", "/utf-8", "/Brepro", "/experimental:deterministic", "/MT", "/c", "/we4715", "/sourceDependencies", "main.o.d", "/Fomain.o", "main.c" },
+      .echo = "",
+    },
+  },
+  {
+    .name = "msvc_maps_cwd_out_of_the_object",
+    .driver = SPN_CC_DRIVER_MSVC,
+    .profile = {
+      .target = { SPN_ARCH_X64, SPN_OS_WINDOWS, SPN_ABI_MSVC },
+    },
+    .cwd = "/W",
+    .expect = {
+      .command = "cc",
+      .args = { "/nologo", "/utf-8", "/Brepro", "/experimental:deterministic", "/MT", "/c", "/we4715", "/pathmap:\\W=.", "/Fomain.o", "main.c" },
       .echo = "",
     },
   },
@@ -292,7 +305,7 @@ static const test_t tests [] = {
     },
     .expect = {
       .command = "/X/bin/arm64/cl.exe",
-      .args = { "/nologo", "/utf-8", "/Brepro", "/MT", "/c", "/I/X/crt/include", "/I/X/sdk/include/ucrt", "/I/X/sdk/include/um", "/I/X/sdk/include/shared", "/I/X/sdk/include/winrt", "/I/X/sdk/include/cppwinrt", "/we4715", "/Fomain.o", "main.c" },
+      .args = { "/nologo", "/utf-8", "/Brepro", "/experimental:deterministic", "/MT", "/c", "/I/X/crt/include", "/I/X/sdk/include/ucrt", "/I/X/sdk/include/um", "/I/X/sdk/include/shared", "/I/X/sdk/include/winrt", "/I/X/sdk/include/cppwinrt", "/we4715", "/Fomain.o", "main.c" },
       .env = { "INCLUDE=/X/crt/include;/X/sdk/include/ucrt;/X/sdk/include/um;/X/sdk/include/shared;/X/sdk/include/winrt;/X/sdk/include/cppwinrt" },
       .echo = "",
     },
@@ -307,7 +320,7 @@ static const test_t tests [] = {
     },
     .expect = {
       .command = "cc",
-      .args = { "/nologo", "/utf-8", "/Brepro", "/MT", "/c", "/I/X/crt/include", "/I/X/sdk/include/ucrt", "/I/X/sdk/include/um", "/I/X/sdk/include/shared", "/I/X/sdk/include/winrt", "/I/X/sdk/include/cppwinrt", "/we4715", "/Fomain.o", "main.c" },
+      .args = { "/nologo", "/utf-8", "/Brepro", "/experimental:deterministic", "/MT", "/c", "/I/X/crt/include", "/I/X/sdk/include/ucrt", "/I/X/sdk/include/um", "/I/X/sdk/include/shared", "/I/X/sdk/include/winrt", "/I/X/sdk/include/cppwinrt", "/we4715", "/Fomain.o", "main.c" },
       .env = { "INCLUDE=/X/crt/include;/X/sdk/include/ucrt;/X/sdk/include/um;/X/sdk/include/shared;/X/sdk/include/winrt;/X/sdk/include/cppwinrt" },
       .path = { "/T" },
       .echo = "",
@@ -322,7 +335,7 @@ static const test_t tests [] = {
     },
     .expect = {
       .command = "cc",
-      .args = { "/nologo", "/utf-8", "/Brepro", "/MT", "/c", "/we4715", "/Fomain.o", "main.c" },
+      .args = { "/nologo", "/utf-8", "/Brepro", "/experimental:deterministic", "/MT", "/c", "/we4715", "/Fomain.o", "main.c" },
       .echo = "",
     },
   },
@@ -337,7 +350,7 @@ static const test_t tests [] = {
     },
     .expect = {
       .command = "cc",
-      .args = { "/nologo", "/utf-8", "/Brepro", "/std:c11", "/MT", "/Z7", "/Od", "/c", "/we4715", "/Fomain.o", "main.c" },
+      .args = { "/nologo", "/utf-8", "/Brepro", "/experimental:deterministic", "/std:c11", "/MT", "/Z7", "/Od", "/c", "/we4715", "/Fomain.o", "main.c" },
       .echo = "",
     },
   },
@@ -352,7 +365,7 @@ static const test_t tests [] = {
     },
     .expect = {
       .command = "cc",
-      .args = { "/nologo", "/utf-8", "/Brepro", "/std:c11", "/MT", "/O2", "/DNDEBUG", "/c", "/we4715", "/Fomain.o", "main.c" },
+      .args = { "/nologo", "/utf-8", "/Brepro", "/experimental:deterministic", "/std:c11", "/MT", "/O2", "/DNDEBUG", "/c", "/we4715", "/Fomain.o", "main.c" },
       .echo = "",
     },
   },
@@ -366,7 +379,7 @@ static const test_t tests [] = {
     .cxx = { .exceptions = true },
     .expect = {
       .command = "c++",
-      .args = { "/nologo", "/utf-8", "/Brepro", "/std:c++17", "/MT", "/c", "/EHsc", "/we4715", "/Fomain.o", "main.c" },
+      .args = { "/nologo", "/utf-8", "/Brepro", "/experimental:deterministic", "/std:c++17", "/MT", "/c", "/EHsc", "/we4715", "/Fomain.o", "main.c" },
       .echo = "",
     },
   },
@@ -380,7 +393,7 @@ static const test_t tests [] = {
     .cxx = { .standard = SPN_CXX20, .no_rtti = true },
     .expect = {
       .command = "c++",
-      .args = { "/nologo", "/utf-8", "/Brepro", "/std:c++20", "/MT", "/c", "/GR-", "/we4715", "/Fomain.o", "main.c" },
+      .args = { "/nologo", "/utf-8", "/Brepro", "/experimental:deterministic", "/std:c++20", "/MT", "/c", "/GR-", "/we4715", "/Fomain.o", "main.c" },
       .echo = "",
     },
   },
@@ -508,7 +521,7 @@ static const test_t tests [] = {
     },
     .expect = {
       .command = "cc",
-      .args = { "/nologo", "/utf-8", "/Brepro", "/std:c11", "/MT", "/fsanitize=address", "/c", "/we4715", "/Fomain.o", "main.c" },
+      .args = { "/nologo", "/utf-8", "/Brepro", "/experimental:deterministic", "/std:c11", "/MT", "/fsanitize=address", "/c", "/we4715", "/Fomain.o", "main.c" },
       .echo = "",
     },
   },

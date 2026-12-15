@@ -52,6 +52,7 @@ typedef struct {
   sp_str_t prefix;
   spn_path_t path;
   sp_str_t suffix;
+  sp_fs_path_kind_t kind;
 } spn_arg_t;
 
 #define SPN_DIR_LIST_MAX 16
