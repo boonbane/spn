@@ -301,3 +301,10 @@ spn_triple_entry_t spn_triple_entry(spn_triple_t partial, spn_triple_t* full) {
   *full = (spn_triple_t) { partial.arch, partial.os, abis[0] };
   return SPN_TRIPLE_ENTRY_OK;
 }
+
+spn_os_version_t spn_os_version_max(spn_os_version_t a, spn_os_version_t b) {
+  if (a.major != b.major) {
+    return a.major < b.major ? b : a;
+  }
+  return a.minor < b.minor ? b : a;
+}
