@@ -2,12 +2,15 @@
 #include "spn/errors.h"
 #include "unit/types.h"
 
+#include "dag/dag.h"
 #include "dag/glob.h"
 #include "dag/node.h"
 #include "error/error.h"
 #include "expand/expand.h"
 #include "expand/types.h"
+#include "graph/dag.h"
 #include "hash_table/hash_table.h"
+#include "ordered_map.h"
 #include "paths/paths.h"
 #include "unit/unit.h"
 
@@ -73,4 +76,20 @@ spn_err_t si_on_expand(const si_dag_ctx_t* c, void* user_data) {
   spn_err_t err = expand(s.mem, c, (si_expansion_t*)user_data);
   sp_mem_end_scratch(s);
   return err;
+}
+
+spn_err_t si_expand(spn_dag_build_t* b, spn_dag_action_id_t id) {
+  si_expansion_t** found = si_om_get(b->expansions, id);
+  if (!found) {
+    return SPN_OK;
+  }
+
+  si_expansion_t* expansion = *found;
+  si_da_for_ptr(expansion->objects, expanded) {
+    spn_try(si_dag_build_add_compile(b, &expansion->edges, &expanded->unit, &expanded->artifact));
+    si_da_for_value(expansion->receivers, receiver) {
+      spn_dag_action_add_input(b->graph, receiver, expanded->artifact);
+    }
+  }
+  return SPN_OK;
 }
