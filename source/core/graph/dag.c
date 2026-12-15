@@ -137,6 +137,54 @@ static spn_dag_artifact_id_t add_log(spn_dag_t* g) {
   return spn_dag_add_output(g, sp_str_lit("log.txt"));
 }
 
+spn_err_t si_dag_build_add_compile(spn_dag_build_t* b, const si_compile_edges_t* edges, const spn_compile_unit_t* object, spn_dag_artifact_id_t* id) {
+  spn_dag_t* g = b->graph;
+  spn_target_unit_t* unit = object->target;
+
+  si_compile_t* ctx = sp_alloc_type(b->mem, si_compile_t);
+  *ctx = (si_compile_t) {
+    .plan = &unit->compile[object->lang],
+    .source = object->file,
+    .subject = target_unit_subject(unit),
+    .staged = b->session->staged,
+    .libc = edges->libc,
+    .header = edges->header,
+  };
+  spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+    .kind = SPN_DAG_ACTION_DISCOVERED,
+    .identity = hash_compile(g->roots, object),
+    .execute = si_on_compile,
+    .user_data = ctx,
+  });
+  if (object->base.kind != SPN_PATH_BASE_NODE) {
+    spn_dag_action_add_input(g, action, spn_dag_add_file(g, object->file));
+  }
+  if (edges->libc.occupied) {
+    spn_dag_action_add_input(g, action, edges->libc);
+  }
+  if (edges->header.occupied) {
+    spn_dag_action_add_input(g, action, edges->header);
+  }
+  si_da_for(edges->needs, it) {
+    spn_dag_action_add_order(g, action, edges->needs[it]);
+  }
+
+  ctx->object = spn_dag_add_output(g, object->name);
+  spn_try(spn_dag_action_add_output(g, action, ctx->object));
+  ctx->log = add_log(g);
+  spn_try(spn_dag_action_add_output(g, action, ctx->log));
+  if (unit->pkg->resolved->source == SPN_PKG_SOURCE_ROOT) {
+    si_da_push(b->mem, b->logs, ((spn_dag_log_t) {
+      .kind = SPN_DAG_LOG_COMPILE,
+      .subject = ctx->subject,
+      .source = object->file,
+      .artifact = ctx->log,
+    }));
+  }
+  *id = ctx->object;
+  return SPN_OK;
+}
+
 static void hash_link_deps(spn_digest_ctx_t* digest, const spn_link_plan_t* link) {
   si_da_for(link->deps, it) {
     spn_link_dep_t* dep = &link->deps[it];
@@ -217,49 +265,13 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     }
   }
 
+  si_compile_edges_t edges = { .libc = libc, .header = embed.header, .needs = needs };
+
   si_da(spn_dag_artifact_id_t) object_ids = sp_zero;
   si_da_for_value(unit->objects, object) {
-    si_compile_t* ctx = sp_alloc_type(b->mem, si_compile_t);
-    *ctx = (si_compile_t) {
-      .plan = &unit->compile[object->lang],
-      .source = object->file,
-      .subject = target_unit_subject(unit),
-      .staged = b->session->staged,
-      .libc = libc,
-      .header = embed.header,
-    };
-    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
-      .kind = SPN_DAG_ACTION_DISCOVERED,
-      .identity = hash_compile(g->roots, object),
-      .execute = si_on_compile,
-      .user_data = ctx,
-    });
-    if (object->base.kind != SPN_PATH_BASE_NODE) {
-      spn_dag_action_add_input(g, action, spn_dag_add_file(g, object->file));
-    }
-    if (libc.occupied) {
-      spn_dag_action_add_input(g, action, libc);
-    }
-    if (embed.header.occupied) {
-      spn_dag_action_add_input(g, action, embed.header);
-    }
-    si_da_for(needs, it) {
-      spn_dag_action_add_order(g, action, needs[it]);
-    }
-
-    ctx->object = spn_dag_add_output(g, object->name);
-    spn_try(spn_dag_action_add_output(g, action, ctx->object));
-    ctx->log = add_log(g);
-    spn_try(spn_dag_action_add_output(g, action, ctx->log));
-    si_da_push(b->mem, object_ids, ctx->object);
-    if (root) {
-      si_da_push(b->mem, b->logs, ((spn_dag_log_t) {
-        .kind = SPN_DAG_LOG_COMPILE,
-        .subject = ctx->subject,
-        .source = object->file,
-        .artifact = ctx->log,
-      }));
-    }
+    spn_dag_artifact_id_t id = sp_zero;
+    spn_try(si_dag_build_add_compile(b, &edges, object, &id));
+    si_da_push(b->mem, object_ids, id);
   }
   if (embed.action.occupied) {
     si_da_push(b->mem, object_ids, embed.object);
