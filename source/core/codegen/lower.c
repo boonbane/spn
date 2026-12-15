@@ -91,28 +91,35 @@ static spn_cxx_decl_t lower_cxx_options(const spn_cg_cxx_options_t* cg) {
 
 #define lower_tree(tree) (sp_opt_is_null(tree) ? SPN_TREE_SOURCE : sp_opt_get(tree))
 
-#define append_all(mem, to, from) \
-  si_da_for(from, at) { \
-    si_da_push(mem, to, (from)[at]); \
-  }
+static cg_settings_t target_settings(const spn_cg_target_t* cg) {
+  return (cg_settings_t) {
+    .source = cg->source,
+    .include = cg->include,
+    .define = cg->define,
+    .flags = cg->flags,
+    .link_flags = cg->link_flags,
+    .linker_script = cg->linker_script,
+    .system_deps = cg->system_deps,
+    .host_deps = cg->host_deps,
+    .deps = cg->deps,
+    .embed = cg->embed,
+  };
+}
 
-#define gate_all(mem, entries, gate) \
-  si_da_for(entries, at) { \
-    (entries)[at].when = when_all(mem, gate, &(entries)[at].when); \
-  }
-
-#define cg_settings(cg) ((cg_settings_t) { \
-  .source = (cg)->source, \
-  .include = (cg)->include, \
-  .define = (cg)->define, \
-  .flags = (cg)->flags, \
-  .link_flags = (cg)->link_flags, \
-  .linker_script = (cg)->linker_script, \
-  .system_deps = (cg)->system_deps, \
-  .host_deps = (cg)->host_deps, \
-  .deps = (cg)->deps, \
-  .embed = (cg)->embed, \
-})
+static cg_settings_t config_settings(const spn_cg_target_config_t* cg) {
+  return (cg_settings_t) {
+    .source = cg->source,
+    .include = cg->include,
+    .define = cg->define,
+    .flags = cg->flags,
+    .link_flags = cg->link_flags,
+    .linker_script = cg->linker_script,
+    .system_deps = cg->system_deps,
+    .host_deps = cg->host_deps,
+    .deps = cg->deps,
+    .embed = cg->embed,
+  };
+}
 
 static spn_when_t when_all(sp_mem_t mem, const spn_when_t* gate, const spn_when_t* when) {
   spn_when_t all = sp_zero;
@@ -155,45 +162,39 @@ static void push_gated_path(sp_mem_t mem, spn_gated_path_list_t* values, const s
   }));
 }
 
-static si_da(spn_gated_source_t) lower_gated_sources(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entry_t) entries) {
-  si_da(spn_gated_source_t) values = SP_NULLPTR;
+static void lower_gated_sources(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entry_t) entries, si_da(spn_gated_source_t)* values) {
   sp_da_for(entries, it) {
     sp_str_t path = entries[it].path;
     if (!lower_path(ctx, &path)) {
       continue;
     }
-    si_da_push(ctx->mem, values, ((spn_gated_source_t) {
+    si_da_push(ctx->mem, *values, ((spn_gated_source_t) {
       .kind = sp_glob_parse_meta(path).literal ? SPN_SOURCE_FILE : SPN_SOURCE_GLOB,
       .path = path,
       .tree = lower_tree(entries[it].tree),
       .when = entries[it].when,
     }));
   }
-  return values;
 }
 
-static spn_gated_path_list_t lower_gated_dirs(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entry_t) entries) {
-  spn_gated_path_list_t values = SP_NULLPTR;
+static void lower_gated_dirs(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entry_t) entries, spn_gated_path_list_t* values) {
   sp_da_for(entries, it) {
     if (sp_str_equal_cstr(entries[it].path, ".")) {
-      push_gated_path(ctx->mem, &values, &entries[it], sp_str_lit(""));
+      push_gated_path(ctx->mem, values, &entries[it], sp_str_lit(""));
       continue;
     }
     sp_str_t path = entries[it].path;
     if (!lower_path(ctx, &path)) {
       continue;
     }
-    push_gated_path(ctx->mem, &values, &entries[it], path);
+    push_gated_path(ctx->mem, values, &entries[it], path);
   }
-  return values;
 }
 
-static spn_gated_list_t lower_gated_values(spn_toml_loader_t* ctx, sp_da(spn_cg_value_entry_t) entries) {
-  spn_gated_list_t values = SP_NULLPTR;
+static void lower_gated_values(sp_mem_t mem, sp_da(spn_cg_value_entry_t) entries, spn_gated_list_t* values) {
   sp_da_for(entries, it) {
-    si_da_push(ctx->mem, values, ((spn_gated_str_t) { .value = entries[it].value, .when = entries[it].when }));
+    si_da_push(mem, *values, ((spn_gated_str_t) { .value = entries[it].value, .when = entries[it].when }));
   }
-  return values;
 }
 
 static void lower_system_deps(sp_mem_t mem, sp_da(spn_cg_system_dep_entry_t) entries, si_da(spn_gated_requirement_t)* requires) {
@@ -291,29 +292,25 @@ static void lower_stage(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, si_
   spn_toml_loader_pop(ctx);
 }
 
-static si_da(spn_gated_dep_t) lower_gated_deps(spn_toml_loader_t* ctx, sp_da(spn_cg_target_dep_entry_t) entries) {
-  si_da(spn_gated_dep_t) deps = SP_NULLPTR;
+static void lower_gated_deps(spn_toml_loader_t* ctx, sp_da(spn_cg_target_dep_entry_t) entries, si_da(spn_gated_dep_t)* deps) {
   sp_da_for(entries, it) {
-    si_da_push(ctx->mem, deps, ((spn_gated_dep_t) { .name = sp_intern(ctx->intern, entries[it].lib), .when = entries[it].when }));
+    si_da_push(ctx->mem, *deps, ((spn_gated_dep_t) { .name = sp_intern(ctx->intern, entries[it].lib), .when = entries[it].when }));
   }
-  return deps;
 }
 
-static settings_t lower_settings(spn_toml_loader_t* ctx, const cg_settings_t* cg) {
-  settings_t settings = {
-    .source = lower_gated_sources(ctx, cg->source),
-    .include = lower_gated_dirs(ctx, cg->include),
-    .define = lower_gated_values(ctx, cg->define),
-    .flags = lower_gated_values(ctx, cg->flags),
-    .link_flags = lower_gated_values(ctx, cg->link_flags),
-    .deps = lower_gated_deps(ctx, cg->deps),
-  };
-  lower_system_deps(ctx->mem, cg->system_deps, &settings.requires);
-  lower_host_deps(ctx->mem, cg->host_deps, &settings.requires);
+static void lower_settings(spn_toml_loader_t* ctx, const cg_settings_t* cg, settings_t* settings) {
+  lower_gated_sources(ctx, cg->source, &settings->source);
+  lower_gated_dirs(ctx, cg->include, &settings->include);
+  lower_gated_values(ctx->mem, cg->define, &settings->define);
+  lower_gated_values(ctx->mem, cg->flags, &settings->flags);
+  lower_gated_values(ctx->mem, cg->link_flags, &settings->link_flags);
+  lower_gated_deps(ctx, cg->deps, &settings->deps);
+  lower_system_deps(ctx->mem, cg->system_deps, &settings->requires);
+  lower_host_deps(ctx->mem, cg->host_deps, &settings->requires);
   sp_da_for(cg->linker_script, it) {
     sp_str_t path = cg->linker_script[it].path;
     if (lower_path(ctx, &path)) {
-      push_gated_path(ctx->mem, &settings.linker_script, &cg->linker_script[it], path);
+      push_gated_path(ctx->mem, &settings->linker_script, &cg->linker_script[it], path);
     }
   }
   sp_da_for(cg->embed, it) {
@@ -323,7 +320,7 @@ static settings_t lower_settings(spn_toml_loader_t* ctx, const cg_settings_t* cg
     if (!lower_path(ctx, &path) || !lower_path(ctx, &dest)) {
       continue;
     }
-    si_da_push(ctx->mem, settings.embed, ((spn_gated_embed_t) {
+    si_da_push(ctx->mem, settings->embed, ((spn_gated_embed_t) {
       .kind = !sp_opt_is_null(entry->dir) && sp_opt_get(entry->dir) ? SPN_EMBED_DIR : SPN_EMBED_FILE,
       .path = path,
       .tree = lower_tree(entry->tree),
@@ -332,19 +329,36 @@ static settings_t lower_settings(spn_toml_loader_t* ctx, const cg_settings_t* cg
       .when = entry->when,
     }));
   }
-  return settings;
 }
 
-static void append_settings(sp_mem_t mem, si_target_info_t* target, const settings_t* settings) {
-  append_all(mem, target->source, settings->source);
-  append_all(mem, target->include, settings->include);
-  append_all(mem, target->define, settings->define);
-  append_all(mem, target->flags, settings->flags);
-  append_all(mem, target->link_flags, settings->link_flags);
-  append_all(mem, target->linker_script, settings->linker_script);
-  append_all(mem, target->requires, settings->requires);
-  append_all(mem, target->deps, settings->deps);
-  append_all(mem, target->embed, settings->embed);
+static void append_settings(sp_mem_t mem, settings_t* settings, const settings_t* config) {
+  si_da_for(config->source, it) {
+    si_da_push(mem, settings->source, config->source[it]);
+  }
+  si_da_for(config->include, it) {
+    si_da_push(mem, settings->include, config->include[it]);
+  }
+  si_da_for(config->define, it) {
+    si_da_push(mem, settings->define, config->define[it]);
+  }
+  si_da_for(config->flags, it) {
+    si_da_push(mem, settings->flags, config->flags[it]);
+  }
+  si_da_for(config->link_flags, it) {
+    si_da_push(mem, settings->link_flags, config->link_flags[it]);
+  }
+  si_da_for(config->linker_script, it) {
+    si_da_push(mem, settings->linker_script, config->linker_script[it]);
+  }
+  si_da_for(config->requires, it) {
+    si_da_push(mem, settings->requires, config->requires[it]);
+  }
+  si_da_for(config->deps, it) {
+    si_da_push(mem, settings->deps, config->deps[it]);
+  }
+  si_da_for(config->embed, it) {
+    si_da_push(mem, settings->embed, config->embed[it]);
+  }
 }
 
 static const settings_t* lower_use(spn_toml_loader_t* ctx, configs_t configs, si_da(const settings_t*) package, sp_da(sp_str_t) names, u32 index) {
@@ -368,15 +382,36 @@ static const settings_t* lower_use(spn_toml_loader_t* ctx, configs_t configs, si
 }
 
 static void lower_target(spn_toml_loader_t* ctx, configs_t configs, si_da(const settings_t*) package, const spn_cg_target_t* cg, si_target_info_t* target) {
-  cg_settings_t decl = cg_settings(cg);
-  settings_t own = lower_settings(ctx, &decl);
+  cg_settings_t decl = target_settings(cg);
+  settings_t settings = sp_zero;
+  si_da_for(package, it) {
+    append_settings(ctx->mem, &settings, package[it]);
+  }
+  spn_toml_loader_push_key(ctx, "use");
+  sp_da_for(cg->use, it) {
+    const settings_t* config = lower_use(ctx, configs, package, cg->use, it);
+    if (config) {
+      append_settings(ctx->mem, &settings, config);
+    }
+  }
+  spn_toml_loader_pop(ctx);
+  lower_settings(ctx, &decl, &settings);
   *target = (si_target_info_t) {
     .id = target->id,
     .name = target->name,
     .kind = target->kind,
     .no_link = sp_opt_is_null(cg->link) ? false : !sp_opt_get(cg->link),
     .cxx = lower_cxx_options(&cg->cxx),
+    .source = settings.source,
     .publish = lower_publish(ctx, cg->publish.include, cg->publish.share),
+    .include = settings.include,
+    .define = settings.define,
+    .flags = settings.flags,
+    .link_flags = settings.link_flags,
+    .linker_script = settings.linker_script,
+    .requires = settings.requires,
+    .deps = settings.deps,
+    .embed = settings.embed,
     .macos = {
       .min_os = cg->macos.min_os,
     },
@@ -384,18 +419,6 @@ static void lower_target(spn_toml_loader_t* ctx, configs_t configs, si_da(const 
       .subsystem = sp_opt_is_null(cg->windows.subsystem) ? SPN_WIN_SUBSYSTEM_NONE : sp_opt_get(cg->windows.subsystem),
     },
   };
-  si_da_for(package, it) {
-    append_settings(ctx->mem, target, package[it]);
-  }
-  spn_toml_loader_push_key(ctx, "use");
-  sp_da_for(cg->use, it) {
-    const settings_t* config = lower_use(ctx, configs, package, cg->use, it);
-    if (config) {
-      append_settings(ctx->mem, target, config);
-    }
-  }
-  spn_toml_loader_pop(ctx);
-  append_settings(ctx->mem, target, &own);
 }
 
 static spn_err_t add_target(sp_mem_t mem, si_pkg_info_t* manifest, sp_str_t name, spn_target_kind_t kind, si_target_info_t** decl) {
@@ -420,10 +443,10 @@ static void lower_metaprogram(spn_toml_loader_t* ctx, const spn_cg_build_script_
   }
   si_target_info_t* target = SP_NULLPTR;
   add_target(ctx->mem, out, name, kind, &target);
-  target->source = lower_gated_sources(ctx, cg->source);
-  target->include = lower_gated_dirs(ctx, cg->include);
-  target->define = lower_gated_values(ctx, cg->define);
-  target->flags = lower_gated_values(ctx, cg->flags);
+  lower_gated_sources(ctx, cg->source, &target->source);
+  lower_gated_dirs(ctx, cg->include, &target->include);
+  lower_gated_values(ctx->mem, cg->define, &target->define);
+  lower_gated_values(ctx->mem, cg->flags, &target->flags);
 }
 
 static void lower_dep(spn_toml_loader_t* ctx, sp_str_t name, const spn_cg_dep_t* cg, spn_dep_kind_t kind, si_da(spn_requested_dep_t)* deps) {
@@ -481,15 +504,15 @@ static void lower_package(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, s
     spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "version");
     spn_toml_loader_pop(ctx);
   }
-  info->include = lower_gated_dirs(ctx, p->include);
-  info->define = lower_gated_values(ctx, p->define);
+  lower_gated_dirs(ctx, p->include, &info->include);
+  lower_gated_values(ctx->mem, p->define, &info->define);
   lower_system_deps(ctx->mem, p->system_deps, &info->requires);
   lower_host_deps(ctx->mem, p->host_deps, &info->requires);
   info->macos.min_os = p->macos.min_os;
   spn_toml_loader_push_key(ctx, "package");
   info->publish.entries = lower_publish(ctx, p->publish.include, p->publish.share);
   spn_toml_loader_pop(ctx);
-  info->publish.define = lower_gated_values(ctx, p->publish.define);
+  lower_gated_values(ctx->mem, p->publish.define, &info->publish.define);
   lower_system_deps(ctx->mem, p->publish.system_deps, &info->publish.requires);
   lower_metaprogram(ctx, &p->build, sp_str_lit("build"), SPN_TARGET_KIND_BUILD_METAPROGRAM, info);
   lower_metaprogram(ctx, &p->configure, sp_str_lit("configure"), SPN_TARGET_KIND_CONFIGURE_METAPROGRAM, info);
@@ -501,19 +524,38 @@ static void lower_targets(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, c
   sp_da_for(cg->config, it) {
     const spn_cg_target_config_t* config = &cg->config[it].value;
     sp_intern_id_t name = sp_intern(ctx->intern, cg->config[it].key).id;
-    cg_settings_t decl = cg_settings(config);
+    cg_settings_t decl = config_settings(config);
+    settings_t settings = sp_zero;
     spn_toml_loader_push_index(ctx, it);
-    settings_t settings = lower_settings(ctx, &decl);
+    lower_settings(ctx, &decl, &settings);
     spn_toml_loader_pop(ctx);
-    gate_all(ctx->mem, settings.source, &config->when);
-    gate_all(ctx->mem, settings.include, &config->when);
-    gate_all(ctx->mem, settings.define, &config->when);
-    gate_all(ctx->mem, settings.flags, &config->when);
-    gate_all(ctx->mem, settings.link_flags, &config->when);
-    gate_all(ctx->mem, settings.linker_script, &config->when);
-    gate_all(ctx->mem, settings.requires, &config->when);
-    gate_all(ctx->mem, settings.deps, &config->when);
-    gate_all(ctx->mem, settings.embed, &config->when);
+    si_da_for(settings.source, jt) {
+      settings.source[jt].when = when_all(ctx->mem, &config->when, &settings.source[jt].when);
+    }
+    si_da_for(settings.include, jt) {
+      settings.include[jt].when = when_all(ctx->mem, &config->when, &settings.include[jt].when);
+    }
+    si_da_for(settings.define, jt) {
+      settings.define[jt].when = when_all(ctx->mem, &config->when, &settings.define[jt].when);
+    }
+    si_da_for(settings.flags, jt) {
+      settings.flags[jt].when = when_all(ctx->mem, &config->when, &settings.flags[jt].when);
+    }
+    si_da_for(settings.link_flags, jt) {
+      settings.link_flags[jt].when = when_all(ctx->mem, &config->when, &settings.link_flags[jt].when);
+    }
+    si_da_for(settings.linker_script, jt) {
+      settings.linker_script[jt].when = when_all(ctx->mem, &config->when, &settings.linker_script[jt].when);
+    }
+    si_da_for(settings.requires, jt) {
+      settings.requires[jt].when = when_all(ctx->mem, &config->when, &settings.requires[jt].when);
+    }
+    si_da_for(settings.deps, jt) {
+      settings.deps[jt].when = when_all(ctx->mem, &config->when, &settings.deps[jt].when);
+    }
+    si_da_for(settings.embed, jt) {
+      settings.embed[jt].when = when_all(ctx->mem, &config->when, &settings.embed[jt].when);
+    }
     si_om_insert(ctx->mem, configs, name, settings);
   }
   spn_toml_loader_pop(ctx);
@@ -585,11 +627,11 @@ static void lower_targets(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, c
           .linkages = { .shared = true },
           .no_link = sp_opt_is_null(entry->link) ? false : !sp_opt_get(entry->link),
           .publish = lower_publish(ctx, entry->publish.include, entry->publish.share),
-          .deps = lower_gated_deps(ctx, entry->deps),
           .macos = {
             .min_os = entry->macos.min_os,
           },
         };
+        lower_gated_deps(ctx, entry->deps, &target->deps);
         spn_toml_loader_push_key(ctx, "shared");
         sp_da_for(entry->shared, st) {
           const spn_cg_shared_entry_t* shared = &entry->shared[st];
@@ -661,14 +703,6 @@ static void lower_profiles(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
       .name = name,
       .os = sp_opt_is_null(p->os) ? SPN_OS_NONE : sp_opt_get(p->os),
       .arch = sp_opt_is_null(p->arch) ? SPN_ARCH_NONE : sp_opt_get(p->arch),
-      .toolchain = lower_gated_values(ctx, p->toolchain),
-      .abi = lower_gated_values(ctx, p->abi),
-      .runtime = lower_gated_values(ctx, p->runtime),
-      .libc = lower_gated_values(ctx, p->libc),
-      .standard = lower_gated_values(ctx, p->standard),
-      .mode = lower_gated_values(ctx, p->mode),
-      .opt = lower_gated_values(ctx, p->opt),
-      .strip = lower_gated_values(ctx, p->strip),
       .sanitizers = spn_sanitizer_set_from_list(p->sanitize),
       .sanitizers_set = p->sanitize != SP_NULLPTR,
       .emit = lower_emit(p->emit),
@@ -681,6 +715,14 @@ static void lower_profiles(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
         .sdk = p->msvc.sdk,
       },
     };
+    lower_gated_values(ctx->mem, p->toolchain, &decl.toolchain);
+    lower_gated_values(ctx->mem, p->abi, &decl.abi);
+    lower_gated_values(ctx->mem, p->runtime, &decl.runtime);
+    lower_gated_values(ctx->mem, p->libc, &decl.libc);
+    lower_gated_values(ctx->mem, p->standard, &decl.standard);
+    lower_gated_values(ctx->mem, p->mode, &decl.mode);
+    lower_gated_values(ctx->mem, p->opt, &decl.opt);
+    lower_gated_values(ctx->mem, p->strip, &decl.strip);
     sp_da_for(p->deps, it) {
       sp_intern_str_t dep = sp_intern(ctx->intern, p->deps[it].key);
       spn_profile_dep_t entry = {
@@ -1064,9 +1106,6 @@ static void validate_option_set(spn_toml_loader_t* ctx, const spn_when_t* set) {
   spn_toml_loader_pop(ctx);
 }
 
-// Profiles set the root's own options, so both names and values check against
-// this manifest's declarations; their deps set other packages' options, whose
-// declarations only exist once those manifests load, so values wait for merge
 static void validate_option_sets(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, const spn_project_t* project) {
   spn_toml_loader_push_key(ctx, "profile");
   sp_da_for(cg->profile, it) {
@@ -1170,7 +1209,7 @@ static void validate_whens(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
     spn_toml_loader_push_key(ctx, collection->key);
     sp_om_for(collection->targets, it) {
       const spn_cg_target_t* target = sp_str_om_at(collection->targets, it);
-      cg_settings_t settings = cg_settings(target);
+      cg_settings_t settings = target_settings(target);
       spn_toml_loader_push_index(ctx, it);
       validate_settings_whens(ctx, &settings, out);
       validate_publish_whens(ctx, target->publish.include, target->publish.share, out);
@@ -1188,7 +1227,7 @@ static void validate_whens(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
   spn_toml_loader_push_key(ctx, "config");
   sp_da_for(cg->config, it) {
     const spn_cg_target_config_t* config = &cg->config[it].value;
-    cg_settings_t settings = cg_settings(config);
+    cg_settings_t settings = config_settings(config);
     spn_toml_loader_push_index(ctx, it);
     validate_when(ctx, &config->when, out);
     validate_settings_whens(ctx, &settings, out);
@@ -1395,7 +1434,7 @@ static void validate_trees(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
     spn_toml_loader_push_key(ctx, collection->key);
     sp_om_for(collection->targets, it) {
       const spn_cg_target_t* target = sp_str_om_at(collection->targets, it);
-      cg_settings_t settings = cg_settings(target);
+      cg_settings_t settings = target_settings(target);
       spn_toml_loader_push_index(ctx, it);
       validate_settings_trees(ctx, &settings);
       validate_publish_trees(ctx, target->publish.include, target->publish.share);
@@ -1414,7 +1453,7 @@ static void validate_trees(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
   }
   spn_toml_loader_push_key(ctx, "config");
   sp_da_for(cg->config, it) {
-    cg_settings_t settings = cg_settings(&cg->config[it].value);
+    cg_settings_t settings = config_settings(&cg->config[it].value);
     spn_toml_loader_push_index(ctx, it);
     validate_settings_trees(ctx, &settings);
     spn_toml_loader_pop(ctx);
