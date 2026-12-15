@@ -6,7 +6,6 @@ use = ["B"]
 [config.B]
 source = ["B.c"]
 define = ["B"]
-macos = { min_os = { major = 11 } }
 
 [[lib]]
 name = "C"

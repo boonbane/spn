@@ -444,11 +444,6 @@ static cell_t cells [] = {
     .args = { "build" },
   },
   {
-    .name = "err_issue_use_conflict",
-    .project = "test/render/fixtures/errors/use_conflict",
-    .args = { "build" },
-  },
-  {
     .name = "err_lock_invalid",
     .project = "test/integration/fixtures/lock/invalid",
     .copy = { "spn.lock" },

@@ -9,3 +9,6 @@ publish = { include = [{ from = "B.h" }] }
 link = false
 shared = ["B.so"]
 use = ["B"]
+cxx = { standard = "c++14" }
+macos = { min_os = { major = 11 } }
+windows = { subsystem = "windows" }

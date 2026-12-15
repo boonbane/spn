@@ -171,9 +171,6 @@ static void write_issue(sp_tty_t* w, const spn_toml_issue_t* issue) {
     case SPN_ERR_CODEGEN_USE_UNKNOWN:
       sp_tty_fmt(w, "Unknown config {.red} at {.cyan}", SP_FMT_STR(issue->detail), SP_FMT_STR(field));
       break;
-    case SPN_ERR_CODEGEN_USE_CONFLICT:
-      sp_tty_fmt(w, "Config {.red} at {.cyan} disagrees with {.cyan} on {.cyan}", SP_FMT_STR(issue->detail), SP_FMT_STR(field), SP_FMT_STR(issue->choices[0]), SP_FMT_STR(issue->value));
-      break;
     default:
       sp_unreachable_case();
   }

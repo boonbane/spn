@@ -51,6 +51,13 @@ static void add_object(spn_units_t* u, spn_target_unit_t* target, spn_path_t fil
   sp_da_push(target->objects, sp_om_back(u->objects));
 }
 
+static spn_os_version_t max_os_version(spn_os_version_t current, spn_os_version_t candidate) {
+  if (current.major != candidate.major) {
+    return current.major < candidate.major ? candidate : current;
+  }
+  return current.minor < candidate.minor ? candidate : current;
+}
+
 static bool is_any_object_cxx(sp_da(spn_compile_unit_t*) objects) {
   sp_da_for(objects, it) {
     if (objects[it]->lang == SPN_LANG_CXX) {
@@ -217,7 +224,7 @@ static spn_err_t lower_target(spn_units_t* u, spn_target_unit_t* unit) {
       .subsystem = target->info->windows.subsystem,
     },
   };
-  link->cc.min_os = spn_os_version_max(link->cc.min_os, pkg->pkg.manifest->macos.min_os);
+  link->cc.min_os = max_os_version(link->cc.min_os, pkg->pkg.manifest->macos.min_os);
   si_da(spn_requirement_t) requires = sp_zero;
   si_da_for_value(unit->requires, require) {
     si_da_push(scratch.mem, requires, require);
@@ -228,12 +235,12 @@ static spn_err_t lower_target(spn_units_t* u, spn_target_unit_t* unit) {
     switch (entry->yield) {
       case SI_CLOSURE_YIELD_PKG: {
         spn_pkg_unit_t* dep = entry->pkg;
-        link->cc.min_os = spn_os_version_max(link->cc.min_os, dep->pkg.manifest->macos.min_os);
+        link->cc.min_os = max_os_version(link->cc.min_os, dep->pkg.manifest->macos.min_os);
         break;
       }
       case SI_CLOSURE_YIELD_LIB: {
         spn_target_unit_t* lib = entry->lib;
-        link->cc.min_os = spn_os_version_max(link->cc.min_os, lib->target->info->macos.min_os);
+        link->cc.min_os = max_os_version(link->cc.min_os, lib->target->info->macos.min_os);
         if (lib->target->info->no_link || (sp_da_empty(lib->objects) && sp_opt_is_null(lib->prebuilt))) {
           break;
         }
@@ -493,9 +500,7 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
       }
     }
 
-    // A prebuilt lib is imported, not built, so it never has objects
-    si_da(spn_source_t) sources = si_da_empty(target->target->info->prebuilt) ? target->target->source : SP_NULLPTR;
-    si_da_for_value(sources, source) {
+    si_da_for_value(target->target->source, source) {
       switch (source.kind) {
         case SPN_SOURCE_FILE: {
           add_object(u, target, source.path);

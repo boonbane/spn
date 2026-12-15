@@ -89,11 +89,6 @@ bool spn_toml_loader_issue_at(spn_toml_loader_t* ctx, spn_err_t code, sp_str_t d
   return true;
 }
 
-bool spn_toml_loader_issue_at_with(spn_toml_loader_t* ctx, spn_toml_issue_t issue) {
-  record(ctx, issue);
-  return true;
-}
-
 sp_str_t spn_toml_loader_intern(spn_toml_loader_t* ctx, sp_str_t value) {
   return sp_intern(ctx->intern, value).str;
 }

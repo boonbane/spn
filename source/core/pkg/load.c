@@ -9,7 +9,7 @@ spn_err_t spn_pkg_load(sp_mem_t mem, sp_intern_t* intern, const spn_path_roots_t
   spn_cg_manifest_t cg = sp_zero;
   spn_toml_load_manifest(&t, path, &cg);
   if (sp_da_empty(t.issues)) {
-    spn_manifest_lower(&t, &cg, pkg);
+    si_manifest_lower(&t, &cg, pkg);
     if (!sp_da_empty(cg.patch)) {
       spn_toml_loader_issue(&t, SPN_ERR_CODEGEN_ROOT_ONLY, "patch");
     }

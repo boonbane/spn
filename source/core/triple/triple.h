@@ -35,6 +35,5 @@ sp_str_t           spn_triple_to_str(sp_mem_t mem, spn_triple_t triple);
 bool               spn_triple_equal(spn_triple_t a, spn_triple_t b);
 spn_triple_t       spn_triple_merge(spn_triple_t base, spn_triple_t partial);
 spn_triple_entry_t spn_triple_entry(spn_triple_t partial, spn_triple_t* full);
-spn_os_version_t   spn_os_version_max(spn_os_version_t a, spn_os_version_t b);
 
 #endif

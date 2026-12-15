@@ -589,7 +589,7 @@
           "metadata": {
             "extern": "when",
             "include": "when/types.h",
-            "doc": "Added to the `when` of every entry. Excludes `cxx`, `macos`, and `windows`"
+            "doc": "Added to the `when` of every entry"
           }
         },
         "source": { "elements": { "ref": "source_entry" }, "metadata": { "shorthand": "path" } },
@@ -601,10 +601,7 @@
         "system_deps": { "elements": { "ref": "system_dep_entry" }, "metadata": { "shorthand": "lib" } },
         "host_deps": { "elements": { "ref": "host_dep_entry" }, "metadata": { "shorthand": "lib" } },
         "deps": { "elements": { "ref": "target_dep_entry" }, "metadata": { "shorthand": "lib" } },
-        "embed": { "elements": { "ref": "embed_entry" }, "metadata": { "shorthand": "path" } },
-        "cxx": { "ref": "cxx_options" },
-        "macos": { "ref": "platform_macos" },
-        "windows": { "ref": "platform_windows" }
+        "embed": { "elements": { "ref": "embed_entry" }, "metadata": { "shorthand": "path" } }
       }
     },
 

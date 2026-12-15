@@ -114,16 +114,6 @@ static const test_t tests [] = {
     .roots = { { "A", SPN_TARGET_KIND_EXE } },
     .expect = { { "build/debug/A", { "build/debug/D.so" } } },
   },
-  // A prebuilt lib is imported, never built, whatever source it carries
-  {
-    .name = "shared_file_with_source_stays_prebuilt",
-    .graph.pkgs = {
-      { .name = "P", .deps = { { "B" } }, .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "a.c" } } } },
-      { .name = "B", .targets = { { "B", shared_only, .source = { "b.c" }, .shared = { { .path = "C/D.so" } } } } },
-    },
-    .roots = { { "A", SPN_TARGET_KIND_EXE } },
-    .expect = { { "build/debug/A", { "build/debug/D.so" } } },
-  },
   {
     .name = "lib_root_not_staged",
     .graph.pkgs = {

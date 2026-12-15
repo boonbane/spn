@@ -75,7 +75,7 @@ The fields of a target
 
 | Field | Type | Description |
 |---|---|---|
-| `when` | [`when`](#extern-types) | Added to the `when` of every entry. Excludes `cxx`, `macos`, and `windows` |
+| `when` | [`when`](#extern-types) | Added to the `when` of every entry |
 | `source` | ([`source_entry`](#source_entry) \| `string`)`[]` | |
 | `include` | ([`source_entry`](#source_entry) \| `string`)`[]` | |
 | `define` | ([`value_entry`](#value_entry) \| `string`)`[]` | |
@@ -86,9 +86,6 @@ The fields of a target
 | `host_deps` | ([`host_dep_entry`](#host_dep_entry) \| `string`)`[]` | |
 | `deps` | ([`target_dep_entry`](#target_dep_entry) \| `string`)`[]` | |
 | `embed` | ([`embed_entry`](#embed_entry) \| `string`)`[]` | |
-| `cxx` | [`cxx_options`](#cxx_options) | |
-| `macos` | [`platform_macos`](#platform_macos) | |
-| `windows` | [`platform_windows`](#platform_windows) | |
 
 ## toolchain_decl
 
