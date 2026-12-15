@@ -123,16 +123,7 @@ kinds = ["static"]
 source = [
   "source/core/**/*.c",
   "source/util/**/*.c",
-  { path = "gen/codegen/gen/abi.gen.c", node = "codegen" },
-  { path = "gen/codegen/gen/cdb_fragment.gen.c", node = "codegen" },
-  { path = "gen/codegen/gen/config.gen.c", node = "codegen" },
-  { path = "gen/codegen/gen/errors.gen.c", node = "codegen" },
-  { path = "gen/codegen/gen/events.gen.c", node = "codegen" },
-  { path = "gen/codegen/gen/index_marker.gen.c", node = "codegen" },
-  { path = "gen/codegen/gen/lock.gen.c", node = "codegen" },
-  { path = "gen/codegen/gen/manifest.gen.c", node = "codegen" },
-  { path = "gen/codegen/gen/release.gen.c", node = "codegen" },
-  { path = "gen/codegen/gen/source_deps.gen.c", node = "codegen" },
+  { path = "gen/codegen/gen/*.gen.c", node = "codegen" },
 ]
 include = ["include", "source/core", "source/util", "source/core/external", { path = "gen/codegen/gen", node = "codegen" }]
 embed = [
