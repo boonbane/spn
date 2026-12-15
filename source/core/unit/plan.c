@@ -493,7 +493,9 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
       }
     }
 
-    si_da_for_value(target->target->source, source) {
+    // A prebuilt lib is imported, not built, so it never has objects
+    si_da(spn_source_t) sources = si_da_empty(target->target->info->prebuilt) ? target->target->source : SP_NULLPTR;
+    si_da_for_value(sources, source) {
       switch (source.kind) {
         case SPN_SOURCE_FILE: {
           add_object(u, target, source.path);
