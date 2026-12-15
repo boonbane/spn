@@ -34,7 +34,7 @@ typedef struct {
 typedef struct {
   const c8* pkg;
   spn_linkage_t kind;
-} config_t;
+} dep_t;
 
 typedef struct {
   const c8* name;
@@ -52,7 +52,7 @@ typedef struct {
   bool static_deps;
   bool static_deps_set;
   candidate_t strip [2];
-  config_t config [2];
+  dep_t deps [2];
   struct {
     const c8* toolset;
     const c8* sdk;
@@ -238,8 +238,8 @@ static const test_t tests [] = {
   },
   {
     .name = "derived_config_overlays_base",
-    .profile = { .name = "default", .config = { { "A", SPN_LIB_KIND_STATIC } } },
-    .derived = { .name = "debug", .config = { { "A", SPN_LIB_KIND_SHARED } } },
+    .profile = { .name = "default", .deps = { { "A", SPN_LIB_KIND_STATIC } } },
+    .derived = { .name = "debug", .deps = { { "A", SPN_LIB_KIND_SHARED } } },
     .host = PROFILE_HOST_LINUX_GNU,
     .abi = SPN_ABI_GNU,
     .expect = {
@@ -1004,15 +1004,15 @@ static spn_gated_list_t candidates_to_list(sp_mem_t mem, const candidate_t* cand
 
 #define candidates(mem, field) candidates_to_list(mem, field, sp_carr_len(field))
 
-static spn_pkg_config_map_t configs_to_map(sp_mem_t mem, const config_t* configs, u32 count) {
-  spn_pkg_config_map_t map = sp_zero;
+static spn_profile_dep_map_t deps_to_map(sp_mem_t mem, const dep_t* deps, u32 count) {
+  spn_profile_dep_map_t map = sp_zero;
   sp_for(it, count) {
-    if (!configs[it].pkg) {
+    if (!deps[it].pkg) {
       break;
     }
-    sp_intern_str_t name = spn_intern(sp_cstr_as_str(configs[it].pkg));
-    spn_pkg_config_t entry = { .name = name };
-    sp_opt_set(entry.kind, configs[it].kind);
+    sp_intern_str_t name = spn_intern(sp_cstr_as_str(deps[it].pkg));
+    spn_profile_dep_t entry = { .name = name };
+    sp_opt_set(entry.kind, deps[it].kind);
     si_om_insert(mem, map, name.id, entry);
   }
   return map;
@@ -1037,7 +1037,7 @@ static spn_profile_decl_t desc_to_decl(sp_mem_t mem, const decl_t* d) {
     .static_deps = d->static_deps,
     .static_deps_set = d->static_deps_set,
     .strip = candidates(mem, d->strip),
-    .config = configs_to_map(mem, d->config, sp_carr_len(d->config)),
+    .deps = deps_to_map(mem, d->deps, sp_carr_len(d->deps)),
     .msvc = {
       .toolset = sp_cstr_as_str(d->msvc.toolset),
       .sdk = sp_cstr_as_str(d->msvc.sdk),

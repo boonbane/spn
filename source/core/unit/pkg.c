@@ -230,13 +230,13 @@ spn_err_t si_add_target_unit(spn_units_t* u, spn_pkg_unit_t* pkg, si_target_t* t
         sp_opt_set(unit->prebuilt, *prebuilt);
       }
 
-      const spn_pkg_config_t* config = pkg->resolved->config;
+      const spn_profile_dep_t* entry = pkg->resolved->profile_dep;
       spn_kind_query_t query = {
         .linkage = profile->linking.linkage,
         .loader = spn_ld_loader(profile->target, profile->linking),
       };
-      if (config && !sp_opt_is_null(config->kind)) {
-        sp_opt_set(query.config, config->kind.value);
+      if (entry && !sp_opt_is_null(entry->kind)) {
+        sp_opt_set(query.kind, entry->kind.value);
       }
       unit->lib_kind = spn_target_select_lib_kind(target->info->linkages, query);
       break;

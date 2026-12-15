@@ -15,7 +15,7 @@ void si_options_merge(
   spn_option_requests_t requests,
   spn_when_facts_t facts,
   const spn_when_t* profile_options,
-  spn_pkg_config_map_t config,
+  spn_profile_dep_map_t deps,
   spn_merged_options_t* merged);
 
 void spn_options_env_set(spn_when_env_t* env, const spn_resolved_options_t* options);

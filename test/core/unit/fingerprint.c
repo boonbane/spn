@@ -39,7 +39,7 @@ static const test_t tests [] = {
   {
     .name = "config_kind_changes_fingerprint",
     .a = { .pkgs = { { .name = "A" } } },
-    .b = { .pkgs = { { .name = "A", .config = SPN_LIB_KIND_STATIC } } },
+    .b = { .pkgs = { { .name = "A", .kind = SPN_LIB_KIND_STATIC } } },
   },
   {
     .name = "publish_framework_changes_fingerprint",

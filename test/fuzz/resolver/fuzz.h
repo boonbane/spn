@@ -80,8 +80,8 @@ typedef struct {
 
 typedef struct {
   bool local;
-  bool has_config;
-  spn_linkage_t config;
+  bool has_kind;
+  spn_linkage_t kind;
   spn_linkage_set_t linkages;
   sp_da(fz_release_t) releases;
 } fz_pkg_t;
@@ -98,7 +98,7 @@ typedef struct {
   u64 private_pct;
   u64 shared_pct;
   u64 static_pct;
-  u64 config_pct;
+  u64 kind_pct;
   u64 local_pct;
   spn_linkage_t linkage;
   bool big;

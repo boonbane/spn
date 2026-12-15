@@ -49,7 +49,7 @@ struct spn_resolved_pkg {
 
   const si_pkg_info_t* manifest;
   spn_tree_roots_t roots;
-  const spn_pkg_config_t* config;
+  const spn_profile_dep_t* profile_dep;
   struct {
     spn_option_map_t decls;
     spn_resolved_options_t values;

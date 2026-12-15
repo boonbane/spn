@@ -398,10 +398,10 @@ units_t* units_new(sp_test_t* t, const graph_t* g) {
       .manifest = manifest,
       .roots = { .recipe = tree, .source = tree },
     };
-    if (spec->config) {
-      spn_pkg_config_t* config = sp_alloc_type(mem, spn_pkg_config_t);
-      *config = (spn_pkg_config_t) { .name = manifest->name, .kind = { .some = true, .value = spec->config } };
-      resolved.config = config;
+    if (spec->kind) {
+      spn_profile_dep_t* entry = sp_alloc_type(mem, spn_profile_dep_t);
+      *entry = (spn_profile_dep_t) { .name = manifest->name, .kind = { .some = true, .value = spec->kind } };
+      resolved.profile_dep = entry;
     }
     declare_options(mem, manifest, &resolved, spec);
     sp_da_init(mem, resolved.edges);

@@ -103,7 +103,7 @@ static const test_t tests [] = {
   },
   {
     .name = "pinned_root_lib_emits_its_shared_kind",
-    .graph.pkgs = { { .name = "P", .config = SPN_LIB_KIND_SHARED, .targets = { { "A", both_kinds, .source = { "a.c" } } } } },
+    .graph.pkgs = { { .name = "P", .kind = SPN_LIB_KIND_SHARED, .targets = { { "A", both_kinds, .source = { "a.c" } } } } },
     .kind = SPN_TARGET_KIND_LIB,
     .expect = { .link = "libA.so", .exports = true },
   },

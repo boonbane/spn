@@ -149,7 +149,7 @@ spn_err_t si_session_apply_options(spn_session_t* session, bool* reresolve) {
       spn_merged_options_t merged = sp_zero;
       spn_option_subject_t subject = { .name = node->name, .is_root = node->source == SPN_PKG_SOURCE_ROOT, .options = node->options.decls };
       const spn_profile_info_t* profile = &session->builds.program->profile;
-      si_options_merge(mem, subject, node_requests, spn_profile_facts(profile), &profile->options, profile->config, &merged);
+      si_options_merge(mem, subject, node_requests, spn_profile_facts(profile), &profile->options, profile->deps, &merged);
       if (!sp_da_empty(merged.violations)) {
         spn_err_t first = SPN_OK;
         sp_da_for(merged.violations, vt) {
@@ -161,7 +161,7 @@ spn_err_t si_session_apply_options(spn_session_t* session, bool* reresolve) {
         return first;
       }
 
-      node->config = si_om_get(profile->config, node->name.id);
+      node->profile_dep = si_om_get(profile->deps, node->name.id);
       node->options.values = merged.options;
     }
 
@@ -215,19 +215,19 @@ spn_err_t si_session_apply_options(spn_session_t* session, bool* reresolve) {
     break;
   }
 
-  spn_pkg_config_map_t configs = session->builds.program->profile.config;
-  si_om_for(configs, it) {
-    spn_pkg_config_t* config = si_om_at(configs, it);
+  spn_profile_dep_map_t deps = session->builds.program->profile.deps;
+  si_om_for(deps, it) {
+    spn_profile_dep_t* entry = si_om_at(deps, it);
 
     bool known = false;
     sp_ht_for_kv(session->resolve, rt) {
       spn_resolved_pkg_t* node = rt.val;
-      if (node->name.id == config->name.id) {
+      if (node->name.id == entry->name.id) {
         known = true;
         break;
       }
       si_da_for(node->manifest->deps, dt) {
-        if (node->manifest->deps[dt].name.id == config->name.id) {
+        if (node->manifest->deps[dt].name.id == entry->name.id) {
           known = true;
           break;
         }
@@ -240,7 +240,7 @@ spn_err_t si_session_apply_options(spn_session_t* session, bool* reresolve) {
     if (!known) {
       return spn_err_emit(session->ctx, (spn_err_union_t) {
         .kind = SPN_ERR_OPTION_UNKNOWN_PKG,
-        .option = { .pkg = config->name.str },
+        .option = { .pkg = entry->name.str },
       });
     }
   }

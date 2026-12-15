@@ -580,12 +580,12 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
   }
 
   si_da_for_value(plan->targets, target) {
-    const spn_pkg_config_t* config = target->pkg->resolved->config;
-    if (target->target->info->kind != SPN_TARGET_KIND_LIB || !config || sp_opt_is_null(config->kind)) {
+    const spn_profile_dep_t* entry = target->pkg->resolved->profile_dep;
+    if (target->target->info->kind != SPN_TARGET_KIND_LIB || !entry || sp_opt_is_null(entry->kind)) {
       continue;
     }
-    if (!spn_linkage_set_has(target->target->info->linkages, config->kind.value)) {
-      return linkage_err(u, target, config->kind.value, SPN_LINKAGE_REQUESTER_ROOT_MANIFEST, sp_str_lit(""));
+    if (!spn_linkage_set_has(target->target->info->linkages, entry->kind.value)) {
+      return linkage_err(u, target, entry->kind.value, SPN_LINKAGE_REQUESTER_ROOT_MANIFEST, sp_str_lit(""));
     }
   }
 

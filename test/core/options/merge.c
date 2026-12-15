@@ -58,7 +58,7 @@ typedef struct {
   const c8* skip;
   bool is_root;
   option_decl_t decls [4];
-  clause_lit_t config [3];
+  clause_lit_t dep [3];
   bool defaults_declined;
   clause_lit_t profile_options [3];
   spn_when_facts_t facts;
@@ -136,7 +136,7 @@ static const merge_test_t tests [] = {
     .decls = {
       { .name = "e", .type = SPN_OPTION_TYPE_ENUM, .values = { "gl", "vk" }, .defaults = { { .value = { .str = "gl" } } } },
     },
-    .config = { { "e", "vk" } },
+    .dep = { { "e", "vk" } },
     .requests = {
       { .consumer = "a", .options = { { "e", "gl" } } },
     },
@@ -211,7 +211,7 @@ static const merge_test_t tests [] = {
     .decls = {
       { .name = "x", .type = SPN_OPTION_TYPE_BOOL },
     },
-    .config = { { "nosuch", "vk" } },
+    .dep = { { "nosuch", "vk" } },
     .expect = {
       .violation = true,
       .option_err = SPN_OPTION_ERR_UNDECLARED,
@@ -223,7 +223,7 @@ static const merge_test_t tests [] = {
     .decls = {
       { .name = "e", .type = SPN_OPTION_TYPE_ENUM, .values = { "gl", "vk" } },
     },
-    .config = { { "e", "dx12" } },
+    .dep = { { "e", "dx12" } },
     .expect = {
       .violation = true,
       .option_err = SPN_OPTION_ERR_BAD_VALUE,
@@ -318,7 +318,7 @@ static const merge_test_t tests [] = {
     .decls = {
       { .name = "e", .type = SPN_OPTION_TYPE_ENUM, .values = { "gl", "vk" }, .defaults = { { .value = { .str = "gl" } } } },
     },
-    .config = { { "e", "gl" } },
+    .dep = { { "e", "gl" } },
     .expect = {
       .options = {
         { .name = "e", .value = { .str = "gl" }, .is_default = true },
@@ -331,7 +331,7 @@ static const merge_test_t tests [] = {
     .decls = {
       { .name = "e", .type = SPN_OPTION_TYPE_ENUM, .values = { "gl", "vk" }, .defaults = { { .value = { .str = "gl" } } } },
     },
-    .config = { { "e", "vk" } },
+    .dep = { { "e", "vk" } },
     .requests = {
       { .consumer = "a", .options = { { "e", "gl" } } },
     },
@@ -349,7 +349,7 @@ static const merge_test_t tests [] = {
     .decls = {
       { .name = "x", .type = SPN_OPTION_TYPE_BOOL, .additive = true },
     },
-    .config = { { .key = "x", .is_bool = true } },
+    .dep = { { .key = "x", .is_bool = true } },
     .requests = {
       { .consumer = "a", .options = { { .key = "x", .is_bool = true, .b = true } } },
     },
@@ -367,7 +367,7 @@ static const merge_test_t tests [] = {
     .decls = {
       { .name = "x", .type = SPN_OPTION_TYPE_BOOL, .additive = true, .defaults = { { .value = { .is_bool = true, .b = true } } } },
     },
-    .config = { { .key = "x", .is_bool = true } },
+    .dep = { { .key = "x", .is_bool = true } },
     .expect = {
       .options = {
         { .name = "x", .value = { .is_bool = true } },
@@ -425,7 +425,7 @@ static const merge_test_t tests [] = {
     .decls = {
       { .name = "e", .type = SPN_OPTION_TYPE_ENUM, .values = { "gl", "vk" } },
     },
-    .config = { { "e", "vk" } },
+    .dep = { { "e", "vk" } },
     .requests = {
       { .consumer = "a", .options = { { .key = "e", .str = "vk", .negated = true } } },
     },
@@ -499,16 +499,16 @@ sp_test_each(options_merge, merge, merge_test_t, tests, .setup = spn_test_ctx_se
 
   spn_when_t profile_options = make_when(mem, it->profile_options, SP_CARR_LEN(it->profile_options));
 
-  spn_pkg_config_map_t config = sp_zero;
-  if (it->config[0].key || it->defaults_declined) {
-    spn_pkg_config_t entry = {
+  spn_profile_dep_map_t deps = sp_zero;
+  if (it->dep[0].key || it->defaults_declined) {
+    spn_profile_dep_t entry = {
       .name = pkg.name,
-      .options = make_when(mem, it->config, SP_CARR_LEN(it->config)),
+      .options = make_when(mem, it->dep, SP_CARR_LEN(it->dep)),
     };
     if (it->defaults_declined) {
       sp_opt_set(entry.defaults, false);
     }
-    si_om_insert(mem, config, pkg.name.id, entry);
+    si_om_insert(mem, deps, pkg.name.id, entry);
   }
 
   spn_option_requests_t requests = sp_da_new(mem, spn_option_request_t);
@@ -523,7 +523,7 @@ sp_test_each(options_merge, merge, merge_test_t, tests, .setup = spn_test_ctx_se
   }
 
   spn_merged_options_t merged = sp_zero;
-  si_options_merge(mem, pkg, requests, it->facts, &profile_options, config, &merged);
+  si_options_merge(mem, pkg, requests, it->facts, &profile_options, deps, &merged);
 
   if (it->expect.violation) {
     sp_must(t, !sp_da_empty(merged.violations));

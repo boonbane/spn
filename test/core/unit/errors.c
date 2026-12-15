@@ -103,7 +103,7 @@ static const test_t tests [] = {
       .libc = SPN_RUNTIME_STATIC,
       .pkgs = {
         { .name = "P", .deps = { { "D" } }, .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "a.c" } } } },
-        { .name = "D", .config = SPN_LIB_KIND_SHARED, .targets = { { "D", shared_only, .source = { "d.c" } } } },
+        { .name = "D", .kind = SPN_LIB_KIND_SHARED, .targets = { { "D", shared_only, .source = { "d.c" } } } },
       },
     },
     .root = { "A", SPN_TARGET_KIND_EXE },
@@ -116,7 +116,7 @@ static const test_t tests [] = {
       .linkage = SPN_LIB_KIND_STATIC,
       .pkgs = {
         { .name = "P", .deps = { { "D" } }, .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "a.c" } } } },
-        { .name = "D", .config = SPN_LIB_KIND_SHARED, .targets = { { "D", shared_only, .source = { "d.c" } } } },
+        { .name = "D", .kind = SPN_LIB_KIND_SHARED, .targets = { { "D", shared_only, .source = { "d.c" } } } },
       },
     },
     .root = { "A", SPN_TARGET_KIND_EXE },
@@ -223,7 +223,7 @@ static const test_t tests [] = {
     .name = "config_kind_blames_the_root_manifest",
     .graph.pkgs = {
       { .name = "P", .deps = { { "D" } }, .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "a.c" } } } },
-      { .name = "D", .config = SPN_LIB_KIND_STATIC, .targets = { { "D", shared_only, .source = { "d.c" } } } },
+      { .name = "D", .kind = SPN_LIB_KIND_STATIC, .targets = { { "D", shared_only, .source = { "d.c" } } } },
     },
     .root = { "A", SPN_TARGET_KIND_EXE },
     .expect = { .err = SPN_ERR_TARGET_LINKAGE, .requester = SPN_LINKAGE_REQUESTER_ROOT_MANIFEST },

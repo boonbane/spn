@@ -95,23 +95,23 @@ static void overlay_profile(sp_mem_t mem, spn_profile_info_t* to, const spn_prof
   if (!si_da_empty(from->options.clauses)) {
     to->options = overlay_options(mem, to->options, from->options);
   }
-  if (!si_om_empty(from->config)) {
-    spn_pkg_config_map_t config = sp_zero;
-    si_om_for(to->config, it) {
-      const spn_pkg_config_t* base = si_om_at(to->config, it);
-      const spn_pkg_config_t* over = si_om_get(from->config, base->name.id);
-      si_om_insert(mem, config, base->name.id, over ? ((spn_pkg_config_t) {
+  if (!si_om_empty(from->deps)) {
+    spn_profile_dep_map_t deps = sp_zero;
+    si_om_for(to->deps, it) {
+      const spn_profile_dep_t* base = si_om_at(to->deps, it);
+      const spn_profile_dep_t* over = si_om_get(from->deps, base->name.id);
+      si_om_insert(mem, deps, base->name.id, over ? ((spn_profile_dep_t) {
         .name = base->name,
         .kind = sp_opt_is_null(over->kind) ? base->kind : over->kind,
         .options = overlay_options(mem, base->options, over->options),
         .defaults = sp_opt_is_null(over->defaults) ? base->defaults : over->defaults,
       }) : *base);
     }
-    si_om_for(from->config, it) {
-      const spn_pkg_config_t* over = si_om_at(from->config, it);
-      si_om_insert(mem, config, over->name.id, *over);
+    si_om_for(from->deps, it) {
+      const spn_profile_dep_t* over = si_om_at(from->deps, it);
+      si_om_insert(mem, deps, over->name.id, *over);
     }
-    to->config = config;
+    to->deps = deps;
   }
 }
 
@@ -166,7 +166,7 @@ static spn_profile_info_t evaluate(const spn_profile_decl_t* decl, spn_when_env_
     .static_deps = decl->static_deps,
     .static_deps_set = decl->static_deps_set,
     .options = decl->options,
-    .config = decl->config,
+    .deps = decl->deps,
     .msvc = decl->msvc,
   };
 }
@@ -475,9 +475,9 @@ spn_err_t si_profile_resolve(sp_mem_t mem, const spn_profile_override_t* overrid
   merged.request.linkage = merged.static_deps ? SPN_LIB_KIND_STATIC : SPN_LIB_KIND_NONE;
 
   bool shared = false;
-  si_om_for(merged.config, it) {
-    const spn_pkg_config_t* config = si_om_at(merged.config, it);
-    shared |= !sp_opt_is_null(config->kind) && config->kind.value == SPN_LIB_KIND_SHARED;
+  si_om_for(merged.deps, it) {
+    const spn_profile_dep_t* entry = si_om_at(merged.deps, it);
+    shared |= !sp_opt_is_null(entry->kind) && entry->kind.value == SPN_LIB_KIND_SHARED;
   }
   si_om_for(project->package.targets, it) {
     const si_target_info_t* target = si_om_at(project->package.targets, it);
@@ -498,7 +498,7 @@ spn_err_t si_profile_resolve(sp_mem_t mem, const spn_profile_override_t* overrid
     .sanitizers  = merged.sanitizers,
     .emit        = merged.emit,
     .options     = merged.options,
-    .config      = merged.config,
+    .deps        = merged.deps,
     .targeted    = targeted,
     .msvc        = merged.msvc,
   };

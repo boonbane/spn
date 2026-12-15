@@ -74,7 +74,7 @@ typedef struct {
 typedef struct {
   const c8* name;
   spn_pkg_source_t source;
-  spn_linkage_t config;
+  spn_linkage_t kind;
   graph_dep_t deps [UNIT_TEST_MAX_DEPS];
   graph_target_t targets [UNIT_TEST_MAX_TARGETS];
   graph_option_t options [UNIT_TEST_MAX_OPTIONS];

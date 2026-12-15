@@ -156,12 +156,12 @@ void fz_dump(fz_universe_t* u, u64 iter) {
 
   sp_template_list(scope, sp_str_lit("config"));
   sp_da_for(u->pkgs, it) {
-    if (!u->pkgs[it].has_config) {
+    if (!u->pkgs[it].has_kind) {
       continue;
     }
     sp_template_scope_t* entry = sp_template_push(scope, sp_str_lit("config"));
     sp_template_set(entry, sp_str_lit("name"), fz_pkg_name((u32)it));
-    sp_template_set(entry, sp_str_lit("kind"), sp_cstr_as_str(fz_linkage_json(u->pkgs[it].config)));
+    sp_template_set(entry, sp_str_lit("kind"), sp_cstr_as_str(fz_linkage_json(u->pkgs[it].kind)));
   }
 
   sp_template_list(scope, sp_str_lit("pkgs"));

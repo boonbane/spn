@@ -661,17 +661,17 @@ static void lower_profiles(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
     };
     sp_da_for(p->deps, it) {
       sp_intern_str_t dep = sp_intern(ctx->intern, p->deps[it].key);
-      spn_pkg_config_t config = {
+      spn_profile_dep_t entry = {
         .name = dep,
         .options = p->deps[it].value.options,
       };
       if (!sp_opt_is_null(p->deps[it].value.kind)) {
-        sp_opt_set(config.kind, sp_opt_get(p->deps[it].value.kind));
+        sp_opt_set(entry.kind, sp_opt_get(p->deps[it].value.kind));
       }
       if (!sp_opt_is_null(p->deps[it].value.defaults)) {
-        sp_opt_set(config.defaults, sp_opt_get(p->deps[it].value.defaults));
+        sp_opt_set(entry.defaults, sp_opt_get(p->deps[it].value.defaults));
       }
-      si_om_insert(ctx->mem, decl.config, dep.id, config);
+      si_om_insert(ctx->mem, decl.deps, dep.id, entry);
     }
     si_om_insert(ctx->mem, project->profiles, decl.id, decl);
   }
@@ -1043,7 +1043,7 @@ static void validate_option_set(spn_toml_loader_t* ctx, const spn_when_t* set) {
 }
 
 // Profiles set the root's own options, so both names and values check against
-// this manifest's declarations; config sets other packages' options, whose
+// this manifest's declarations; their deps set other packages' options, whose
 // declarations only exist once those manifests load, so values wait for merge
 static void validate_option_sets(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, const spn_project_t* project) {
   spn_toml_loader_push_key(ctx, "profile");

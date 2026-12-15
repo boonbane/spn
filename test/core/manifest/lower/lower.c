@@ -156,7 +156,7 @@ typedef struct {
   spn_linkage_t kind;
   const c8* options;
   bool defaults_declined;
-} config_t;
+} profile_dep_t;
 
 typedef struct {
   const c8* name;
@@ -175,7 +175,7 @@ typedef struct {
   spn_os_t os;
   spn_arch_t arch;
   const c8* options;
-  config_t config [2];
+  profile_dep_t deps [2];
   struct {
     const c8* toolset;
     const c8* sdk;
@@ -1556,7 +1556,7 @@ static const test_t tests [] = {
     .name = "profile_deps",
     .manifest = "profile_deps",
     .profiles = {
-      { .name = "default", .config = { { .key = "foo", .kind = SPN_LIB_KIND_STATIC } } },
+      { .name = "default", .deps = { { .key = "foo", .kind = SPN_LIB_KIND_STATIC } } },
     },
   },
   {
@@ -1668,7 +1668,7 @@ static const test_t tests [] = {
       {
         .name = "full",
         .options = "audio = true",
-        .config = { { .key = "codec", .options = "audio = true", .defaults_declined = true } },
+        .deps = { { .key = "codec", .options = "audio = true", .defaults_declined = true } },
       },
     },
   },
@@ -2717,18 +2717,18 @@ sp_test_each(lower, cases, test_t, tests, .setup = spn_test_ctx_setup) {
     sp_expect_str_eq_c(t, p->msvc.sdk, expected.msvc.sdk);
     if (expected.options) sp_expect_str_eq_c(t, spn_when_to_str(mem, &p->options), expected.options);
 
-    sp_carr_for(expected.config, ct) {
-      config_t entry = expected.config[ct];
+    sp_carr_for(expected.deps, ct) {
+      profile_dep_t entry = expected.deps[ct];
       if (!entry.key) break;
 
-      spn_pkg_config_t* config = si_om_get(p->config, sp_intern(interner, sp_cstr_as_str(entry.key)).id);
-      sp_must(t, config);
+      spn_profile_dep_t* dep = si_om_get(p->deps, sp_intern(interner, sp_cstr_as_str(entry.key)).id);
+      sp_must(t, dep);
       if (entry.kind) {
-        sp_must(t, !sp_opt_is_null(config->kind));
-        sp_expect_eq(t, (u32)entry.kind, (u32)sp_opt_get(config->kind));
+        sp_must(t, !sp_opt_is_null(dep->kind));
+        sp_expect_eq(t, (u32)entry.kind, (u32)sp_opt_get(dep->kind));
       }
-      if (entry.options) sp_expect_str_eq_c(t, spn_when_to_str(mem, &config->options), entry.options);
-      sp_expect_eq(t, entry.defaults_declined, !sp_opt_is_null(config->defaults) && !sp_opt_get(config->defaults));
+      if (entry.options) sp_expect_str_eq_c(t, spn_when_to_str(mem, &dep->options), entry.options);
+      sp_expect_eq(t, entry.defaults_declined, !sp_opt_is_null(dep->defaults) && !sp_opt_get(dep->defaults));
     }
   }
 

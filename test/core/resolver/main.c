@@ -65,10 +65,10 @@ static resolve_result_t execute_fixture(const fx_config_t* config, const spn_pro
     .manifest = root,
   }));
 
-  spn_pkg_config_map_t configs = sp_zero;
+  spn_profile_dep_map_t deps = sp_zero;
   spn_profile_decl_t* base = si_om_get(project->profiles, sp_intern(intern, sp_str_lit("default")).id);
   if (base) {
-    configs = base->config;
+    deps = base->deps;
   }
 
   spn_resolver_t resolver = {
@@ -80,7 +80,7 @@ static resolve_result_t execute_fixture(const fx_config_t* config, const spn_pro
     .profile = {
       .linking.linkage = config->linkage,
       .target = { SPN_ARCH_X64, SPN_OS_LINUX, SPN_ABI_GNU },
-      .config = configs,
+      .deps = deps,
     },
     .preferences = config->preferences,
     .budget = config->budget,
