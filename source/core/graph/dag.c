@@ -106,7 +106,7 @@ static spn_dag_digest_t hash_compile(const spn_path_roots_t* roots, const spn_co
   spn_digest_init(&digest);
   spn_dag_hash_str(&digest, sp_str_lit("spn.build.compile.v7"));
   spn_dag_hash_u64(&digest, unit->target->pkg->build->toolchain->identity);
-  hash_invocation(&digest, roots, &unit->plan.base);
+  hash_invocation(&digest, roots, &unit->target->compile[unit->lang].base);
   spn_dag_hash_path(&digest, roots, unit->file);
   return spn_dag_hash_final(&digest);
 }
@@ -221,7 +221,7 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
   si_da_for_value(unit->objects, object) {
     si_compile_t* ctx = sp_alloc_type(b->mem, si_compile_t);
     *ctx = (si_compile_t) {
-      .plan = &object->plan,
+      .plan = &unit->compile[object->lang],
       .source = object->file,
       .subject = target_unit_subject(unit),
       .staged = b->session->staged,

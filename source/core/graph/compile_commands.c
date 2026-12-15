@@ -56,7 +56,7 @@ static spn_err_t write_compile_commands(sp_mem_t mem, spn_session_t* session, co
             files.include = spn_path_parent(header);
           }
         }
-        spn_invocation_t invocation = si_cc_render_compile_source(mem, &unit->plan, &files, stdinc ? *stdinc : SP_NULLPTR);
+        spn_invocation_t invocation = si_cc_render_compile_source(mem, &target->compile[unit->lang], &files, stdinc ? *stdinc : SP_NULLPTR);
         si_da(sp_str_t) args = spn_invocation_args(roots, mem, &invocation);
 
         if (written++) {

@@ -332,8 +332,10 @@ static spn_err_t lower_target(spn_units_t* u, spn_target_unit_t* unit) {
       si_da_push(scratch.mem, compile.define, define);
     }
   }
-  si_da_for_value(unit->objects, object) {
-    object->plan = si_cc_render_compile(mem, toolchain, profile, object->lang, &compile);
+  sp_for(lang, SPN_LANG_COUNT) {
+    if (unit->langs[lang]) {
+      unit->compile[lang] = si_cc_render_compile(mem, toolchain, profile, (spn_lang_t)lang, &compile);
+    }
   }
   sp_mem_end_scratch(scratch);
 

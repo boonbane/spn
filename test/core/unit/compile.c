@@ -118,7 +118,7 @@ sp_test_each(unit_compile, args, test_t, tests, .setup = spn_test_ctx_setup, .te
   sp_must_eq(t, SPN_OK, units_add_roots(u, &it->root, 1, &targets));
   sp_must_eq(t, SPN_OK, units_plan(u, targets));
   sp_must_eq(t, 1, (u32)si_da_size(targets[0]->objects));
-  si_da(spn_arg_t) args = targets[0]->objects[0]->plan.base.args;
+  si_da(spn_arg_t) args = targets[0]->compile[targets[0]->objects[0]->lang].base.args;
 
   u32 expected = 0;
   sp_carr_detect_len(it->expect.args, expected, it->expect.args[expected].prefix);
