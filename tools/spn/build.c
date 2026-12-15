@@ -41,7 +41,6 @@ spn_err_t codegen_test(spn_t* spn) {
     .schema = sp_str_lit("/source/test/tools/schema"),
     .common = sp_str_lit("/source/source/core/codegen/schema"),
     .out = sp_str_lit("/work/gen/codegen/test"),
-    .include = sp_str_lit("/work/gen/include/spn"),
     .templates = sp_str_lit("/source/tools/gen/templates"),
   });
 }
