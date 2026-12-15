@@ -151,7 +151,7 @@ spn_err_t si_op_add(spn_op_t* op) {
     return spn_err_emit(ctx, unreadable);
   }
   si_da(si_index_place_t) placed = sp_zero;
-  sp_da_for(ctx->indexes, it) {
+  si_da_for(ctx->indexes, it) {
     si_da_push(op->mem, placed, sp_zero_s(si_index_place_t));
   }
 

@@ -120,6 +120,7 @@ spn_cc_compile_plan_t spn_msvc_render_compile(sp_mem_t mem, const spn_cc_t* tool
   spn_cc_compile_plan_t plan = {
     .driver = toolchain->driver,
     .depfile = lang == SPN_LANG_ASM ? SPN_CC_DEPFILE_NONE : SPN_CC_DEPFILE_REQUIRED,
+    .prefix_map = lang != SPN_LANG_ASM,
   };
   spn_invocation_t* invocation = &plan.base;
   if (lang == SPN_LANG_ASM) {
@@ -133,6 +134,7 @@ spn_cc_compile_plan_t spn_msvc_render_compile(sp_mem_t mem, const spn_cc_t* tool
   sp_opt_set(invocation->echo, sp_str_lit(""));
   spn_cc_push_c(mem, invocation, "/utf-8");
   spn_cc_push_c(mem, invocation, "/Brepro");
+  spn_cc_push_c(mem, invocation, "/experimental:deterministic");
   spn_cc_flags_t flags = sp_zero;
   render_flags(mem, profile, &flags);
   sp_str_t standard = lang == SPN_LANG_CXX ?
@@ -185,11 +187,19 @@ void spn_msvc_render_compile_locations(sp_mem_t mem, const spn_cc_compile_plan_t
     spn_cc_push_c(mem, invocation, "/sourceDependencies");
     spn_cc_push_path(mem, invocation, files->depfile);
   }
+  if (plan->prefix_map && !spn_path_empty(files->cwd)) {
+    spn_cc_push(mem, invocation, (spn_arg_t) {
+      .prefix = sp_str_lit("/pathmap:"),
+      .path = files->cwd,
+      .suffix = sp_str_lit("=."),
+      .kind = SP_FS_PATH_WINDOWS,
+    });
+  }
   spn_cc_push_glued(mem, invocation, "/Fo", files->output);
   spn_cc_push_path(mem, invocation, files->source);
 }
 
-spn_err_t spn_msvc_parse_depfile(sp_mem_t mem, sp_str_t content, sp_da(sp_str_t)* prereqs) {
+spn_err_t si_msvc_parse_depfile(sp_mem_t mem, sp_str_t content, si_da(sp_str_t)* prereqs) {
   spn_cg_source_deps_t deps = sp_zero;
   if (spn_reflect_json_read(content, &spn_reflect_source_deps, &deps, mem)) {
     return SPN_ERROR;
@@ -198,7 +208,7 @@ spn_err_t spn_msvc_parse_depfile(sp_mem_t mem, sp_str_t content, sp_da(sp_str_t)
     return SPN_ERROR;
   }
   sp_da_for(deps.data.includes, it) {
-    sp_da_push(*prereqs, deps.data.includes[it]);
+    si_da_push(mem, *prereqs, deps.data.includes[it]);
   }
   return SPN_OK;
 }

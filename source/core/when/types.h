@@ -7,6 +7,7 @@
 #include "array/array.h"
 #include "intern/types.h"
 #include "ordered_map.h"
+#include "paths/types.h"
 
 typedef enum {
   SPN_OPTION_VALUE_NONE,
@@ -82,7 +83,7 @@ typedef si_da(spn_gated_str_t) spn_gated_list_t;
 
 typedef struct {
   sp_str_t path;
-  spn_tree_t tree;
+  spn_path_base_t base;
   spn_when_t when;
 } spn_gated_path_t;
 

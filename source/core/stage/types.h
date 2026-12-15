@@ -3,6 +3,7 @@
 
 #include "sp.h"
 #include "spn/core.h"
+#include "hash_table/hash_table.h"
 #include "dag/types.h"
 #include "paths/types.h"
 
@@ -17,5 +18,7 @@ typedef struct {
   spn_err_t err;
   spn_path_t path;
 } spn_stage_diag_t;
+
+typedef si_ht(spn_path_t, bool) si_staged_t;
 
 #endif

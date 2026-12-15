@@ -1,13 +1,14 @@
 [package]
-name = "gen"
+name = "enums"
 version = "0.1.0"
 
 [package.configure]
-source = ["spn.c"]
+source = ["configure.c"]
 
 [package.build]
-source = ["spn.c"]
+source = ["build.c"]
 
 [[bin]]
 name = "main"
-source = ["main.c", { path = "generated/fibonacci.c", tree = "work" }]
+source = ["main.c", { path = "*.c", node = "enums" }]
+include = [{ path = ".", node = "enums" }]

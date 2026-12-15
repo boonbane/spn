@@ -15,5 +15,5 @@ C = "1.0.0"
 name = "B"
 kinds = ["static"]
 source = ["B.c"]
-include = [{ path = "I", tree = "work" }]
+include = [{ path = "I", node = "G" }]
 publish.include = [{ from = "B.h" }]

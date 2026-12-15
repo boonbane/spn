@@ -156,8 +156,7 @@ sp_str_t si_index_release_to_json(sp_mem_t mem, spn_index_release_t* rel) {
     }));
   }
 
-  si_om_for(rel->options, it) {
-    spn_option_info_t* option = si_om_at(rel->options, it);
+  si_om_for_each(rel->options, option) {
     spn_cg_release_options_entry_t entry = {
       .key = option->name.str,
       .value = {

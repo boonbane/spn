@@ -43,7 +43,7 @@ typedef struct {
 // store paths, while default flips ride the manifest commit hash instead
 static sp_hash_t hash_options(spn_resolved_options_t options) {
   sp_hash_t hash = 0;
-  sp_da_for(options, it) {
+  si_da_for(options, it) {
     spn_resolved_option_t* option = &options[it];
     if (option->is_default) {
       continue;
@@ -64,9 +64,9 @@ static sp_hash_t hash_arg(spn_arg_t arg) {
   return spn_digest_hash_combine(parts, sp_carr_len(parts));
 }
 
-static sp_hash_t hash_strs(sp_da(sp_str_t) strs) {
+static sp_hash_t hash_strs(si_da(sp_str_t) strs) {
   sp_hash_t hash = 0;
-  sp_da_for(strs, it) {
+  si_da_for(strs, it) {
     sp_hash_t parts [] = { hash, spn_digest_hash_str(strs[it]) };
     hash = spn_digest_hash_combine(parts, sp_carr_len(parts));
   }
@@ -99,8 +99,7 @@ static sp_hash_t hash_platform(const si_pkg_info_t* manifest, const spn_profile_
       hash = hash_push(hash, spn_digest_hash(&manifest->macos.min_os, sizeof(manifest->macos.min_os)));
       hash = hash_frameworks(hash, manifest->requires);
       hash = hash_frameworks(hash, manifest->publish.requires);
-      si_om_for(manifest->targets, it) {
-        si_target_info_t* target = si_om_at(manifest->targets, it);
+      si_om_for_each(manifest->targets, target) {
         hash = hash_push(hash, spn_digest_hash_str(target->name.str));
         hash = hash_push(hash, (sp_hash_t)target->kind);
         hash = hash_push(hash, spn_digest_hash(&target->macos.min_os, sizeof(target->macos.min_os)));
@@ -109,8 +108,7 @@ static sp_hash_t hash_platform(const si_pkg_info_t* manifest, const spn_profile_
       break;
     }
     case SPN_OS_WINDOWS: {
-      si_om_for(manifest->targets, it) {
-        si_target_info_t* target = si_om_at(manifest->targets, it);
+      si_om_for_each(manifest->targets, target) {
         if (target->windows.subsystem == SPN_WIN_SUBSYSTEM_NONE) continue;
         hash = hash_push(hash, spn_digest_hash_str(target->name.str));
         hash = hash_push(hash, (sp_hash_t)target->kind);
@@ -163,10 +161,10 @@ sp_hash_t spn_unit_fingerprint(spn_units_t* u, spn_build_unit_t* build, const sp
   if (resolved->origin.source.kind == SPN_PKG_ROOT_GIT) {
     fingerprint.patches = resolved->origin.source.git.patches.hash;
   }
-  if (!sp_da_empty(resolved->edges)) {
+  if (!si_da_empty(resolved->edges)) {
     sp_mem_arena_marker_t scratch = sp_mem_begin_scratch();
     si_da(fingerprint_edge_t) edges = sp_zero;
-    sp_da_for(resolved->edges, it) {
+    si_da_for(resolved->edges, it) {
       const spn_resolved_pkg_t* dep = sp_ht_getp(u->resolve, resolved->edges[it].id);
       sp_assert(dep);
       si_da_push(scratch.mem, edges, ((fingerprint_edge_t) {

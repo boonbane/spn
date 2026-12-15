@@ -94,7 +94,7 @@ static const command_test_t commands [] = {
     .name = "tool_without_sources",
     .project = "test/integration/fixtures/path/sourceless",
     .args = { "path", "--tool", "T" },
-    .expect = { .rc = 1, .err = SPN_ERR_TOOL_MISSING },
+    .expect = { .rc = 1, .err = SPN_ERR_TARGET_NO_SOURCES },
   },
 };
 

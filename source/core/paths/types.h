@@ -22,7 +22,6 @@ typedef struct {
   sp_str_t dirs [SPN_PATH_ROOT_COUNT];
   sp_sys_dir_t handles [SPN_PATH_ROOT_COUNT];
   spn_path_root_set_t opened;
-  sp_da(spn_path_t) pinned;
 } spn_path_roots_t;
 
 typedef struct {
@@ -36,15 +35,24 @@ typedef struct {
   spn_path_t work;
 } spn_tree_roots_t;
 
+typedef enum {
+  SPN_PATH_BASE_TREE,
+  SPN_PATH_BASE_NODE,
+} spn_path_base_kind_t;
+
 typedef struct {
-  spn_tree_t tree;
-  sp_str_t sub;
-} spn_tree_rel_t;
+  spn_path_base_kind_t kind;
+  union {
+    spn_tree_t tree;
+    sp_str_t node;
+  };
+} spn_path_base_t;
 
 typedef struct {
   sp_str_t prefix;
   spn_path_t path;
   sp_str_t suffix;
+  sp_fs_path_kind_t kind;
 } spn_arg_t;
 
 #define SPN_DIR_LIST_MAX 16

@@ -1,11 +1,14 @@
 #include <stdio.h>
 
-extern int fibonacci [16];
+#include "color.h"
+#include "shape.h"
 
 int main(void) {
-  for (int i = 0; i < 16; i++) {
-    printf("%d ", fibonacci[i]);
+  for (color_t color = 0; color < COLOR_COUNT; color++) {
+    printf("%s\n", color_str(color));
   }
-  printf("\n");
+  for (shape_t shape = 0; shape < SHAPE_COUNT; shape++) {
+    printf("%s\n", shape_str(shape));
+  }
   return 0;
 }

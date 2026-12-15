@@ -37,7 +37,7 @@ static spn_err_t write_exports(sp_mem_t mem, const si_dag_ctx_t* c, si_exports_t
   spn_cc_archive_files_t files = { .cwd = c->scratch, .output = archive };
   switch (exports->objects.kind) {
     case SPN_DAG_BUILD_OBJECTS_DIRECT: {
-      files.objects = si_dag_build_paths(mem, c, exports->objects.ids);
+      files.objects = si_dag_build_object_paths(mem, c, exports->objects.ids, exports->objects.expansion);
       break;
     }
     case SPN_DAG_BUILD_OBJECTS_RSP: {
@@ -46,6 +46,11 @@ static spn_err_t write_exports(sp_mem_t mem, const si_dag_ctx_t* c, si_exports_t
     }
   }
   spn_invocation_t invocation = spn_cc_render_archive_command(mem, exports->archive, &files);
+
+  spn_event_buffer_push(spn.events, (spn_event_t) {
+    .kind = SPN_EVENT_LINK_START,
+    .link_start = { .subject = exports->subject },
+  });
 
   spn_invocation_result_t run = spn_invocation_run(roots, c->children, &invocation);
   if (run.result.status.exit_code) {
@@ -128,8 +133,9 @@ static spn_err_t write_exports(sp_mem_t mem, const si_dag_ctx_t* c, si_exports_t
 }
 
 spn_err_t si_on_write_exports(const si_dag_ctx_t* c, void* user_data) {
+  si_exports_t* exports = (si_exports_t*)user_data;
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
-  spn_err_t err = write_exports(s.mem, c, (si_exports_t*)user_data);
+  spn_err_t err = write_exports(s.mem, c, exports);
   sp_mem_end_scratch(s);
   return err;
 }

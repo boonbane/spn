@@ -55,20 +55,18 @@ sp_test_each(wasm_script, lifecycle, test_t, tests, .setup = spn_test_ctx_setup)
   sp_mem_t mem = sp_test_arena(t);
   spn_path_t sandbox = spn_path_make(&spn.roots, test_dir_str(t));
   spn_path_t source = spn_path_join(mem, sandbox, sp_str_lit("source"));
+  spn_path_t work = spn_path_join(mem, sandbox, sp_str_lit("work"));
   si_pkg_info_t manifest = test_manifest_make(sp_str_lit("A"));
   spn_units_t units = { .ctx = &spn };
   spn_pkg_unit_t unit = {
     .units = &units,
     .pkg = { .manifest = &manifest },
-    .paths = {
-      .roots = { .recipe = source, .source = source },
-      .work = spn_path_join(mem, sandbox, sp_str_lit("work")),
-    },
+    .paths.roots = { .recipe = source, .source = source },
   };
   sp_fs_create_dir_at(spn_path_at(&spn.roots, source));
-  sp_fs_create_dir_at(spn_path_at(&spn.roots, unit.paths.work));
+  sp_fs_create_dir_at(spn_path_at(&spn.roots, work));
   if (it->file) {
-    sp_fs_write_at(spn_path_at(&spn.roots, spn_path_join(mem, unit.paths.work, sp_cstr_as_str(it->file))), sp_str_lit("A"), SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms);
+    sp_fs_write_at(spn_path_at(&spn.roots, spn_path_join(mem, work, sp_cstr_as_str(it->file))), sp_str_lit("A"), SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms);
   }
 
   spn_path_t module = spn_path_join(mem, sandbox, sp_str_lit("M.wasm"));
@@ -94,7 +92,8 @@ sp_test_each(wasm_script, lifecycle, test_t, tests, .setup = spn_test_ctx_setup)
   spn_dag_obs_set_t obs = { .table = &table };
 
   spn_wasm_script_t script = sp_zero;
-  spn_err_t opened = spn_wasm_script_open(&unit, module, &obs, &script);
+  spn_user_node_t node = { .unit = &unit, .tag = sp_str_lit("N") };
+  spn_err_t opened = si_wasm_script_open(&node, module, work, &obs, &script);
   sp_expect_eq(t, it->expect.open, opened);
   if (opened) {
     return SP_OK;
@@ -105,7 +104,7 @@ sp_test_each(wasm_script, lifecycle, test_t, tests, .setup = spn_test_ctx_setup)
   sp_expect_eq(t, it->expect.call, spn_wasm_script_call(&script, fn, SP_NULLPTR, 0));
   spn_wasm_script_close(&script);
 
-  sp_expect_eq(t, it->expect.obs ? 1u : 0u, (u32)sp_da_size(obs.rows));
+  sp_expect_eq(t, it->expect.obs ? 1u : 0u, (u32)si_da_size(obs.rows));
   if (it->expect.obs) {
     spn_path_t expected = spn_path_join(mem, sandbox, sp_cstr_as_str(it->expect.obs));
     sp_expect(t, spn_path_equal(obs.rows[0].path, expected));

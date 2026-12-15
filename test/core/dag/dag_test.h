@@ -24,7 +24,6 @@ typedef struct {
   const c8* sub;
   const c8* storage;
   spn_dag_store_kind_t store;
-  const c8* pinned;
 } dag_test_env_config_t;
 
 typedef struct {
@@ -58,5 +57,5 @@ u32              dag_test_hashed(dag_test_env_t* env);
 spn_dag_digest_t dag_test_digest(const c8* data);
 u32              dag_test_obs_build(const dag_test_obs_t* specs, u32 cap, spn_dag_obs_t* out, spn_dag_digest_t* digests);
 spn_err_t        dag_test_exec_noop(const si_dag_ctx_t* c, void* user_data);
-spn_err_t        dag_test_exec_stamp(const si_dag_ctx_t* c, void* user_data);
+spn_err_t        dag_test_exec_stamp(const si_dag_ctx_t* c, dag_test_env_t* env, spn_dag_artifact_id_t output);
 sp_err_t         dag_test_expect_file(sp_test_t* t, sp_mem_t mem, sp_path_t path, const c8* expected);

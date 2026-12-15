@@ -13,4 +13,4 @@ name = "T"
 source = ["main.c"]
 
 [stage]
-copy = [{ from = "G", to = "gen" }]
+copy = [{ node = "gen", from = "G", to = "gen" }]

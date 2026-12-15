@@ -1,0 +1,14 @@
+[package]
+name = "A"
+version = "1.0.0"
+include = [{ path = "I", node = "N" }]
+
+[package.publish]
+include = [{ from = "H.h", node = "N" }]
+share = [{ from = "S/*", node = "M" }]
+
+[[bin]]
+name = "B"
+source = [{ path = "C.c", node = "N" }, { path = "G/*.c", node = "N" }]
+include = [{ path = "I", node = "N" }, { path = ".", node = "M" }]
+embed = [{ path = "E.txt", node = "N" }, { path = "D", dir = true, node = "M" }]

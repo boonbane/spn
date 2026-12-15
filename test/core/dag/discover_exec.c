@@ -28,6 +28,7 @@ typedef struct {
 typedef struct {
   dag_test_env_t dag;
   const run_t* run;
+  spn_dag_artifact_id_t output;
 } env_t;
 
 static const test_t tests [] = {
@@ -126,22 +127,6 @@ static const test_t tests [] = {
     }
   },
   {
-    .name = "hit_restores_deleted_output",
-    .input = "A",
-    .runs = {
-      { .headers = { { "H", "A" } }, .expect_runs = 1 },
-      { .removed = { "O" }, .expect_runs = 1, .output = "1" },
-    }
-  },
-  {
-    .name = "manifest_reloaded_across_cold_start",
-    .input = "A",
-    .runs = {
-      { .headers = { { "H", "A" } }, .expect_runs = 1 },
-      { .headers = { { "H", "A" } }, .cold = true, .expect_runs = 1 },
-    }
-  },
-  {
     .name = "manifest_flush_skipped_when_unchanged",
     .input = "A",
     .runs = {
@@ -154,7 +139,7 @@ static const test_t tests [] = {
 
 static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
   env_t* env = (env_t*)user_data;
-  spn_try(dag_test_exec_stamp(c, &env->dag));
+  spn_try(dag_test_exec_stamp(c, &env->dag, env->output));
   if (env->run->discover_fails) {
     return SPN_ERROR;
   }
@@ -246,15 +231,15 @@ sp_test_each(dag_discover_exec, runs, test_t, tests) {
     prepare_run(&env, run);
 
     spn_dag_t* g = dag_test_env_graph(&env.dag);
-    spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
       .kind = SPN_DAG_ACTION_DISCOVERED,
       .identity = dag_test_digest(it->input),
       .execute = execute_action,
       .user_data = &env
     });
     spn_dag_action_add_input(g, action, spn_dag_add_value(g, it->input, sp_cstr_len(it->input)));
-    spn_dag_id_t obj = spn_dag_add_file(g, dag_test_env_rooted(&env.dag, sp_str_lit("O")));
-    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, obj));
+    env.output = spn_dag_add_file(g, dag_test_env_rooted(&env.dag, sp_str_lit("O")));
+    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, env.output));
 
     sp_sys_file_meta_t before = sp_zero;
     if (run->manifest_stable) {

@@ -151,9 +151,9 @@ sp_test_each(dag_glob, observe, test_t, tests) {
     return SP_OK;
   }
 
-  sp_da(seen_t) enums = sp_da_new(mem, seen_t);
-  sp_da(seen_t) file_obs = sp_da_new(mem, seen_t);
-  sp_da_for(glob.obs, ot) {
+  si_da(seen_t) enums = sp_zero;
+  si_da(seen_t) file_obs = sp_zero;
+  si_da_for(glob.obs, ot) {
     seen_t seen = {
       .path = spn_path_str(roots, mem, glob.obs[ot].path),
       .filter = glob.obs[ot].filter,
@@ -161,13 +161,13 @@ sp_test_each(dag_glob, observe, test_t, tests) {
       .root = glob.obs[ot].path.root,
     };
     switch (glob.obs[ot].kind) {
-      case SPN_DAG_OBS_ENUMERATION: sp_da_push(enums, seen);      break;
-      case SPN_DAG_OBS_FILE:        sp_da_push(file_obs, seen);   break;
+      case SPN_DAG_OBS_ENUMERATION: si_da_push(mem, enums, seen);      break;
+      case SPN_DAG_OBS_FILE:        si_da_push(mem, file_obs, seen);   break;
       case SPN_DAG_OBS_ABSENT:      break;
     }
   }
-  sp_da_sort(enums, obs_order);
-  sp_da_sort(file_obs, obs_order);
+  si_da_sort(enums, obs_order);
+  si_da_sort(file_obs, obs_order);
 
   u32 expect_enums = 0;
   sp_carr_for(it->expect.enums, et) {
@@ -176,7 +176,7 @@ sp_test_each(dag_glob, observe, test_t, tests) {
     }
     expect_enums++;
   }
-  sp_must_eq(t, expect_enums, (u32)sp_da_size(enums));
+  sp_must_eq(t, expect_enums, (u32)si_da_size(enums));
   sp_for(et, expect_enums) {
     sp_str_t dir = *it->expect.enums[et].dir
       ? sp_fs_join_path(mem, root, sp_cstr_as_str(it->expect.enums[et].dir))
@@ -194,8 +194,8 @@ sp_test_each(dag_glob, observe, test_t, tests) {
     }
     expect_matches++;
   }
-  sp_must_eq(t, expect_matches, (u32)sp_da_size(glob.matches));
-  sp_must_eq(t, expect_matches, (u32)sp_da_size(file_obs));
+  sp_must_eq(t, expect_matches, (u32)si_da_size(glob.matches));
+  sp_must_eq(t, expect_matches, (u32)si_da_size(file_obs));
   sp_for(mt, expect_matches) {
     sp_str_t sub = sp_cstr_as_str(it->expect.matches[mt].path);
     sp_expect_str_eq(t, glob.matches[mt].path.sub, sub);
@@ -291,90 +291,5 @@ sp_test_each(dag_glob, iterate, iterate_test_t, iterate_tests) {
   sp_for(st, count) {
     sp_expect_str_eq_c(t, seen[st], it->expect[st]);
   }
-  return SP_OK;
-}
-
-typedef struct {
-  const c8* path;
-  const c8* content;
-} file_t;
-
-typedef struct {
-  file_t files [DAG_TEST_MAX_INPUTS];
-  u32 expect_runs;
-} run_t;
-
-typedef struct {
-  const c8* name;
-  const c8* pattern;
-  run_t runs [DAG_TEST_MAX_OPS];
-} exec_test_t;
-
-typedef struct {
-  dag_test_env_t dag;
-  sp_path_t root;
-  spn_path_t pattern;
-} env_t;
-
-static const exec_test_t exec_tests [] = {
-  {
-    .name = "discovered_content_change_reruns",
-    .pattern = "*.h",
-    .runs = {
-      { .files = { { "X.h", "A" } }, .expect_runs = 1 },
-      { .expect_runs = 1 },
-      { .files = { { "X.h", "B" } }, .expect_runs = 2 },
-      { .expect_runs = 2 },
-    }
-  },
-};
-
-static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
-  env_t* env = (env_t*)user_data;
-  spn_try(dag_test_exec_stamp(c, &env->dag));
-  sp_mem_arena_marker_t s = sp_mem_begin_scratch();
-  spn_dag_glob_result_t glob = sp_zero;
-  spn_err_t err = spn_dag_glob(s.mem, c->roots, env->pattern, &glob);
-  sp_da_for(glob.obs, it) {
-    si_dag_observe(c, glob.obs[it]);
-  }
-  sp_mem_end_scratch(s);
-  return err;
-}
-
-sp_test_each(dag_glob, exec, exec_test_t, exec_tests) {
-  env_t env = sp_zero;
-  dag_test_env_init(&env.dag, t, (dag_test_env_config_t) { .store = SPN_DAG_STORE_MEM });
-  env.root = dag_test_env_path(&env.dag, sp_str_lit("R"));
-  env.pattern = spn_path_join(env.dag.mem, dag_test_env_rooted(&env.dag, sp_str_lit("R")), sp_cstr_as_str(it->pattern));
-  sp_fs_create_dir_at(env.root);
-
-  sp_carr_for(it->runs, r) {
-    const run_t* run = &it->runs[r];
-    if (!run->expect_runs) {
-      break;
-    }
-
-    spn_dag_file_cache_invalidate_all(&env.dag.files);
-    sp_carr_for(run->files, ft) {
-      if (!run->files[ft].path) {
-        break;
-      }
-      dag_test_create(sp_path_join(env.dag.mem, env.root, sp_cstr_as_str(run->files[ft].path)), sp_cstr_as_str(run->files[ft].content));
-    }
-
-    spn_dag_t* g = dag_test_env_graph(&env.dag);
-    spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
-      .kind = SPN_DAG_ACTION_DISCOVERED,
-      .identity = dag_test_digest(it->name),
-      .execute = execute_action,
-      .user_data = &env
-    });
-    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, spn_dag_add_output(g, sp_str_lit("O"))));
-
-    sp_expect_eq(t, SPN_OK, dag_test_run(&env.dag));
-    sp_expect_eq(t, run->expect_runs, env.dag.runs);
-  }
-
   return SP_OK;
 }

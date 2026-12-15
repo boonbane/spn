@@ -6,11 +6,11 @@
 #include "paths/paths.h"
 #include "toolchain/search.h"
 
-sp_da(sp_str_t) spn_invocation_args(const spn_path_roots_t* roots, sp_mem_t mem, const spn_invocation_t* invocation) {
-  sp_da(sp_str_t) args = sp_da_new(mem, sp_str_t);
-  sp_da_reserve(args, sp_da_size(invocation->args));
-  sp_da_for(invocation->args, it) {
-    sp_da_push(args, spn_arg_str(roots, mem, invocation->args[it]));
+si_da(sp_str_t) spn_invocation_args(const spn_path_roots_t* roots, sp_mem_t mem, const spn_invocation_t* invocation) {
+  si_da(sp_str_t) args = sp_zero;
+  si_da_reserve(mem, args, si_da_size(invocation->args));
+  si_da_for(invocation->args, it) {
+    si_da_push(mem, args, spn_arg_str(roots, mem, invocation->args[it]));
   }
   return args;
 }
@@ -34,28 +34,28 @@ static env_key_t env_key(spn_env_key_t key) {
 sp_env_var_t spn_invocation_env_var(const spn_path_roots_t* roots, sp_mem_t mem, spn_invocation_env_t env) {
   sp_mem_arena_marker_t scratch = sp_mem_begin_scratch_for(mem);
   env_key_t key = env_key(env.key);
-  sp_da(sp_str_t) values = sp_da_new(scratch.mem, sp_str_t);
-  sp_da_for(env.values, it) {
-    sp_da_push(values, spn_arg_str(roots, scratch.mem, env.values[it]));
+  si_da(sp_str_t) values = sp_zero;
+  si_da_for(env.values, it) {
+    si_da_push(scratch.mem, values, spn_arg_str(roots, scratch.mem, env.values[it]));
   }
-  sp_str_t value = sp_str_join_n(mem, values, sp_da_size(values), key.separator);
+  sp_str_t value = sp_str_join_n(mem, values, si_da_size(values), key.separator);
   sp_mem_end_scratch(scratch);
   return (sp_env_var_t) { .key = key.name, .value = value };
 }
 
 sp_str_t spn_invocation_to_str(const spn_path_roots_t* roots, sp_mem_t mem, const spn_invocation_t* invocation) {
   sp_mem_arena_marker_t scratch = sp_mem_begin_scratch_for(mem);
-  sp_da(sp_str_t) parts = sp_da_new(scratch.mem, sp_str_t);
-  sp_da_for(invocation->env, it) {
+  si_da(sp_str_t) parts = sp_zero;
+  si_da_for(invocation->env, it) {
     sp_env_var_t var = spn_invocation_env_var(roots, scratch.mem, invocation->env[it]);
-    sp_da_push(parts, sp_fmt(scratch.mem, "{}={}", sp_fmt_str(var.key), sp_fmt_str(var.value)).value);
+    si_da_push(scratch.mem, parts, sp_fmt(scratch.mem, "{}={}", sp_fmt_str(var.key), sp_fmt_str(var.value)).value);
   }
-  sp_da_push(parts, spn_arg_str(roots, scratch.mem, invocation->program));
-  sp_da_for(invocation->args, it) {
-    sp_da_push(parts, spn_arg_str(roots, scratch.mem, invocation->args[it]));
+  si_da_push(scratch.mem, parts, spn_arg_str(roots, scratch.mem, invocation->program));
+  si_da_for(invocation->args, it) {
+    si_da_push(scratch.mem, parts, spn_arg_str(roots, scratch.mem, invocation->args[it]));
   }
 
-  sp_str_t command = sp_str_join_n(mem, parts, sp_da_size(parts), sp_str_lit(" "));
+  sp_str_t command = sp_str_join_n(mem, parts, si_da_size(parts), sp_str_lit(" "));
   sp_mem_end_scratch(scratch);
   return command;
 }
@@ -99,9 +99,15 @@ static void ps_env_push(sp_ps_config_t* ps, sp_env_var_t var) {
 static sp_ps_config_t invocation_ps(const spn_path_roots_t* roots, const spn_invocation_t* invocation, sp_mem_t mem) {
   static const c8* temps [] = { "TMPDIR", "TEMP", "TMP" };
 
+  sp_da(sp_str_t) args = sp_da_new(mem, sp_str_t);
+  sp_da_reserve(args, si_da_size(invocation->args));
+  si_da_for(invocation->args, it) {
+    sp_da_push(args, spn_arg_str(roots, mem, invocation->args[it]));
+  }
+
   sp_ps_config_t ps = {
     .command = spn_arg_str(roots, mem, invocation->program),
-    .dyn_args = spn_invocation_args(roots, mem, invocation),
+    .dyn_args = args,
     .cwd = spn_path_str(roots, mem, invocation->cwd),
     .env = { .mode = SP_PS_ENV_CLEAN },
     .io = {
@@ -117,7 +123,7 @@ static sp_ps_config_t invocation_ps(const spn_path_roots_t* roots, const spn_inv
   if (!sp_str_empty(system)) {
     ps_env_push(&ps, (sp_env_var_t) { .key = sp_str_lit("SystemRoot"), .value = system });
   }
-  sp_da_for(invocation->env, it) {
+  si_da_for(invocation->env, it) {
     ps_env_push(&ps, spn_invocation_env_var(roots, mem, invocation->env[it]));
   }
   ps_env_push(&ps, (sp_env_var_t) {

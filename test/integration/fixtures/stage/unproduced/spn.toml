@@ -2,9 +2,15 @@
 name = "U"
 version = "0.0.1"
 
+[package.configure]
+source = ["tools/configure.c"]
+
+[package.build]
+source = ["tools/build.c"]
+
 [[bin]]
 name = "U"
 source = ["main.c"]
 
 [stage]
-copy = [{ from = "G.txt", to = "gen/G.txt" }]
+copy = [{ node = "G", from = "G.txt", to = "G.txt" }]

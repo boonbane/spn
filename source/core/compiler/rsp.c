@@ -87,9 +87,9 @@ spn_rsp_style_t spn_rsp_style(spn_cc_driver_t driver) {
   sp_unreachable_return(SPN_RSP_STYLE_WINDOWS);
 }
 
-void spn_rsp_render(sp_io_writer_t* io, const spn_path_roots_t* roots, spn_rsp_style_t style, sp_da(spn_arg_t) args) {
+void spn_rsp_render(sp_io_writer_t* io, const spn_path_roots_t* roots, spn_rsp_style_t style, si_da(spn_arg_t) args) {
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
-  sp_da_for(args, it) {
+  si_da_for(args, it) {
     write_arg(io, style, spn_arg_str(roots, s.mem, args[it]));
     sp_io_write_new_line(io);
   }

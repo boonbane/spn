@@ -813,6 +813,10 @@ static sp_err_t apply_rebuild_change(sp_test_t* t, fixture_t* fixture, rebuild_c
 }
 
 sp_err_t run_rebuild_test(sp_test_t* t, rebuild_test_t test) {
+  if (test.skip) {
+    return sp_test_skip(t, "{}", sp_fmt_cstr(test.skip));
+  }
+
   fixture_t fixture = sp_zero;
   sp_try(begin_test(t, &fixture, test.when));
   fixture.toolchain = test.toolchain;

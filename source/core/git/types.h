@@ -2,7 +2,7 @@
 #define SPN_GIT_TYPES_H
 
 #include "sp.h"
-#include "sp_om/sp_om.h"
+#include "ordered_map.h"
 
 #include "array/array.h"
 #include "external/git.h"
@@ -58,7 +58,7 @@ typedef struct {
   } db;
   struct {
     spn_path_t dir;
-    sp_str_om(spn_git_checkout_t*) entries;
+    si_str_om(spn_git_checkout_t*) entries;
   } checkouts;
 } spn_git_cache_t;
 

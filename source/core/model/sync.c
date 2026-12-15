@@ -669,7 +669,7 @@ spn_err_t si_resolve_and_sync_pins(spn_op_t* op, const spn_lock_t* held, const s
   }
 
   si_da(si_index_place_t) placed = sp_zero;
-  sp_da_for(ctx->indexes, it) {
+  si_da_for(ctx->indexes, it) {
     const spn_index_info_t* index = &ctx->indexes[it];
     si_da_push(session->mem, placed, sp_zero_s(si_index_place_t));
     if (index->protocol != SPN_INDEX_PROTOCOL_GIT || !sp_str_empty(index->git.rev)) {

@@ -15,7 +15,7 @@ s32 gen_p(spn_t* spn) {
 
 SPN_EXPORT
 s32 check_p(spn_t* spn) {
-  FILE* file = fopen("/work/P.txt", "r");
+  FILE* file = fopen("/link/P/P.txt", "r");
   if (!file) {
     return 1;
   }
@@ -29,11 +29,11 @@ s32 check_p(spn_t* spn) {
   return 0;
 }
 
-// The link makes S's output the input of G; if the link did nothing, G would
-// run alongside P and find no S.txt
+// The link orders G after S and mounts S's directory; if the link did nothing,
+// G would find no S.txt
 SPN_EXPORT
 s32 gen_g(spn_t* spn) {
-  FILE* witness = fopen("/work/S.txt", "r");
+  FILE* witness = fopen("/link/S/S.txt", "r");
   if (!witness) {
     return 1;
   }

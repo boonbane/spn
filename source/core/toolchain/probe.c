@@ -37,7 +37,6 @@ void spn_probe_cache_load(spn_probe_cache_t* cache, const spn_path_roots_t* root
   cache->mem = mem;
   cache->roots = roots;
   cache->file = spn_path_copy(mem, file);
-  sp_str_om_init(cache->entries);
 
   sp_mem_arena_marker_t scratch = sp_mem_begin_scratch();
   sp_str_t contents = sp_zero;
@@ -66,7 +65,7 @@ void spn_probe_cache_load(spn_probe_cache_t* cache, const spn_path_roots_t* root
       continue;
     }
     entry.path = sp_str_copy(cache->mem, line);
-    sp_str_om_insert(cache->entries, entry.path, entry);
+    si_str_om_insert(cache->mem, cache->entries, entry.path, entry);
   }
   sp_mem_end_scratch(scratch);
 }
@@ -74,8 +73,7 @@ void spn_probe_cache_load(spn_probe_cache_t* cache, const spn_path_roots_t* root
 spn_err_t spn_probe_cache_flush(spn_probe_cache_t* cache) {
   sp_mem_arena_marker_t scratch = sp_mem_begin_scratch();
   sp_str_t contents = sp_str_lit(SPN_PROBE_CACHE_HEADER "\n");
-  sp_om_for(cache->entries, it) {
-    spn_probe_entry_t* entry = sp_om_at(cache->entries, it);
+  si_om_for_each(cache->entries, entry) {
     contents = sp_fmt(scratch.mem, "{}{} {} {} {} {}\n",
       sp_fmt_str(contents),
       sp_fmt_uint(entry->size),
@@ -96,7 +94,7 @@ SP_PRIVATE spn_err_t probe_hash(spn_probe_cache_t* cache, sp_str_t path, sp_hash
     return SPN_ERROR;
   }
 
-  spn_probe_entry_t** cached = sp_str_om_getp(cache->entries, path);
+  spn_probe_entry_t** cached = si_str_om_getp(cache->entries, path);
   if (cached
       && (*cached)->size == (u64)meta.size
       && (*cached)->mtime.s == (u64)meta.mtime.tv_sec
@@ -124,7 +122,7 @@ SP_PRIVATE spn_err_t probe_hash(spn_probe_cache_t* cache, sp_str_t path, sp_hash
     **cached = entry;
   } else {
     entry.path = sp_str_copy(cache->mem, path);
-    sp_str_om_insert(cache->entries, entry.path, entry);
+    si_str_om_insert(cache->mem, cache->entries, entry.path, entry);
   }
 
   *hash = computed;

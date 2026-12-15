@@ -11,7 +11,6 @@
 #include "external/http.h"
 #include "external/net.h"
 #include "paths/types.h"
-#include "sp_om/sp_om.h"
 #include "intern/types.h"
 #include "ordered_map.h"
 
@@ -167,7 +166,7 @@ typedef struct {
 
 typedef struct {
   spn_arg_t program;
-  sp_da(sp_str_t) args;
+  si_da(sp_str_t) args;
 } spn_toolchain_launcher_t;
 
 typedef struct {
@@ -184,8 +183,8 @@ typedef struct {
 
 typedef struct {
   bool declared;
-  sp_da(sp_str_t) flags;
-  sp_da(sp_str_t) link_flags;
+  si_da(sp_str_t) flags;
+  si_da(sp_str_t) link_flags;
 } spn_toolchain_exceptions_t;
 
 #define si_runtime_bit(runtime) (1u << (runtime))
@@ -196,13 +195,13 @@ typedef u32 spn_runtime_set_t;
 
 typedef struct {
   spn_runtime_set_t supported;
-  sp_da(spn_arg_t) c;
-  sp_da(spn_arg_t) cxx;
+  si_da(spn_arg_t) c;
+  si_da(spn_arg_t) cxx;
 } spn_toolchain_runtime_t;
 
 typedef struct {
   spn_sanitizer_set_t supported;
-  sp_da(spn_arg_t) files [si_sanitizer_count];
+  si_da(spn_arg_t) files [si_sanitizer_count];
 } spn_toolchain_sanitizers_t;
 
 typedef struct {
@@ -270,13 +269,13 @@ typedef struct {
   spn_toolchain_launcher_t cxx;
   spn_toolchain_launcher_t archiver;
   bool lld;
-  sp_da(sp_str_t) link_args;
+  si_da(sp_str_t) link_args;
   spn_toolchain_source_t source;
   union {
     spn_toolchain_detect_t detect;
-    sp_da(spn_toolchain_host_t) hosts;
+    si_da(spn_toolchain_host_t) hosts;
   };
-  sp_da(spn_toolchain_target_t) targets;
+  si_da(spn_toolchain_target_t) targets;
   bool host_row;
 } spn_toolchain_decl_t;
 
@@ -291,9 +290,9 @@ typedef struct {
   spn_toolchain_launcher_t cxx;
   spn_toolchain_launcher_t archiver;
   bool lld;
-  sp_da(sp_str_t) link_args;
-  sp_da(spn_toolchain_row_t) rows;
-  sp_da(spn_triple_t) unserved;
+  si_da(sp_str_t) link_args;
+  si_da(spn_toolchain_row_t) rows;
+  si_da(spn_triple_t) unserved;
   spn_toolchain_support_t support;
 } spn_toolchain_info_t;
 
@@ -368,7 +367,7 @@ typedef struct {
   sp_mem_t mem;
   const spn_path_roots_t* roots;
   spn_path_t file;
-  sp_str_om(spn_probe_entry_t) entries;
+  si_str_om(spn_probe_entry_t) entries;
 } spn_probe_cache_t;
 
 struct spn_toolchain_store {

@@ -23,6 +23,7 @@ typedef struct {
 typedef struct {
   dag_test_env_t dag;
   output_t output;
+  spn_dag_artifact_id_t artifact;
 } env_t;
 
 static const test_t tests [] = {
@@ -35,7 +36,7 @@ static const test_t tests [] = {
 static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
   env_t* env = (env_t*)user_data;
   env->dag.runs++;
-  sp_path_t output = dag_test_at(&env->dag, si_dag_resolve_output(c, c->produces[0]));
+  sp_path_t output = dag_test_at(&env->dag, si_dag_resolve_output(c, env->artifact));
   if (env->output == OUTPUT_TREE) {
     output = sp_path_join(env->dag.mem, output, sp_str_lit("A"));
   }
@@ -45,18 +46,17 @@ static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
 static sp_err_t run_once(sp_test_t* t, env_t* env) {
   dag_test_env_cold(&env->dag);
   spn_dag_t* g = dag_test_env_graph(&env->dag);
-  spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+  spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
     .identity = dag_test_digest("I"),
     .execute = execute_action,
     .user_data = env,
   });
-  spn_dag_id_t output = sp_zero;
   switch (env->output) {
-    case OUTPUT_PATHLESS: output = spn_dag_add_output(g, sp_str_lit("O")); break;
-    case OUTPUT_DECLARED: output = spn_dag_add_file(g, dag_test_env_rooted(&env->dag, sp_str_lit("O"))); break;
-    case OUTPUT_TREE:     output = spn_dag_add_tree(g, dag_test_env_rooted(&env->dag, sp_str_lit("O"))); break;
+    case OUTPUT_PATHLESS: env->artifact = spn_dag_add_output(g, sp_str_lit("O")); break;
+    case OUTPUT_DECLARED: env->artifact = spn_dag_add_file(g, dag_test_env_rooted(&env->dag, sp_str_lit("O"))); break;
+    case OUTPUT_TREE:     env->artifact = spn_dag_add_tree(g, dag_test_env_rooted(&env->dag, sp_str_lit("O"))); break;
   }
-  sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, output));
+  sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, env->artifact));
   sp_must_eq(t, SPN_OK, dag_test_run(&env->dag));
   return SP_OK;
 }

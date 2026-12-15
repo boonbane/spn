@@ -11,4 +11,4 @@ source = ["tools/build.c"]
 [[bin]]
 name = "A"
 source = ["main.c"]
-embed = [{ path = "G", dir = true, tree = "work" }]
+embed = [{ path = "G", dir = true, node = "G" }]

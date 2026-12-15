@@ -9,13 +9,13 @@
 #include "triple/triple.h"
 #include "when/when.h"
 
-static sp_da(sp_str_t) strs(sp_mem_t mem, const c8* const* items, u32 max) {
-  sp_da(sp_str_t) list = sp_da_new(mem, sp_str_t);
+static si_da(sp_str_t) strs(sp_mem_t mem, const c8* const* items, u32 max) {
+  si_da(sp_str_t) list = SP_NULLPTR;
   sp_for(it, max) {
     if (!items[it]) {
       break;
     }
-    sp_da_push(list, sp_cstr_as_str(items[it]));
+    si_da_push(mem, list, sp_cstr_as_str(items[it]));
   }
   return list;
 }
@@ -37,7 +37,7 @@ static spn_gated_path_list_t gated_paths(sp_mem_t mem, const c8* const* items, u
     if (!items[it]) {
       break;
     }
-    si_da_push(mem, list, ((spn_gated_path_t) { .path = sp_cstr_as_str(items[it]), .tree = SPN_TREE_SOURCE }));
+    si_da_push(mem, list, ((spn_gated_path_t) { .path = sp_cstr_as_str(items[it]), .base = { .tree = SPN_TREE_SOURCE } }));
   }
   return list;
 }
@@ -59,7 +59,7 @@ static si_da(spn_gated_prebuilt_t) gated_prebuilt(sp_mem_t mem, const graph_preb
     if (!items[it].path && !items[it].stub) {
       break;
     }
-    spn_gated_prebuilt_t prebuilt = { .tree = SPN_TREE_SOURCE };
+    spn_gated_prebuilt_t prebuilt = { .base = { .tree = SPN_TREE_SOURCE } };
     if (items[it].path) {
       prebuilt.path = sp_cstr_as_str(items[it].path);
     }
@@ -84,7 +84,7 @@ static si_da(spn_gated_source_t) gated_sources(sp_mem_t mem, const c8* const* it
     si_da_push(mem, list, ((spn_gated_source_t) {
       .kind = sp_str_contains(path, sp_str_lit("*")) || sp_str_contains(path, sp_str_lit("[")) ? SPN_SOURCE_GLOB : SPN_SOURCE_FILE,
       .path = path,
-      .tree = SPN_TREE_SOURCE,
+      .base = { .tree = SPN_TREE_SOURCE },
     }));
   }
   return list;
@@ -108,7 +108,7 @@ static si_da(spn_gated_embed_t) gated_embeds(sp_mem_t mem, const c8* const* item
     si_da_push(mem, list, ((spn_gated_embed_t) {
       .kind = SPN_EMBED_FILE,
       .path = sp_cstr_as_str(items[it]),
-      .tree = SPN_TREE_SOURCE,
+      .base = { .tree = SPN_TREE_SOURCE },
       .dest = sp_cstr_as_str(items[it]),
     }));
   }
@@ -123,7 +123,7 @@ static si_da(spn_gated_publish_t) gated_publish(sp_mem_t mem, const c8* const* i
     }
     si_da_push(mem, list, ((spn_gated_publish_t) {
       .root = SPN_PUBLISH_ROOT_INCLUDE,
-      .source = { .kind = SPN_SOURCE_FILE, .path = sp_cstr_as_str(items[it]), .tree = SPN_TREE_SOURCE },
+      .source = { .kind = SPN_SOURCE_FILE, .path = sp_cstr_as_str(items[it]), .base = { .tree = SPN_TREE_SOURCE } },
     }));
   }
   return list;
@@ -154,7 +154,6 @@ static void declare_target(sp_mem_t mem, si_pkg_info_t* manifest, const graph_ta
 }
 
 static void declare_options(sp_mem_t mem, si_pkg_info_t* manifest, spn_resolved_pkg_t* resolved, const graph_pkg_t* spec) {
-  sp_da_init(mem, resolved->options.values);
   sp_carr_for(spec->options, it) {
     const graph_option_t* option = &spec->options[it];
     if (!option->name) {
@@ -167,7 +166,7 @@ static void declare_options(sp_mem_t mem, si_pkg_info_t* manifest, spn_resolved_
       .public = option->public,
       .define = option->define ? sp_cstr_as_str(option->define) : sp_str_lit(""),
     }));
-    sp_da_push(resolved->options.values, ((spn_resolved_option_t) {
+    si_da_push(mem, resolved->options.values, ((spn_resolved_option_t) {
       .name = name,
       .value = spn_option_value_bool(option->value),
       .is_default = option->is_default,
@@ -325,13 +324,11 @@ units_t* units_new(sp_test_t* t, const graph_t* g) {
     }
     sp_intern_str_t name = spn_intern_cstr(g->catalog[it].name);
     spn_toolchain_decl_t decl = { .id = name.id, .name = name, .driver = SPN_CC_DRIVER_GCC, .host_row = g->catalog[it].host_row };
-    sp_da_init(mem, decl.targets);
     if (!decl.host_row) {
-      sp_da_push(decl.targets, ((spn_toolchain_target_t) { .triple = profile.target, .exceptions.declared = g->catalog[it].exceptions }));
+      si_da_push(mem, decl.targets, ((spn_toolchain_target_t) { .triple = profile.target, .exceptions.declared = g->catalog[it].exceptions }));
     }
-    sp_da_init(mem, decl.hosts);
     if (g->catalog[it].foreign) {
-      sp_da_push(decl.hosts, ((spn_toolchain_host_t) { .triple = { SPN_ARCH_ARM64, SPN_OS_MACOS } }));
+      si_da_push(mem, decl.hosts, ((spn_toolchain_host_t) { .triple = { SPN_ARCH_ARM64, SPN_OS_MACOS } }));
     }
     spn_toolchain_catalog_add(&u->ctx.catalog, decl);
   }
@@ -347,7 +344,6 @@ units_t* units_new(sp_test_t* t, const graph_t* g) {
     .paths = { .root = spn_path_join(mem, project, sp_str_lit("build/debug")) },
     .define = spn_when_facts_to_defines(mem, spn_profile_facts(&profile)),
   };
-  sp_da_init(mem, program->include);
   spn_build_unit_t* metabuild = sp_alloc_type(mem, spn_build_unit_t);
   *metabuild = (spn_build_unit_t) {
     .id = 2,
@@ -357,7 +353,6 @@ units_t* units_new(sp_test_t* t, const graph_t* g) {
     .paths = { .root = spn_path_join(mem, project, sp_str_lit("build/wasm32-wasi")) },
     .define = spn_when_facts_to_defines(mem, spn_profile_facts(&metaprogram)),
   };
-  sp_da_init(mem, metabuild->include);
   u->session.builds.program = program;
   u->session.builds.metaprogram = metabuild;
   bind_cc(program->toolchain);
@@ -404,12 +399,11 @@ units_t* units_new(sp_test_t* t, const graph_t* g) {
       resolved.profile_dep = entry;
     }
     declare_options(mem, manifest, &resolved, spec);
-    sp_da_init(mem, resolved.edges);
     sp_carr_for(spec->deps, dt) {
       if (!spec->deps[dt].to) {
         break;
       }
-      sp_da_push(resolved.edges, ((spn_resolved_dep_t) {
+      si_da_push(mem, resolved.edges, ((spn_resolved_dep_t) {
         .id = pkg_id(spec->deps[dt].to),
         .kind = spec->deps[dt].kind,
         .public = spec->deps[dt].public,
@@ -431,34 +425,32 @@ si_pkg_info_t* units_manifest(units_t* u, const c8* pkg) {
   return (si_pkg_info_t*)units_resolved(u, pkg)->manifest;
 }
 
-static void add_nodes(units_t* u, spn_pkg_unit_t* unit, const graph_pkg_t* spec) {
-  sp_mem_t mem = u->mem;
+static void add_nodes(spn_pkg_unit_t* unit, const graph_pkg_t* spec) {
   sp_carr_for(spec->nodes, nt) {
     const graph_node_t* node = &spec->nodes[nt];
     if (!node->tag) {
       break;
     }
     spn_user_node_t made = { .unit = unit, .tag = sp_cstr_as_str(node->tag) };
-    sp_carr_for(node->outputs, ot) {
-      if (!node->outputs[ot]) {
+    sp_carr_for(node->links, lt) {
+      if (!node->links[lt]) {
         break;
       }
-      sp_str_t sub = sp_cstr_as_str(node->outputs[ot]);
-      si_da_push(mem, made.outputs, ((spn_user_output_t) {
-        .sub = sub,
-        .kind = SPN_DAG_ARTIFACT_KIND_FILE,
-        .path = spn_path_join(mem, unit->paths.work, sub),
-      }));
+      si_da_for(unit->user_nodes, it) {
+        if (sp_str_equal_cstr(unit->user_nodes[it].tag, node->links[lt])) {
+          si_da_push(unit->units->mem, made.deps, ((spn_node_ref_t) { .pkg = unit, .index = (u32)it }));
+        }
+      }
     }
-    sp_da_push(unit->user_nodes, made);
+    si_da_push(unit->units->mem, unit->user_nodes, made);
   }
 }
 
 spn_err_t units_add_package(units_t* u, const c8* pkg, spn_pkg_unit_t** unit) {
-  bool known = sp_om_has(u->units.packages, ((spn_pkg_unit_id_t) { .pkg = pkg_id(pkg), .build = u->session.builds.program->id }));
+  bool known = si_om_has(u->units.packages, ((spn_pkg_unit_id_t) { .pkg = pkg_id(pkg), .build = u->session.builds.program->id }));
   spn_try(si_add_package_unit(&u->units, u->session.builds.program, units_resolved(u, pkg), unit));
   if (!known) {
-    add_nodes(u, *unit, pkg_spec(u, pkg));
+    add_nodes(*unit, pkg_spec(u, pkg));
   }
   return SPN_OK;
 }
@@ -514,8 +506,7 @@ sp_err_t units_write_files(sp_test_t* t, units_t* u, const c8* const* files, u32
 }
 
 spn_target_unit_t* units_find_target(units_t* u, const c8* name, spn_target_kind_t kind) {
-  sp_om_for(u->units.targets, it) {
-    spn_target_unit_t* unit = sp_om_at(u->units.targets, it);
+  si_om_for_each(u->units.targets, unit) {
     if (unit->target->info->kind == kind && sp_str_equal_cstr(unit->target->info->name.str, name)) {
       return unit;
     }
@@ -523,12 +514,12 @@ spn_target_unit_t* units_find_target(units_t* u, const c8* name, spn_target_kind
   return SP_NULLPTR;
 }
 
-sp_da(spn_event_t) units_errs(units_t* u) {
-  sp_da(spn_event_t) errs = sp_da_new(u->mem, spn_event_t);
-  sp_da(spn_event_t) events = spn_event_buffer_drain(u->mem, u->ctx.events);
-  sp_da_for(events, it) {
+si_da(spn_event_t) units_errs(units_t* u) {
+  si_da(spn_event_t) errs = sp_zero;
+  si_da(spn_event_t) events = spn_event_buffer_drain(u->mem, u->ctx.events);
+  si_da_for(events, it) {
     if (events[it].kind == SPN_EVENT_ERR) {
-      sp_da_push(errs, events[it]);
+      si_da_push(u->mem, errs, events[it]);
     }
   }
   return errs;

@@ -80,9 +80,9 @@ sp_test_each(provision, install, test_t, tests, .setup = spn_test_ctx_setup) {
   sp_expect_eq(t, (u32)it->expect.err, (u32)spn_toolchain_install(&store, &claim, sp_str_lit("A"), artifact.url));
 
   spn_err_union_t failure = sp_zero;
-  sp_da(spn_event_t) errs = spn_test_drain_errs(mem);
-  sp_expect_eq(t, it->expect.err ? 1u : 0u, (u32)sp_da_size(errs));
-  if (!sp_da_empty(errs)) {
+  si_da(spn_event_t) errs = spn_test_drain_errs(mem);
+  sp_expect_eq(t, it->expect.err ? 1u : 0u, (u32)si_da_size(errs));
+  if (!si_da_empty(errs)) {
     failure = errs[0].err;
   }
   sp_expect_eq(t, (u32)it->expect.err, (u32)failure.kind);

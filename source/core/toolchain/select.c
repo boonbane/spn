@@ -30,9 +30,9 @@ static bool usable(const spn_toolchain_info_t* toolchain) {
   return toolchain->support.kind != SPN_TOOLCHAIN_SUPPORT_NONE;
 }
 
-static sp_da(spn_triple_t) triples(sp_mem_t mem, sp_da(spn_toolchain_row_t) rows) {
+static sp_da(spn_triple_t) triples(sp_mem_t mem, si_da(spn_toolchain_row_t) rows) {
   sp_da(spn_triple_t) out = sp_da_new(mem, spn_triple_t);
-  sp_da_for(rows, it) {
+  si_da_for(rows, it) {
     sp_da_push(out, rows[it].triple);
   }
   return out;
@@ -117,8 +117,7 @@ static bool satisfies(const spn_toolchain_catalog_t* catalog, const spn_toolchai
 
 static sp_da(sp_str_t) satisfying(spn_toolchain_catalog_t* catalog, spn_toolchain_query_t query) {
   sp_da(sp_str_t) names = sp_da_new(spn.events->mem, sp_str_t);
-  si_om_for(catalog->entries, it) {
-    spn_toolchain_info_t* entry = si_om_at(catalog->entries, it);
+  si_om_for_each(catalog->entries, entry) {
     reach_t reach = sp_zero;
     if (satisfies(catalog, entry, query, &reach)) {
       sp_da_push(names, entry->name.str);
@@ -129,8 +128,7 @@ static sp_da(sp_str_t) satisfying(spn_toolchain_catalog_t* catalog, spn_toolchai
 
 sp_da(sp_str_t) spn_toolchain_host_candidates(sp_mem_t mem, spn_toolchain_catalog_t* catalog) {
   sp_da(sp_str_t) names = sp_da_new(mem, sp_str_t);
-  si_om_for(catalog->entries, it) {
-    spn_toolchain_info_t* entry = si_om_at(catalog->entries, it);
+  si_om_for_each(catalog->entries, entry) {
     const spn_toolchain_row_t* row = spn_toolchain_row(entry, catalog->host);
     if (usable(entry) && row && row->sdk.bound.kind == SPN_SDK_HOST) {
       sp_da_push(names, entry->name.str);
@@ -141,8 +139,7 @@ sp_da(sp_str_t) spn_toolchain_host_candidates(sp_mem_t mem, spn_toolchain_catalo
 
 sp_da(sp_str_t) spn_toolchain_exceptions_candidates(sp_mem_t mem, spn_toolchain_catalog_t* catalog, spn_triple_t target) {
   sp_da(sp_str_t) names = sp_da_new(mem, sp_str_t);
-  si_om_for(catalog->entries, it) {
-    spn_toolchain_info_t* entry = si_om_at(catalog->entries, it);
+  si_om_for_each(catalog->entries, entry) {
     const spn_toolchain_row_t* row = spn_toolchain_row(entry, target);
     if (usable(entry) && row && row->exceptions.declared) {
       sp_da_push(names, entry->name.str);
@@ -177,8 +174,7 @@ spn_err_t si_toolchain_select(spn_toolchain_catalog_t* catalog, spn_toolchain_qu
   switch (query.toolchain.kind) {
     case SPN_TOOLCHAIN_REF_AUTO: {
       reach_t closest = sp_zero;
-      si_om_for(catalog->entries, it) {
-        spn_toolchain_info_t* entry = si_om_at(catalog->entries, it);
+      si_om_for_each(catalog->entries, entry) {
         reach_t reach = sp_zero;
         if (satisfies(catalog, entry, query, &reach)) {
           *selection = (spn_toolchain_selection_t) { .toolchain = entry, .row = reach.row, .linking = reach.linking };

@@ -8,13 +8,13 @@ spn_path_t test_arg_path(const c8* value) {
   return (spn_path_t) { .sub = sp_cstr_as_str(value) };
 }
 
-sp_da(sp_str_t) test_strs(sp_mem_t mem, const c8* const* values, u32 max) {
-  sp_da(sp_str_t) strs = sp_da_new(mem, sp_str_t);
+si_da(sp_str_t) test_strs(sp_mem_t mem, const c8* const* values, u32 max) {
+  si_da(sp_str_t) strs = sp_zero;
   sp_for(it, max) {
     if (!values[it]) {
       break;
     }
-    sp_da_push(strs, sp_cstr_as_str(values[it]));
+    si_da_push(mem, strs, sp_cstr_as_str(values[it]));
   }
   return strs;
 }
@@ -88,19 +88,19 @@ sp_err_t expect_invocation(sp_test_t* t, const spn_invocation_t* invocation, ren
   sp_mem_t mem = sp_test_arena(t);
   spn_path_roots_t roots = sp_zero;
   sp_expect_str_eq_c(t, spn_arg_str(&roots, mem, invocation->program), expect.command);
-  sp_da(sp_str_t) args = spn_invocation_args(&roots, mem, invocation);
-  sp_must_strs_eq(t, args, sp_da_size(args), expect.args);
-  sp_da(sp_str_t) env = sp_da_new(mem, sp_str_t);
-  sp_da_for(invocation->env, it) {
+  si_da(sp_str_t) args = spn_invocation_args(&roots, mem, invocation);
+  sp_must_strs_eq(t, args, si_da_size(args), expect.args);
+  si_da(sp_str_t) env = sp_zero;
+  si_da_for(invocation->env, it) {
     sp_env_var_t var = spn_invocation_env_var(&roots, mem, invocation->env[it]);
-    sp_da_push(env, sp_fmt(mem, "{}={}", sp_fmt_str(var.key), sp_fmt_str(var.value)).value);
+    si_da_push(mem, env, sp_fmt(mem, "{}={}", sp_fmt_str(var.key), sp_fmt_str(var.value)).value);
   }
-  sp_must_strs_eq(t, env, sp_da_size(env), expect.env);
-  sp_da(sp_str_t) path = sp_da_new(mem, sp_str_t);
+  sp_must_strs_eq(t, env, si_da_size(env), expect.env);
+  si_da(sp_str_t) path = sp_zero;
   sp_for(it, invocation->path.count) {
-    sp_da_push(path, spn_path_str(&roots, mem, invocation->path.items[it]));
+    si_da_push(mem, path, spn_path_str(&roots, mem, invocation->path.items[it]));
   }
-  sp_must_strs_eq(t, path, sp_da_size(path), expect.path);
+  sp_must_strs_eq(t, path, si_da_size(path), expect.path);
   sp_expect_eq(t, invocation->echo.some, expect.echo != SP_NULLPTR);
   sp_expect_str_eq_c(t, invocation->echo.value, expect.echo);
   return SP_OK;

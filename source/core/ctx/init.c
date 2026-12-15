@@ -134,9 +134,9 @@ static spn_err_t extract_runtime(spn_ctx_t* ctx) {
 
 static void load_builtins(spn_ctx_t* ctx) {
   spn_toml_loader_t loader = spn_toml_loader(ctx->mem, ctx->intern, SP_NULLPTR);
-  sp_da(spn_toolchain_decl_t) decls = spn_toolchains_lower(&loader, sp_str((const c8*)toolchains_toml, toolchains_toml_size), SPN_PATH_ROOT_NONE);
+  si_da(spn_toolchain_decl_t) decls = spn_toolchains_lower(&loader, sp_str((const c8*)toolchains_toml, toolchains_toml_size), SPN_PATH_ROOT_NONE);
   sp_assert(sp_da_empty(loader.issues));
-  sp_da_for(decls, it) {
+  si_da_for(decls, it) {
     spn_toolchain_catalog_add(&ctx->catalog, decls[it]);
   }
 }
@@ -206,14 +206,6 @@ spn_ctx_t* spn_ctx_new(spn_wake_fn_t wake, void* wake_data) {
 
   ctx->host = spn_host_detect();
 
-  // @spader This has nothing to do with the context. It's data
-  // that the DAG needs and decides, and pinned is a dumb name. Really,
-  // it just means "does this live in a folder the DAG knows to be
-  // immutable"
-  ctx->roots.pinned = sp_da_new(ctx->heap, spn_path_t);
-  sp_da_push(ctx->roots.pinned, spn_path_from_id(SPN_DIR_ID_CHECKOUTS));
-  sp_da_push(ctx->roots.pinned, spn_path_from_id(SPN_DIR_ID_TOOLCHAIN_STORE));
-
   spn_op_thread_start(ctx);
   return ctx;
 }
@@ -229,7 +221,7 @@ static spn_err_t require_project(spn_ctx_t* ctx) {
 }
 
 spn_err_t spn_ctx_open(spn_ctx_t* ctx, spn_open_request_t request) {
-  sp_assert(!ctx->config.indexes);
+  sp_assert(spn_path_empty(ctx->paths.config));
 
   spn_try(open_roots(ctx, request));
   if (spn_wasm_init()) {
@@ -268,12 +260,12 @@ spn_err_t spn_ctx_open(spn_ctx_t* ctx, spn_open_request_t request) {
   if (!sp_fs_get_path_metadata_at(spn_path_at(&ctx->roots, ctx->paths.config), &meta) && meta.kind != SP_FS_KIND_UNKNOWN) {
     spn_toml_load_config(&loader, ctx->paths.config, &config);
   }
-  sp_da(spn_index_info_t) indexes = sp_da_new(ctx->heap, spn_index_info_t);
-  sp_da(spn_toolchain_decl_t) toolchains = SP_NULLPTR;
+  si_da(spn_index_info_t) indexes = sp_zero;
+  si_da(spn_toolchain_decl_t) toolchains = sp_zero;
   spn_net_config_t net = sp_zero;
   if (sp_da_empty(loader.issues)) {
     sp_da_for(config.index, it) {
-      sp_da_push(indexes, si_index_lower(&loader, it, SPN_INDEX_KIND_USER, &config.index[it]));
+      si_da_push(ctx->heap, indexes, si_index_lower(&loader, it, SPN_INDEX_KIND_USER, &config.index[it]));
     }
     toolchains = spn_toolchains_lower_list(&loader, SPN_PATH_ROOT_NONE, config.toolchain);
     net = spn_net_lower(&loader, &config.net);
@@ -283,7 +275,7 @@ spn_err_t spn_ctx_open(spn_ctx_t* ctx, spn_open_request_t request) {
   }
   ctx->config.indexes = indexes;
   ctx->config.cache = spn_cache_lower(&config.cache);
-  sp_da_for(toolchains, it) {
+  si_da_for(toolchains, it) {
     spn_toolchain_catalog_add(&ctx->catalog, toolchains[it]);
   }
 
@@ -314,14 +306,14 @@ spn_err_t spn_ctx_open(spn_ctx_t* ctx, spn_open_request_t request) {
   }
 
   if (ctx->project) {
-    si_om_for(ctx->project->toolchains, it) {
-      spn_toolchain_catalog_add(&ctx->catalog, *si_om_at(ctx->project->toolchains, it));
+    si_om_for_each(ctx->project->toolchains, toolchain) {
+      spn_toolchain_catalog_add(&ctx->catalog, *toolchain);
     }
   }
 
   spn_index_assemble(ctx->heap, ctx->project ? &ctx->project->indexes : SP_NULLPTR, ctx->config.indexes, &ctx->indexes);
 
-  sp_da_for(ctx->indexes, it) {
+  si_da_for(ctx->indexes, it) {
     spn_index_info_t* index = &ctx->indexes[it];
     si_index_locate(index, ctx->heap, &ctx->roots, spn_path_from_id(SPN_DIR_ID_INDEX));
     index->remote = remote;

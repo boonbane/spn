@@ -12,7 +12,8 @@ The top level examples show off `spn` itself:
 
 | Directory | What it shows |
 |---|---|
-| `codegen` | A build script that generates a source file and adds it to a target |
+| `fibonacci` | A build script that generates a set of source files, and a target that compiles them with a glob |
+| `codegen` | A build script that turns each file in `data/` into an enum and its strings |
 | `test` | A static library, a binary that links it, and a `[[test]]` target |
 | `kernel` | A bare metal image for `freestanding` targets that boots under qemu, prints to the serial port, and powers off |
 | `nolibc` | A Linux binary with `abi = "none"`: no libc, raw syscalls |

@@ -128,20 +128,75 @@ static const test_t tests [] = {
     },
   },
   {
-    .name = "user_node_outputs_order_the_package_compiles",
+    .name = "node_tree_orders_its_package_compiles",
     .graph.pkgs = {
       {
         .name = "P",
         .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "main.c" } } },
-        .nodes = { { .tag = "N", .outputs = { "g/x.h" } } },
+        .nodes = { { "N" } },
       },
     },
     .roots = { { "A", SPN_TARGET_KIND_EXE } },
     .actions = {
-      { NODE_USER, .produces = { "build/debug/.spn/P/g/x.h" } },
-      { NODE_COMPILE, .consumes = { "main.c" }, .orders = { "build/debug/.spn/P/g/x.h" }, .produces = { "main.c.o", "log.txt" } },
+      { NODE_USER, .produces = { "build/debug/.spn/P/N" } },
+      { NODE_COMPILE, .consumes = { "main.c" }, .orders = { "build/debug/.spn/P/N" }, .produces = { "main.c.o", "log.txt" } },
       { NODE_LINK, .consumes = { "main.c.o" }, .produces = { "A", "log.txt" } },
       { NODE_PUBLISH_FILE, .consumes = { "A" }, .produces = { "build/debug/store/P/bin/A" } },
+    },
+  },
+  {
+    .name = "node_link_orders_the_linking_node",
+    .graph.pkgs = {
+      {
+        .name = "P",
+        .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "main.c" } } },
+        .nodes = { { "N" }, { "M", .links = { "N" } } },
+      },
+    },
+    .roots = { { "A", SPN_TARGET_KIND_EXE } },
+    .actions = {
+      { NODE_USER, .produces = { "build/debug/.spn/P/N" } },
+      { NODE_USER, .orders = { "build/debug/.spn/P/N" }, .produces = { "build/debug/.spn/P/M" } },
+      { NODE_COMPILE, .consumes = { "main.c" }, .orders = { "build/debug/.spn/P/N", "build/debug/.spn/P/M" }, .produces = { "main.c.o", "log.txt" } },
+      { NODE_LINK, .consumes = { "main.c.o" }, .produces = { "A", "log.txt" } },
+      { NODE_PUBLISH_FILE, .consumes = { "A" }, .produces = { "build/debug/store/P/bin/A" } },
+    },
+  },
+  {
+    .name = "node_tree_orders_its_package_embed",
+    .graph.pkgs = {
+      {
+        .name = "P",
+        .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "main.c" }, .embed = { "e.txt" } } },
+        .nodes = { { "N" } },
+      },
+    },
+    .roots = { { "A", SPN_TARGET_KIND_EXE } },
+    .actions = {
+      { NODE_USER, .produces = { "build/debug/.spn/P/N" } },
+      { NODE_EMBED, .consumes = { "e.txt" }, .orders = { "build/debug/.spn/P/N" }, .produces = { "A.embed.o", "A.embed.h" } },
+      { NODE_COMPILE, .consumes = { "main.c", "A.embed.h" }, .orders = { "build/debug/.spn/P/N" }, .produces = { "main.c.o", "log.txt" } },
+      { NODE_LINK, .consumes = { "main.c.o", "A.embed.o" }, .produces = { "A", "log.txt" } },
+      { NODE_PUBLISH_FILE, .consumes = { "A" }, .produces = { "build/debug/store/P/bin/A" } },
+    },
+  },
+  {
+    .name = "node_tree_orders_its_package_publish",
+    .graph.pkgs = {
+      {
+        .name = "P",
+        .publish.include = { "p.h" },
+        .targets = { { "A", static_only, .source = { "a.c" } } },
+        .nodes = { { "N" } },
+      },
+    },
+    .roots = { { "A", SPN_TARGET_KIND_LIB } },
+    .actions = {
+      { NODE_USER, .produces = { "build/debug/.spn/P/N" } },
+      { NODE_PUBLISH, .orders = { "build/debug/.spn/P/N" }, .produces = { "build/debug/store/P/include", "build/debug/store/P/share" } },
+      { NODE_COMPILE, .consumes = { "a.c" }, .orders = { "build/debug/.spn/P/N", "build/debug/store/P/include" }, .produces = { "a.c.o", "log.txt" } },
+      { NODE_ARCHIVE, .consumes = { "a.c.o" }, .produces = { "libA.a", "log.txt" } },
+      { NODE_PUBLISH_FILE, .consumes = { "libA.a" }, .produces = { "build/debug/store/P/lib/libA.a" } },
     },
   },
   {
@@ -291,9 +346,9 @@ static const test_t tests [] = {
 
 typedef struct {
   node_t kind;
-  sp_da(sp_str_t) consumes;
-  sp_da(sp_str_t) orders;
-  sp_da(sp_str_t) produces;
+  si_da(sp_str_t) consumes;
+  si_da(sp_str_t) orders;
+  si_da(sp_str_t) produces;
 } lowered_t;
 
 typedef struct {
@@ -303,7 +358,6 @@ typedef struct {
 
 static const classified_t classified [] = {
   { si_on_compile, NODE_COMPILE },
-  { si_on_compile_discover, NODE_COMPILE },
   { si_on_archive, NODE_ARCHIVE },
   { si_on_link, NODE_LINK },
   { si_on_write_exports, NODE_EXPORTS },
@@ -346,63 +400,60 @@ static const c8* node_name(node_t kind) {
   return "none";
 }
 
-static sp_str_t label(const spn_dag_t* g, spn_dag_id_t id) {
-  const spn_dag_artifact_t* artifact = spn_dag_find_artifact(g, id);
-  return spn_path_empty(artifact->path) ? artifact->name : artifact->path.sub;
+static sp_str_t label(const spn_dag_t* g, spn_dag_artifact_id_t id) {
+  spn_dag_artifact_t artifact = spn_dag_find_artifact(g, id);
+  return spn_path_empty(artifact.path) ? artifact.name : artifact.path.sub;
 }
 
 
-static void push_labels(sp_mem_t mem, const spn_dag_t* g, sp_da(sp_str_t)* labels, sp_da(spn_dag_id_t) ids) {
-  sp_da_for(ids, it) {
-    sp_da_push(*labels, label(g, ids[it]));
+static void push_labels(sp_mem_t mem, const spn_dag_t* g, si_da(sp_str_t)* labels, si_da(spn_dag_artifact_id_t) ids) {
+  si_da_for(ids, it) {
+    si_da_push(mem, *labels, label(g, ids[it]));
   }
 }
 
-static sp_da(lowered_t) lower_graph(sp_mem_t mem, const spn_dag_t* g) {
-  sp_ht(spn_dag_id_t, u8) rsps = SP_NULLPTR;
+static si_da(lowered_t) lower_graph(sp_mem_t mem, const spn_dag_t* g) {
+  sp_ht(spn_dag_artifact_id_t, u8) rsps = SP_NULLPTR;
   sp_ht_init(mem, rsps);
-  sp_da_for(g->actions, it) {
-    const spn_dag_action_t* action = &g->actions[it];
+  si_da_for(g->actions.entries, it) {
+    const spn_dag_action_t* action = &g->actions.entries[it];
     if (classify(action->execute) == NODE_RSP) {
-      sp_ht_insert(rsps, action->produces[0], (u8)true);
+      sp_ht_insert(rsps, g->actions.produces[it][0], (u8)true);
     }
   }
 
-  sp_da(lowered_t) lowered = sp_da_new(mem, lowered_t);
-  sp_da_for(g->actions, it) {
-    const spn_dag_action_t* action = &g->actions[it];
+  si_da(lowered_t) lowered = sp_zero;
+  si_da_for(g->actions.entries, it) {
+    const spn_dag_action_t* action = &g->actions.entries[it];
     node_t kind = classify(action->execute);
     if (kind == NODE_RSP || kind == NODE_STDINC) {
       continue;
     }
     lowered_t row = { .kind = kind };
-    sp_da_init(mem, row.consumes);
-    sp_da_init(mem, row.orders);
-    sp_da_init(mem, row.produces);
-    sp_da_for(action->consumes, ct) {
-      if (sp_ht_getp(rsps, action->consumes[ct])) {
+    si_da_for_value(g->actions.consumes[it], consumed) {
+      if (sp_ht_getp(rsps, consumed)) {
         continue;
       }
-      sp_da_push(row.consumes, label(g, action->consumes[ct]));
+      si_da_push(mem, row.consumes, label(g, consumed));
     }
-    push_labels(mem, g, &row.orders, action->orders);
-    push_labels(mem, g, &row.produces, action->produces);
-    sp_da_push(lowered, row);
+    push_labels(mem, g, &row.orders, g->actions.orders[it]);
+    push_labels(mem, g, &row.produces, g->actions.produces[it]);
+    si_da_push(mem, lowered, row);
   }
   return lowered;
 }
 
-static sp_str_t render_labels(sp_mem_t mem, sp_da(sp_str_t) labels) {
+static sp_str_t render_labels(sp_mem_t mem, si_da(sp_str_t) labels) {
   sp_str_t rendered = sp_str_lit("");
-  sp_da_for(labels, it) {
+  si_da_for(labels, it) {
     rendered = sp_fmt(mem, "{}{}{}", sp_fmt_str(rendered), sp_fmt_cstr(it ? ", " : ""), sp_fmt_str(labels[it])).value;
   }
   return rendered;
 }
 
-static sp_str_t render_lowered(sp_mem_t mem, sp_da(lowered_t) lowered) {
+static sp_str_t render_lowered(sp_mem_t mem, si_da(lowered_t) lowered) {
   sp_str_t rendered = sp_str_lit("");
-  sp_da_for(lowered, it) {
+  si_da_for(lowered, it) {
     rendered = sp_fmt(mem, "{}\n  {}: [{}] +[{}] -> [{}]",
       sp_fmt_str(rendered),
       sp_fmt_cstr(node_name(lowered[it].kind)),
@@ -413,9 +464,9 @@ static sp_str_t render_lowered(sp_mem_t mem, sp_da(lowered_t) lowered) {
   return rendered;
 }
 
-static const lowered_t* find_unique(sp_da(lowered_t) lowered, node_t kind) {
+static const lowered_t* find_unique(si_da(lowered_t) lowered, node_t kind) {
   const lowered_t* found = SP_NULLPTR;
-  sp_da_for(lowered, it) {
+  si_da_for(lowered, it) {
     if (lowered[it].kind != kind) {
       continue;
     }
@@ -427,7 +478,7 @@ static const lowered_t* find_unique(sp_da(lowered_t) lowered, node_t kind) {
   return found;
 }
 
-static sp_str_t resolve_label(sp_da(lowered_t) lowered, const c8* expect) {
+static sp_str_t resolve_label(si_da(lowered_t) lowered, const c8* expect) {
   sp_str_t str = sp_cstr_as_str(expect);
   if (!sp_str_starts_with(str, sp_str_lit("@"))) {
     return str;
@@ -435,27 +486,27 @@ static sp_str_t resolve_label(sp_da(lowered_t) lowered, const c8* expect) {
   sp_for(kind, NODE_RSP + 1) {
     if (sp_str_equal_cstr(sp_str_suffix(str, str.len - 1), node_name((node_t)kind))) {
       const lowered_t* action = find_unique(lowered, (node_t)kind);
-      return action && !sp_da_empty(action->produces) ? action->produces[0] : sp_str_lit("");
+      return action && !si_da_empty(action->produces) ? action->produces[0] : sp_str_lit("");
     }
   }
   return sp_str_lit("");
 }
 
-static const lowered_t* find_action(sp_da(lowered_t) lowered, const action_t* expect) {
+static const lowered_t* find_action(si_da(lowered_t) lowered, const action_t* expect) {
   if (!expect->produces[0]) {
     return find_unique(lowered, expect->kind);
   }
-  sp_da_for(lowered, it) {
-    if (lowered[it].kind == expect->kind && !sp_da_empty(lowered[it].produces) && sp_str_ends_with(lowered[it].produces[0], sp_cstr_as_str(expect->produces[0]))) {
+  si_da_for(lowered, it) {
+    if (lowered[it].kind == expect->kind && !si_da_empty(lowered[it].produces) && sp_str_ends_with(lowered[it].produces[0], sp_cstr_as_str(expect->produces[0]))) {
       return &lowered[it];
     }
   }
   return SP_NULLPTR;
 }
 
-static sp_err_t expect_labels(sp_test_t* t, sp_da(lowered_t) lowered, const c8* field, sp_da(sp_str_t) actual, const c8* const* expect, u32 count) {
+static sp_err_t expect_labels(sp_test_t* t, si_da(lowered_t) lowered, const c8* field, si_da(sp_str_t) actual, const c8* const* expect, u32 count) {
   sp_test_kv_c(t, "field", field);
-  sp_must_eq(t, count, (u32)sp_da_size(actual));
+  sp_must_eq(t, count, (u32)si_da_size(actual));
   bool* used = sp_alloc_n(sp_test_arena(t), bool, count ? count : 1);
   sp_mem_zero(used, sizeof(bool) * count);
   sp_for(et, count) {
@@ -463,7 +514,7 @@ static sp_err_t expect_labels(sp_test_t* t, sp_da(lowered_t) lowered, const c8* 
     sp_test_kv(t, "label", wanted);
     sp_must(t, !sp_str_empty(wanted));
     u32 matches = 0;
-    sp_da_for(actual, at) {
+    si_da_for(actual, at) {
       if (!used[at] && sp_str_ends_with(actual[at], wanted)) {
         used[at] = true;
         matches++;
@@ -485,16 +536,16 @@ sp_test_each(unit_lower, graph, test_t, tests, .setup = spn_test_ctx_setup, .tea
   sp_must_eq(t, SPN_OK, units_plan(u, targets));
 
   spn_op_t op = { .ctx = &u->ctx, .session = &u->session };
-  spn_dag_build_t* b = spn_dag_build_new(&op);
+  spn_dag_build_t* b = si_dag_build_new(&op);
   sp_must_eq(t, SPN_OK, si_dag_build_lower(b, &u->plan));
   sp_must_eq(t, SPN_OK, spn_dag_validate(b->graph).err);
 
-  sp_da(lowered_t) lowered = lower_graph(mem, b->graph);
+  si_da(lowered_t) lowered = lower_graph(mem, b->graph);
   sp_str_t graph = render_lowered(mem, lowered);
   sp_test_kv(t, "graph", graph);
   u32 expected = 0;
   sp_carr_detect_len(it->actions, expected, it->actions[expected].kind);
-  sp_must_eq(t, expected, (u32)sp_da_size(lowered));
+  sp_must_eq(t, expected, (u32)si_da_size(lowered));
 
   sp_for(at, expected) {
     const action_t* expect = &it->actions[at];

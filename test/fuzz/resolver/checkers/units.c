@@ -8,7 +8,7 @@ typedef struct {
   s32 pkg;
 } fz_instance_t;
 
-typedef sp_da(fz_instance_t) fz_instance_arr_t;
+typedef si_da(fz_instance_t) fz_instance_arr_t;
 
 typedef struct {
   sp_hash_t label;
@@ -17,7 +17,7 @@ typedef struct {
 } fz_label_record_t;
 
 static s32 fz_find_inst(fz_instance_arr_t arr, spn_pkg_id_t id) {
-  sp_da_for(arr, it) {
+  si_da_for(arr, it) {
     spn_pkg_id_t other = arr[it].node->id;
     if (other.name == id.name && spn_semver_eq(other.version, id.version) && other.hash == id.hash) {
       return (s32)it;
@@ -76,7 +76,7 @@ static fz_err_t fz_check_edges(fz_universe_t* u, fz_instance_arr_t instances, s3
     }
 
     spn_resolved_dep_t* held = SP_NULLPTR;
-    sp_da_for(instance->node->edges, et) {
+    si_da_for(instance->node->edges, et) {
       spn_resolved_dep_t* edge = &instance->node->edges[et];
       if (edge->kind != dep.kind || edge->public != dep.public) {
         continue;
@@ -99,30 +99,30 @@ static fz_err_t fz_check_edges(fz_universe_t* u, fz_instance_arr_t instances, s3
     }
   }
 
-  if (expected != sp_da_size(instance->node->edges)) {
+  if (expected != si_da_size(instance->node->edges)) {
     return FZ_ERR_EDGE_EXTRA;
   }
   return FZ_OK;
 }
 
-static fz_err_t fz_check_unit(sp_mem_t mem, fz_universe_t* u, fz_instance_arr_t instances, sp_da(s32) roots) {
+static fz_err_t fz_check_unit(sp_mem_t mem, fz_universe_t* u, fz_instance_arr_t instances, si_da(s32) roots) {
   s32 named[FZ_MAX_PKGS];
   sp_carr_for(named, it) {
     named[it] = -1;
   }
 
-  sp_da(s32) work = sp_da_new(mem, s32);
-  sp_da(u8) visited = sp_da_new(mem, u8);
-  sp_da_for(instances, it) {
-    sp_da_push(visited, 0);
+  si_da(s32) work = sp_zero;
+  si_da(u8) visited = sp_zero;
+  si_da_for(instances, it) {
+    si_da_push(mem, visited, 0);
   }
-  sp_da_for(roots, it) {
-    sp_da_push(work, roots[it]);
+  si_da_for(roots, it) {
+    si_da_push(mem, work, roots[it]);
   }
 
-  while (!sp_da_empty(work)) {
-    s32 index = *sp_da_back(work);
-    sp_da_pop(work);
+  while (!si_da_empty(work)) {
+    s32 index = *si_da_back(work);
+    si_da_pop(work);
     if (visited[index]) continue;
     visited[index] = 1;
 
@@ -134,9 +134,9 @@ static fz_err_t fz_check_unit(sp_mem_t mem, fz_universe_t* u, fz_instance_arr_t 
       named[inst->pkg] = index;
     }
 
-    sp_da_for(inst->node->edges, et) {
+    si_da_for(inst->node->edges, et) {
       if (inst->node->edges[et].edge != SPN_DEP_EDGE_SCOPE) continue;
-      sp_da_push(work, fz_find_inst(instances, inst->node->edges[et].id));
+      si_da_push(mem, work, fz_find_inst(instances, inst->node->edges[et].id));
     }
   }
 
@@ -149,16 +149,16 @@ static fz_err_t fz_check_process(sp_mem_t mem, fz_universe_t* u, fz_instance_arr
     named[it] = -1;
   }
 
-  sp_da(s32) work = sp_da_new(mem, s32);
-  sp_da(u8) visited = sp_da_new(mem, u8);
-  sp_da_for(instances, it) {
-    sp_da_push(visited, 0);
+  si_da(s32) work = sp_zero;
+  si_da(u8) visited = sp_zero;
+  si_da_for(instances, it) {
+    si_da_push(mem, visited, 0);
   }
-  sp_da_push(work, root);
+  si_da_push(mem, work, root);
 
-  while (!sp_da_empty(work)) {
-    s32 index = *sp_da_back(work);
-    sp_da_pop(work);
+  while (!si_da_empty(work)) {
+    s32 index = *si_da_back(work);
+    si_da_pop(work);
     if (visited[index]) continue;
     visited[index] = 1;
 
@@ -170,10 +170,10 @@ static fz_err_t fz_check_process(sp_mem_t mem, fz_universe_t* u, fz_instance_arr
       named[inst->pkg] = index;
     }
 
-    sp_da_for(inst->node->edges, et) {
+    si_da_for(inst->node->edges, et) {
       spn_dep_edge_t kind = inst->node->edges[et].edge;
       if (kind != SPN_DEP_EDGE_SCOPE && kind != SPN_DEP_EDGE_PRIVATE) continue;
-      sp_da_push(work, fz_find_inst(instances, inst->node->edges[et].id));
+      si_da_push(mem, work, fz_find_inst(instances, inst->node->edges[et].id));
     }
   }
 
@@ -185,7 +185,7 @@ static bool fz_acyclic_at(fz_instance_arr_t instances, u8* states, s32 index) {
   if (states[index] == 1) return false;
   states[index] = 1;
 
-  sp_da_for(instances[index].node->edges, et) {
+  si_da_for(instances[index].node->edges, et) {
     s32 target = fz_find_inst(instances, instances[index].node->edges[et].id);
     if (!fz_acyclic_at(instances, states, target)) {
       return false;
@@ -211,21 +211,21 @@ static sp_hash_t fz_label(sp_mem_t mem, fz_instance_arr_t instances, sp_hash_t* 
   }
 
   spn_resolved_pkg_t* node = instances[index].node;
-  sp_da(fz_label_record_t) records = sp_da_new(mem, fz_label_record_t);
-  sp_da_for(node->edges, et) {
+  si_da(fz_label_record_t) records = sp_zero;
+  si_da_for(node->edges, et) {
     spn_resolved_dep_t* edge = &node->edges[et];
-    sp_da_push(records, ((fz_label_record_t) {
+    si_da_push(mem, records, ((fz_label_record_t) {
       .label = fz_label(mem, instances, labels, done, fz_find_inst(instances, edge->id)),
       .kind = (u32)edge->kind,
       .public = (u32)edge->public,
     }));
   }
-  sp_da_sort(records, fz_sort_label_record);
+  si_da_sort(records, fz_sort_label_record);
 
   sp_hash_t label = sp_hash_str(node->name.str);
   label = sp_hash_bytes(&node->id.version, sizeof(spn_semver_t), label);
-  if (!sp_da_empty(records)) {
-    label = sp_hash_bytes(records, sp_da_size(records) * sizeof(fz_label_record_t), label);
+  if (!si_da_empty(records)) {
+    label = sp_hash_bytes(records, si_da_size(records) * sizeof(fz_label_record_t), label);
   }
 
   labels[index] = label;
@@ -234,7 +234,7 @@ static sp_hash_t fz_label(sp_mem_t mem, fz_instance_arr_t instances, sp_hash_t* 
 }
 
 fz_err_t fz_check_units(sp_mem_t mem, fz_universe_t* u, spn_resolve_query_t* query) {
-  fz_instance_arr_t instances = sp_da_new(mem, fz_instance_t);
+  fz_instance_arr_t instances = sp_zero;
   s32 root = -1;
 
   sp_ht_for_kv(query->result, it) {
@@ -242,7 +242,7 @@ fz_err_t fz_check_units(sp_mem_t mem, fz_universe_t* u, spn_resolve_query_t* que
     fz_instance_t instance = { .node = node, .pkg = -1 };
 
     if (sp_str_equal(node->name.str, sp_cstr_as_str(fz_root_name))) {
-      root = sp_da_size(instances);
+      root = si_da_size(instances);
     }
     else {
       instance.pkg = fz_pkg_from_name(u, node->name.str);
@@ -250,46 +250,46 @@ fz_err_t fz_check_units(sp_mem_t mem, fz_universe_t* u, spn_resolve_query_t* que
       must(fz_inst_release(u, &instance), FZ_ERR_SOLVE_FOREIGN_VERSION);
     }
 
-    sp_da_push(instances, instance);
+    si_da_push(mem, instances, instance);
   }
   must(root >= 0, FZ_ERR_ROOT_MISSING);
 
-  sp_da_for(instances, it) {
-    sp_da_for(instances[it].node->edges, et) {
+  si_da_for(instances, it) {
+    si_da_for(instances[it].node->edges, et) {
       if (fz_find_inst(instances, instances[it].node->edges[et].id) < 0) {
         return FZ_ERR_DEP_UNRESOLVED;
       }
     }
   }
 
-  sp_da_for(instances, it) {
+  si_da_for(instances, it) {
     try(fz_check_edges(u, instances, it));
   }
 
-  sp_da(u8) states = sp_da_new(mem, u8);
-  sp_da_for(instances, it) {
-    sp_da_push(states, 0);
+  si_da(u8) states = sp_zero;
+  si_da_for(instances, it) {
+    si_da_push(mem, states, 0);
   }
-  sp_da_for(instances, it) {
+  si_da_for(instances, it) {
     must(fz_acyclic_at(instances, states, it), FZ_ERR_GRAPH_CYCLE);
   }
 
-  sp_da(s32) roots = sp_da_new(mem, s32);
-  sp_da_push(roots, root);
+  si_da(s32) roots = sp_zero;
+  si_da_push(mem, roots, root);
   try(fz_check_unit(mem, u, instances, roots));
 
-  sp_da_for(instances, it) {
-    sp_da(s32) privates = sp_da_new(mem, s32);
-    sp_da(s32) builds = sp_da_new(mem, s32);
-    sp_da_for(instances[it].node->edges, et) {
+  si_da_for(instances, it) {
+    si_da(s32) privates = sp_zero;
+    si_da(s32) builds = sp_zero;
+    si_da_for(instances[it].node->edges, et) {
       spn_resolved_dep_t* edge = &instances[it].node->edges[et];
       switch (edge->edge) {
         case SPN_DEP_EDGE_PROCESS: {
-          sp_da_push(builds, fz_find_inst(instances, edge->id));
+          si_da_push(mem, builds, fz_find_inst(instances, edge->id));
           break;
         }
         case SPN_DEP_EDGE_PRIVATE: {
-          sp_da_push(privates, fz_find_inst(instances, edge->id));
+          si_da_push(mem, privates, fz_find_inst(instances, edge->id));
           break;
         }
         case SPN_DEP_EDGE_SCOPE: {
@@ -297,33 +297,33 @@ fz_err_t fz_check_units(sp_mem_t mem, fz_universe_t* u, spn_resolve_query_t* que
         }
       }
     }
-    if (!sp_da_empty(builds)) {
+    if (!si_da_empty(builds)) {
       try(fz_check_unit(mem, u, instances, builds));
     }
-    if (!sp_da_empty(privates)) {
+    if (!si_da_empty(privates)) {
       try(fz_check_unit(mem, u, instances, privates)); // :3
     }
   }
 
   try(fz_check_process(mem, u, instances, root));
-  sp_da_for(instances, it) {
-    sp_da_for(instances[it].node->edges, j) {
+  si_da_for(instances, it) {
+    si_da_for(instances[it].node->edges, j) {
       if (instances[it].node->edges[j].edge != SPN_DEP_EDGE_PROCESS) continue;
       try(fz_check_process(mem, u, instances, fz_find_inst(instances, instances[it].node->edges[j].id)));
     }
   }
 
-  sp_da(sp_hash_t) labels = sp_da_new(mem, sp_hash_t);
-  sp_da(u8) done = sp_da_new(mem, u8);
-  sp_da_for(instances, it) {
-    sp_da_push(labels, 0);
-    sp_da_push(done, 0);
+  si_da(sp_hash_t) labels = sp_zero;
+  si_da(u8) done = sp_zero;
+  si_da_for(instances, it) {
+    si_da_push(mem, labels, 0);
+    si_da_push(mem, done, 0);
   }
-  sp_da_for(instances, it) {
+  si_da_for(instances, it) {
     fz_label(mem, instances, labels, done, it);
   }
-  sp_da_for(instances, it) {
-    for (u64 jt = it + 1; jt < sp_da_size(instances); jt++) {
+  si_da_for(instances, it) {
+    for (u64 jt = it + 1; jt < si_da_size(instances); jt++) {
       if (instances[it].pkg < 0 || instances[it].pkg != instances[jt].pkg) continue;
       if (!spn_semver_eq(instances[it].node->id.version, instances[jt].node->id.version)) continue;
       if (labels[it] == labels[jt]) {

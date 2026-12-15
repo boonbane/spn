@@ -33,6 +33,68 @@ static yyjson_val* read_json(sp_mem_t mem, const c8* path) {
   sp_unreachable_return(SP_NULLPTR);
 }
 
+static sp_str_t example_dir(sp_str_t path) {
+  sp_str_t manifest = sp_str_lit("/spn.toml");
+  if (!sp_str_starts_with(path, sp_str_lit("examples/")) || !sp_str_ends_with(path, manifest)) {
+    return sp_zero_s(sp_str_t);
+  }
+  return sp_str_prefix(path, (s32)(path.len - manifest.len));
+}
+
+static bool path_within(sp_str_t path, sp_str_t dir) {
+  return path.len > dir.len && sp_str_starts_with(path, dir) && path.data[dir.len] == '/';
+}
+
+static sp_da(sp_str_t) list_examples(sp_mem_t mem) {
+  sp_da(sp_str_t) examples = sp_da_new(mem, sp_str_t);
+  sp_carr_for(spn_embed_manifest, it) {
+    sp_str_t dir = example_dir(sp_cstr_as_str(spn_embed_manifest[it].path));
+    bool nested = false;
+    sp_carr_for(spn_embed_manifest, jt) {
+      sp_str_t outer = example_dir(sp_cstr_as_str(spn_embed_manifest[jt].path));
+      nested = nested || (!sp_str_empty(outer) && path_within(dir, outer));
+    }
+    if (!sp_str_empty(dir) && !nested) {
+      sp_da_push(examples, dir);
+    }
+  }
+  sp_da_sort(examples, sp_str_sort_kernel_alphabetical);
+  return examples;
+}
+
+static s32 compare_entries(const void* a, const void* b) {
+  const spn_embed_entry_t* left = (const spn_embed_entry_t*)a;
+  const spn_embed_entry_t* right = (const spn_embed_entry_t*)b;
+  return sp_str_compare_alphabetical(sp_cstr_as_str(left->path), sp_cstr_as_str(right->path));
+}
+
+static void print_example(sp_mem_t mem, sp_str_t example) {
+  sp_da(spn_embed_entry_t) files = sp_da_new(mem, spn_embed_entry_t);
+  sp_carr_for(spn_embed_manifest, it) {
+    if (path_within(sp_cstr_as_str(spn_embed_manifest[it].path), example)) {
+      sp_da_push(files, spn_embed_manifest[it]);
+    }
+  }
+  sp_da_sort(files, compare_entries);
+
+  sp_tty_fmt(tui.out, "# {}\n", sp_fmt_str(example));
+  sp_da_for(files, it) {
+    sp_str_t path = sp_str_skip(sp_cstr_as_str(files[it].path), (s32)example.len + 1);
+    sp_str_t ext = sp_fs_get_ext(path);
+    bool fenced = !sp_str_equal_cstr(ext, "md");
+    sp_tty_fmt(tui.out, "\n## {}\n\n", sp_fmt_str(path));
+    if (fenced) {
+      sp_tty_fmt(tui.out, "```{}\n", sp_fmt_str(ext));
+    }
+    sp_str_for_line(sp_str((const c8*)files[it].data, (u32)files[it].size), line) {
+      sp_tty_fmt(tui.out, "{}\n", sp_fmt_str(line.line));
+    }
+    if (fenced) {
+      sp_tty_fmt(tui.out, "```\n");
+    }
+  }
+}
+
 static sp_cli_result_t docs(sp_cli_t* cli) {
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   sp_cli_result_t result = SP_CLI_OK;
@@ -79,11 +141,23 @@ static sp_cli_result_t docs(sp_cli_t* cli) {
     }
   }
 
+  sp_da(sp_str_t) examples = list_examples(s.mem);
+  bool example = false;
+  sp_da_for(examples, it) {
+    example = example || sp_str_equal(examples[it], args.page);
+  }
+
   if (sp_str_empty(args.page)) {
     sp_da_sort(names, sp_str_sort_kernel_alphabetical);
     sp_da_for(names, it) {
       spn_print(&tui, "{}", sp_fmt_str(names[it]));
     }
+    sp_da_for(examples, it) {
+      spn_print(&tui, "{}", sp_fmt_str(examples[it]));
+    }
+  }
+  else if (example) {
+    print_example(s.mem, args.page);
   }
   else if (sp_str_empty(page.name)) {
     result = spn_cli_usage("unknown page {.cyan}; run {.cyan} to list pages", sp_fmt_str(args.page), sp_fmt_cstr("spn docs"));
@@ -162,7 +236,7 @@ sp_cli_cmd_t spn_cmd_docs = {
       .name = "page",
       .arity = SP_CLI_ARG_OPTIONAL,
       .kind = SP_CLI_OPT_STR,
-      .summary = "Page to print; lists pages if omitted",
+      .summary = "Page or example to print; lists them if omitted",
       .ptr = &args.page,
     },
   },

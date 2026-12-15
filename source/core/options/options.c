@@ -15,17 +15,18 @@ static spn_option_setter_t setter_consumer(sp_intern_str_t name) {
 }
 
 static void gather_claims(
+  sp_mem_t mem,
   spn_option_subject_t subject,
   const spn_when_t* set,
   spn_option_setter_t setter,
-  sp_da(claim_t)* claims,
+  si_da(claim_t)* claims,
   spn_option_violations_t* violations
 ) {
   si_da_for(set->clauses, it) {
     const spn_when_clause_t* clause = &set->clauses[it];
     spn_option_info_t** option = si_om_getp(subject.options, spn_intern(clause->key).id);
     if (!option) {
-      sp_da_push(*violations, ((spn_option_violation_t) {
+      si_da_push(mem, *violations, ((spn_option_violation_t) {
         .kind = SPN_OPTION_ERR_UNDECLARED,
         .pkg = subject.name,
         .option = clause->key,
@@ -34,7 +35,7 @@ static void gather_claims(
       continue;
     }
     if (!spn_option_value_ok(*option, clause->value)) {
-      sp_da_push(*violations, ((spn_option_violation_t) {
+      si_da_push(mem, *violations, ((spn_option_violation_t) {
         .kind = SPN_OPTION_ERR_BAD_VALUE,
         .pkg = subject.name,
         .option = clause->key,
@@ -46,7 +47,7 @@ static void gather_claims(
     if (clause->negated && setter.kind != SPN_OPTION_SETTER_CONSUMER) {
       continue;
     }
-    sp_da_push(*claims, ((claim_t) {
+    si_da_push(mem, *claims, ((claim_t) {
       .option = clause->key,
       .setter = setter,
       .value = clause->value,
@@ -69,24 +70,22 @@ void si_options_merge(
   spn_option_setter_t setter = { .kind = subject.is_root ? SPN_OPTION_SETTER_PROFILE : SPN_OPTION_SETTER_ROOT_MANIFEST };
   bool defaults_declined = entry && !sp_opt_is_null(entry->defaults) && !sp_opt_get(entry->defaults);
 
-  merged->options = sp_da_new(mem, spn_resolved_option_t);
-  merged->violations = sp_da_new(mem, spn_option_violation_t);
+  merged->options = SP_NULLPTR;
+  merged->violations = SP_NULLPTR;
 
-  sp_da(claim_t) claims = sp_da_new(mem, claim_t);
+  si_da(claim_t) claims = sp_zero;
   if (set) {
-    gather_claims(subject, set, setter, &claims, &merged->violations);
+    gather_claims(mem, subject, set, setter, &claims, &merged->violations);
   }
-  sp_da_for(requests, rt) {
-    gather_claims(subject, requests[rt].options, setter_consumer(requests[rt].consumer), &claims, &merged->violations);
+  si_da_for(requests, rt) {
+    gather_claims(mem, subject, requests[rt].options, setter_consumer(requests[rt].consumer), &claims, &merged->violations);
   }
 
   spn_when_env_t env;
   spn_when_env_init(mem, &env);
   spn_when_env_set_facts(&env, facts);
 
-  si_om_for(subject.options, it) {
-    spn_option_info_t* option = si_om_at(subject.options, it);
-
+  si_om_for_each(subject.options, option) {
     spn_option_value_t fallback = sp_zero;
     if (!defaults_declined) {
       fallback = spn_option_resolve(option, &env);
@@ -100,7 +99,7 @@ void si_options_merge(
     bool value_union = false;
     const claim_t* last = SP_NULLPTR;
 
-    sp_da_for(claims, ct) {
+    si_da_for(claims, ct) {
       const claim_t* claim = &claims[ct];
       if (!sp_str_equal(claim->option, option->name.str) || claim->negated) {
         continue;
@@ -119,7 +118,7 @@ void si_options_merge(
         continue;
       }
       if (last && !spn_option_value_equal(last->value, claim->value)) {
-        sp_da_push(merged->violations, ((spn_option_violation_t) {
+        si_da_push(mem, merged->violations, ((spn_option_violation_t) {
           .kind = SPN_OPTION_ERR_CONFLICT,
           .pkg = subject.name,
           .option = option->name.str,
@@ -139,20 +138,20 @@ void si_options_merge(
     }
 
     if (resolved.value.kind == SPN_OPTION_VALUE_NONE) {
-      sp_da_push(merged->violations, ((spn_option_violation_t) {
+      si_da_push(mem, merged->violations, ((spn_option_violation_t) {
         .kind = SPN_OPTION_ERR_NO_VALUE,
         .pkg = subject.name,
         .option = option->name.str,
       }));
     }
 
-    sp_da_for(claims, ct) {
+    si_da_for(claims, ct) {
       const claim_t* claim = &claims[ct];
       if (!sp_str_equal(claim->option, option->name.str) || !claim->negated) {
         continue;
       }
       if (spn_option_value_equal(resolved.value, claim->value)) {
-        sp_da_push(merged->violations, ((spn_option_violation_t) {
+        si_da_push(mem, merged->violations, ((spn_option_violation_t) {
           .kind = SPN_OPTION_ERR_VETO,
           .pkg = subject.name,
           .option = option->name.str,
@@ -167,12 +166,12 @@ void si_options_merge(
     if (resolved.value.kind != SPN_OPTION_VALUE_NONE) {
       spn_when_env_set(&env, resolved.name.str, resolved.value);
     }
-    sp_da_push(merged->options, resolved);
+    si_da_push(mem, merged->options, resolved);
   }
 }
 
 void spn_options_env_set(spn_when_env_t* env, const spn_resolved_options_t* options) {
-  sp_da_for(*options, it) {
+  si_da_for(*options, it) {
     if ((*options)[it].value.kind == SPN_OPTION_VALUE_NONE) {
       continue;
     }

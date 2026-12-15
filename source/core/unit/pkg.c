@@ -74,7 +74,6 @@ static void init_package_unit(spn_units_t* u, spn_build_unit_t* build, const spn
       .patches = resolved->origin.source.git.patches.hash,
     };
   }
-  sp_da_init(mem, unit->user_nodes);
   unit->fingerprint = spn_unit_fingerprint(u, build, resolved);
 
   switch (resolved->source) {
@@ -118,23 +117,23 @@ static void init_package_unit(spn_units_t* u, spn_build_unit_t* build, const spn
 }
 
 static spn_err_t add_script(spn_units_t* u, const spn_resolved_pkg_t* resolved, spn_target_kind_t kind, spn_target_unit_t** result) {
-  if (!sp_om_has(u->scripts, resolved->id)) {
-    sp_om_insert(u->scripts, resolved->id, sp_zero_struct(spn_pkg_unit_t));
-    init_package_unit(u, u->metabuild, resolved, sp_om_back(u->scripts));
+  if (!si_om_has(u->scripts, resolved->id)) {
+    si_om_insert(u->mem, u->scripts, resolved->id, sp_zero_struct(spn_pkg_unit_t));
+    init_package_unit(u, u->metabuild, resolved, si_om_back(u->scripts));
   }
-  spn_pkg_unit_t* pkg = sp_om_get(u->scripts, resolved->id);
+  spn_pkg_unit_t* pkg = si_om_get(u->scripts, resolved->id);
   return si_add_target_unit(u, pkg, get_script(&pkg->pkg, kind), result);
 }
 
 spn_err_t si_add_package_unit(spn_units_t* u, spn_build_unit_t* build, const spn_resolved_pkg_t* resolved, spn_pkg_unit_t** result) {
   spn_pkg_unit_id_t uid = { .pkg = resolved->id, .build = build->id };
-  if (sp_om_has(u->packages, uid)) {
-    *result = sp_om_get(u->packages, uid);
+  if (si_om_has(u->packages, uid)) {
+    *result = si_om_get(u->packages, uid);
     return SPN_OK;
   }
 
-  sp_om_insert(u->packages, uid, sp_zero_struct(spn_pkg_unit_t));
-  spn_pkg_unit_t* unit = sp_om_back(u->packages);
+  si_om_insert(u->mem, u->packages, uid, sp_zero_struct(spn_pkg_unit_t));
+  spn_pkg_unit_t* unit = si_om_back(u->packages);
   init_package_unit(u, build, resolved, unit);
   *result = unit;
 
@@ -161,7 +160,8 @@ spn_err_t si_add_package_unit_closure(spn_units_t* u, spn_build_unit_t* build, c
   }
   pkg->expanded = true;
 
-  sp_da_for_ptr(pkg->resolved->edges, edge) {
+  si_da_for(pkg->resolved->edges, it) {
+    const spn_resolved_dep_t* edge = &pkg->resolved->edges[it];
     if (edge->kind != SPN_DEP_KIND_PACKAGE) {
       continue;
     }
@@ -186,17 +186,16 @@ spn_err_t si_add_target_unit(spn_units_t* u, spn_pkg_unit_t* pkg, si_target_t* t
     .pkg = pkg->id,
     .target = target->info->id,
   };
-  if (sp_om_has(u->targets, id)) {
-    *result = sp_om_get(u->targets, id);
+  if (si_om_has(u->targets, id)) {
+    *result = si_om_get(u->targets, id);
     return SPN_OK;
   }
 
-  sp_om_insert(u->targets, id, sp_zero_s(spn_target_unit_t));
-  spn_target_unit_t* unit = sp_om_back(u->targets);
+  si_om_insert(u->mem, u->targets, id, sp_zero_s(spn_target_unit_t));
+  spn_target_unit_t* unit = si_om_back(u->targets);
   unit->id = id;
   unit->pkg = pkg;
   unit->target = target;
-  sp_da_init(u->mem, unit->objects);
 
   switch (target->info->kind) {
     case SPN_TARGET_KIND_LIB: {
@@ -264,7 +263,8 @@ spn_err_t si_add_target_unit(spn_units_t* u, spn_pkg_unit_t* pkg, si_target_t* t
     si_da_push(u->mem, unit->edges, ((spn_pkg_edge_t) { .pkg = self }));
     si_da_push(u->mem, unit->includes, self);
   }
-  sp_da_for_ptr(pkg->resolved->edges, edge) {
+  si_da_for(pkg->resolved->edges, it) {
+    const spn_resolved_dep_t* edge = &pkg->resolved->edges[it];
     if (!(rule->take & (1u << edge->kind))) {
       continue;
     }

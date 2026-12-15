@@ -156,8 +156,8 @@ sp_test_each(git_recover, ensure, test_t, tests, .setup = spn_test_ctx_setup) {
   }
 
   u32 notices = 0;
-  sp_da(spn_event_t) events = spn_event_buffer_drain(mem, spn.events);
-  sp_da_for(events, at) {
+  si_da(spn_event_t) events = spn_event_buffer_drain(mem, spn.events);
+  si_da_for(events, at) {
     if (events[at].kind == SPN_EVENT_LOCK_WAIT) {
       notices++;
     }

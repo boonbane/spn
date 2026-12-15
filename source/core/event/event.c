@@ -86,13 +86,13 @@ spn_event_t* spn_ctx_drain(spn_ctx_t* ctx) {
   return &events->current;
 }
 
-sp_da(spn_event_t) spn_event_buffer_drain(sp_mem_t mem, spn_event_buffer_t* events) {
+si_da(spn_event_t) spn_event_buffer_drain(sp_mem_t mem, spn_event_buffer_t* events) {
   sp_mutex_lock(&events->mutex);
 
-  sp_da(spn_event_t) result = sp_da_new(mem, spn_event_t);
+  si_da(spn_event_t) result = sp_zero;
   sp_rb_for(events->buffer, it) {
     spn_event_t* event = &sp_rb_at(events->buffer, it);
-    sp_da_push(result, *event);
+    si_da_push(mem, result, *event);
   }
 
   sp_rb_clear(events->buffer);

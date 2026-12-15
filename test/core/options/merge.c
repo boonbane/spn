@@ -511,12 +511,12 @@ sp_test_each(options_merge, merge, merge_test_t, tests, .setup = spn_test_ctx_se
     si_om_insert(mem, deps, pkg.name.id, entry);
   }
 
-  spn_option_requests_t requests = sp_da_new(mem, spn_option_request_t);
+  spn_option_requests_t requests = sp_zero;
   sp_carr_for(it->requests, rx) {
     if (!it->requests[rx].consumer) break;
     spn_when_t* options = (spn_when_t*)sp_alloc(mem, sizeof(spn_when_t));
     *options = make_when(mem, it->requests[rx].options, SP_CARR_LEN(it->requests[rx].options));
-    sp_da_push(requests, ((spn_option_request_t) {
+    si_da_push(mem, requests, ((spn_option_request_t) {
       .consumer = spn_intern_cstr(it->requests[rx].consumer),
       .options = options,
     }));
@@ -526,7 +526,7 @@ sp_test_each(options_merge, merge, merge_test_t, tests, .setup = spn_test_ctx_se
   si_options_merge(mem, pkg, requests, it->facts, &profile_options, deps, &merged);
 
   if (it->expect.violation) {
-    sp_must(t, !sp_da_empty(merged.violations));
+    sp_must(t, !si_da_empty(merged.violations));
     spn_option_violation_t* violation = &merged.violations[0];
     sp_expect_eq(t, violation->kind, it->expect.option_err);
     sp_expect(t, sp_str_equal_cstr(violation->option, it->expect.option));
@@ -545,7 +545,7 @@ sp_test_each(options_merge, merge, merge_test_t, tests, .setup = spn_test_ctx_se
     return SP_OK;
   }
 
-  sp_expect(t, sp_da_empty(merged.violations));
+  sp_expect(t, si_da_empty(merged.violations));
 
   sp_carr_for(it->expect.options, ox) {
     expect_option_t* expected = &it->expect.options[ox];
@@ -553,7 +553,7 @@ sp_test_each(options_merge, merge, merge_test_t, tests, .setup = spn_test_ctx_se
 
     sp_test_kv_c(t, "option", expected->name);
     bool found = false;
-    sp_da_for(merged.options, rt) {
+    si_da_for(merged.options, rt) {
       if (!sp_str_equal_cstr(merged.options[rt].name.str, expected->name)) continue;
       sp_expect(t, spn_option_value_equal(merged.options[rt].value, make_value(expected->value)));
       sp_expect_eq(t, merged.options[rt].is_default, expected->is_default);

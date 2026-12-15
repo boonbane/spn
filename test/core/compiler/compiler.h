@@ -47,7 +47,7 @@ typedef struct {
 } test_profile_t;
 
 spn_path_t      test_arg_path(const c8* value);
-sp_da(sp_str_t) test_strs(sp_mem_t mem, const c8* const* values, u32 max);
+si_da(sp_str_t) test_strs(sp_mem_t mem, const c8* const* values, u32 max);
 void            test_push_str(sp_mem_t mem, si_da(sp_str_t)* strs, const c8* value);
 void            test_push_path(sp_mem_t mem, si_da(spn_path_t)* paths, const c8* value);
 spn_cc_t        test_toolchain(spn_cc_driver_t driver);

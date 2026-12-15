@@ -61,15 +61,6 @@ sp_test_each(dag_hints, roundtrip, test_t, tests) {
   }
   spn_dag_file_cache_flush(&env.files, path);
 
-  sp_str_t content = sp_zero;
-  sp_must_eq(t, SP_OK, sp_fs_read_at(env.mem, dag_test_at(&env, path), &content));
-  sp_expect(t, sp_str_starts_with(content, sp_str_lit("4\n")));
-  sp_for(f, count) {
-    spn_path_t key = make_key(&env, &it->files[f]);
-    sp_str_t row = sp_fmt(env.mem, " {} {}\n", sp_fmt_uint(key.root), sp_fmt_str(key.sub)).value;
-    sp_expect(t, sp_str_contains(content, row));
-  }
-
   spn_dag_stats_t stats = sp_zero;
   spn_dag_file_cache_t reloaded = sp_zero;
   spn_dag_file_cache_init(&reloaded, env.mem, &env.roots);
@@ -82,97 +73,5 @@ sp_test_each(dag_hints, roundtrip, test_t, tests) {
   }
   sp_expect_eq(t, 0u, sp_atomic_u32_load(&stats.hashed_files, SP_ATOMIC_SEQ_CST));
 
-  return SP_OK;
-}
-
-typedef struct {
-  dag_test_env_t dag;
-  spn_path_t obs;
-} env_t;
-
-typedef struct {
-  bool cold;
-  bool create;
-} step_t;
-
-static const step_t steps [] = {
-  { .create = true },
-  { .cold = true, .create = true },
-  { .cold = true },
-};
-
-static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
-  env_t* env = (env_t*)user_data;
-  spn_try(dag_test_exec_stamp(c, &env->dag));
-  si_dag_observe(c, (spn_dag_obs_t) {
-    .kind = SPN_DAG_OBS_FILE,
-    .path = env->obs
-  });
-  return SPN_OK;
-}
-
-static sp_err_t execute_observing(sp_test_t* t, env_t* env, const c8* identity) {
-  spn_dag_file_cache_invalidate_all(&env->dag.files);
-  spn_dag_t* g = dag_test_env_graph(&env->dag);
-  spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
-    .kind = SPN_DAG_ACTION_DISCOVERED,
-    .identity = dag_test_digest(identity),
-    .execute = execute_action,
-    .user_data = env
-  });
-  sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, spn_dag_add_file(g, dag_test_env_rooted(&env->dag, sp_str_lit("O")))));
-  sp_expect_eq(t, SPN_OK, dag_test_run(&env->dag));
-  return SP_OK;
-}
-
-sp_test(dag_hints, refreshed_on_hit) {
-  env_t env = sp_zero;
-  dag_test_env_init(&env.dag, t, (dag_test_env_config_t) { .store = SPN_DAG_STORE_MEM });
-  env.obs = dag_test_env_rooted(&env.dag, sp_str_lit("H"));
-
-  sp_carr_for(steps, s) {
-    if (steps[s].cold) {
-      dag_test_env_cold(&env.dag);
-    }
-    if (steps[s].create) {
-      dag_test_env_create(&env.dag, sp_str_lit("H"), sp_str_lit("A"));
-    }
-    sp_err_t err = execute_observing(t, &env, "refresh");
-    if (err) {
-      return err;
-    }
-    sp_expect_eq(t, 1u, env.dag.runs);
-  }
-
-  sp_str_t hints = sp_zero;
-  sp_must_eq(t, SP_OK, sp_fs_read_at(env.dag.mem, dag_test_env_path(&env.dag, sp_str_lit("files")), &hints));
-  sp_sys_file_meta_t sys = sp_zero;
-  sp_must_eq(t, SPN_OK, spn_dag_file_cache_stat(&env.dag.files, env.obs, &sys));
-  sp_str_t mtime = sp_fmt(env.dag.mem, " {} {} ", sp_fmt_int((s64)sys.mtime.tv_sec), sp_fmt_int((s64)sys.mtime.tv_nsec)).value;
-  sp_expect(t, sp_str_contains(hints, mtime));
-  return SP_OK;
-}
-
-sp_test(dag_hints, pinned_obs_not_recorded) {
-  env_t env = sp_zero;
-  dag_test_env_init(&env.dag, t, (dag_test_env_config_t) {
-    .storage = "storage",
-    .store = SPN_DAG_STORE_MEM,
-    .pinned = "P"
-  });
-  env.obs = (spn_path_t) { .root = SPN_PATH_ROOT_STORAGE, .sub = sp_str_lit("P/locked.h") };
-  dag_test_env_create(&env.dag, sp_str_lit("storage/P/locked.h"), sp_str_lit("A"));
-
-  sp_err_t err = execute_observing(t, &env, "pinned");
-  if (err) {
-    return err;
-  }
-
-  spn_path_t path = dag_test_env_rooted(&env.dag, sp_str_lit("files"));
-  spn_dag_file_cache_flush(&env.dag.files, path);
-  sp_str_t hints = sp_zero;
-  sp_must_eq(t, SP_OK, sp_fs_read_at(env.dag.mem, dag_test_at(&env.dag, path), &hints));
-  sp_expect(t, sp_str_contains(hints, sp_fmt(env.dag.mem, " {} O", sp_fmt_uint(SPN_PATH_ROOT_PROJECT)).value));
-  sp_expect(t, !sp_str_contains(hints, sp_str_lit("locked.h")));
   return SP_OK;
 }

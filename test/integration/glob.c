@@ -50,6 +50,19 @@ sp_test_each(glob, rebuild, rebuild_test_t, rebuilds) {
   return run_rebuild_test(t, *it);
 }
 
+static const command_test_t commands [] = {
+  {
+    .name = "source_glob_matches_nothing",
+    .project = "test/integration/fixtures/glob/empty",
+    .args = { "build" },
+    .expect = { .rc = 1, .err = SPN_ERR_TARGET_SOURCE_EMPTY },
+  },
+};
+
+sp_test_each(glob, commands, command_test_t, commands) {
+  return run_command_test(t, *it);
+}
+
 static const identity_test_t identities [] = {
   {
     .name = "configure_glob_links_nested_sources_and_runs_once",

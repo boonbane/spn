@@ -9,10 +9,10 @@ source = ["tools/configure.c"]
 source = ["tools/build.c"]
 
 [package.publish]
-include = [{ from = "kit.h" }]
+include = [{ from = "kit.h" }, { from = "gen.h", node = "gen" }]
 
 [[lib]]
 name = "kit"
 kinds = ["static"]
 source = ["kit.c"]
-include = [{ path = ".", tree = "work" }]
+include = [{ path = ".", node = "gen" }]

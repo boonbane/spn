@@ -221,6 +221,7 @@ typedef struct {
   const c8* name;
   const c8* project;
   const c8* copy [SPN_TEST_MAX_COPY];
+  const c8* skip;
   const c8* toolchain;
   test_when_t when;
   command_test_t first;

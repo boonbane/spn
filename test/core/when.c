@@ -553,11 +553,11 @@ static const defines_t defines_tests [] = {
 
 sp_test_each(when, facts_to_defines, defines_t, defines_tests) {
   sp_mem_t mem = sp_test_arena(t);
-  sp_da(sp_str_t) defines = spn_when_facts_to_defines(mem, it->facts);
+  si_da(sp_str_t) defines = spn_when_facts_to_defines(mem, it->facts);
 
   u32 len = 0;
   sp_carr_detect_len(it->expect.defines, len, it->expect.defines[len]);
-  sp_must_eq(t, sp_da_size(defines), len);
+  sp_must_eq(t, si_da_size(defines), len);
   sp_for(dt, len) {
     sp_expect_str_eq_c(t, defines[dt], it->expect.defines[dt]);
   }

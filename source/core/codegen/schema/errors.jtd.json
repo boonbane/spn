@@ -5,11 +5,6 @@
     "handle_null": { "metadata": { "guest": "2" }, "ref": "wasm" },
     "handle_kind": { "metadata": { "guest": "3" }, "ref": "wasm" },
     "node_no_script": { "metadata": { "guest": "4" }, "ref": "wasm" },
-    "node_no_outputs": { "metadata": { "guest": "5" }, "ref": "wasm" },
-    "path_not_normal": { "metadata": { "guest": "6" }, "ref": "wasm" },
-    "path_not_mounted": { "metadata": { "guest": "7" }, "ref": "wasm" },
-    "output_outside": { "metadata": { "guest": "8" }, "ref": "wasm" },
-    "output_is_root": { "metadata": { "guest": "9" }, "ref": "wasm" },
     "str_null": { "metadata": { "guest": "11" }, "ref": "wasm" },
     "manifest_parse": { "ref": "manifest_parse" },
     "manifest_issues": { "ref": "manifest" },
@@ -53,6 +48,8 @@
     "codegen_unrooted": { "properties": {} },
     "codegen_absolute": { "properties": {} },
     "codegen_use_unknown": { "properties": {} },
+    "codegen_in_build": { "properties": {} },
+    "codegen_extension": { "properties": {} },
     "http_init_failed": { "properties": {} },
     "cert_untrusted": { "ref": "cert" },
     "wasm_init_failed": { "ref": "wasm" },
@@ -115,18 +112,16 @@
     "dag_glob": { "properties": {} },
     "dag_output_name": { "properties": {} },
     "dag_duplicate_output": { "properties": {} },
-    "dag_pinned_output": { "ref": "dag" },
     "dag_path_kind": { "ref": "dag" },
     "dag_tree_root": { "ref": "dag" },
     "dag_tree_input": { "ref": "dag" },
-    "dag_nested_output": { "ref": "dag" },
-    "dag_nested_input": { "ref": "dag" },
     "dag_stat": { "properties": {} },
     "dag_missing_input": { "ref": "dag" },
     "dag_missing_output": { "ref": "dag" },
     "dag_scratch": { "properties": {} },
     "dag_action": { "properties": {} },
     "dag_depfile": { "ref": "dag" },
+    "dag_staged_read": { "ref": "dag" },
     "dag_store_read": { "ref": "dag" },
     "dag_store_write": { "ref": "dag" },
     "dag_output_write": { "ref": "dag" },
@@ -150,9 +145,14 @@
     "toolchain_file_duplicate": { "ref": "toolchain_file_dup" },
     "toolchain_file_collision": { "ref": "toolchain_file_collision" },
     "target_source_glob": { "ref": "target_source" },
+    "target_source_empty": { "ref": "target_source" },
+    "target_no_sources": { "ref": "target_no_sources" },
     "target_prebuilts": { "ref": "target_source" },
     "target_stub_required": { "ref": "target_source" },
     "target_host_deps": { "ref": "host_deps" },
+    "node_unknown": { "ref": "node" },
+    "node_tag": { "ref": "node" },
+    "node_duplicate": { "ref": "node" },
     "script_missing": { "ref": "script" },
     "script_failed": { "ref": "script" },
     "triple_invalid": { "ref": "triple_parse" },
@@ -570,6 +570,19 @@
         "pkg": { "type": "string" },
         "name": { "type": "string" },
         "source": { "type": "string" }
+      }
+    },
+    "node": {
+      "properties": {
+        "pkg": { "type": "string" },
+        "tag": { "type": "string" }
+      }
+    },
+    "target_no_sources": {
+      "properties": {
+        "pkg": { "type": "string" },
+        "name": { "type": "string" },
+        "target": { "metadata": { "extern": "triple" } }
       }
     },
     "patch_file": {

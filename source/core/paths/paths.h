@@ -11,6 +11,7 @@ void spn_path_roots_close(spn_path_roots_t* roots);
 bool spn_path_roots_intersect(const spn_path_roots_t* roots, sp_str_t dir);
 bool spn_path_normal(sp_str_t path);
 spn_err_t spn_path_check_relative(sp_str_t path);
+bool si_path_segment(sp_str_t name);
 spn_path_t spn_path_anchor(sp_mem_t mem, const spn_path_roots_t* roots, spn_path_t path);
 spn_path_t spn_path_canonicalize(sp_mem_t mem, const spn_path_roots_t* roots, spn_path_t path);
 spn_path_t spn_path_canonicalize_head(sp_mem_t mem, const spn_path_roots_t* roots, spn_path_t path);
@@ -36,7 +37,6 @@ sp_hash_t spn_path_hash(spn_path_t path);
 sp_hash_t spn_path_on_hash(void* key, u64 size);
 bool spn_path_on_compare(void* a, void* b, u64 size);
 spn_path_root_set_t spn_path_root_mask(spn_path_root_t root);
-bool spn_path_pinned(const spn_path_roots_t* roots, spn_path_t path);
 
 spn_path_t spn_path_from_id(spn_dir_id_t id);
 spn_path_t spn_path(sp_mem_t mem, spn_dir_id_t id, const c8* sub);
@@ -51,10 +51,7 @@ spn_arg_t spn_arg_prepend(sp_mem_t mem, sp_str_t prefix, spn_arg_t arg);
 bool spn_arg_empty(spn_arg_t arg);
 sp_str_t  spn_arg_str(const spn_path_roots_t* roots, sp_mem_t mem, spn_arg_t arg);
 
-sp_str_t spn_path_root_label(spn_path_root_t root);
-spn_path_t spn_tree_root(spn_tree_roots_t roots, spn_tree_t tree);
-spn_path_t spn_tree_path(sp_mem_t mem, const spn_path_roots_t* roots, spn_tree_roots_t tree, spn_tree_t decl, sp_str_t str);
-spn_tree_rel_t  spn_tree_rel(spn_tree_roots_t roots, spn_path_t path);
+spn_path_t si_tree_path(sp_mem_t mem, const spn_path_roots_t* roots, spn_tree_roots_t trees, spn_path_base_t base, sp_str_t str);
 
 sp_path_t spn_path_at(const spn_path_roots_t* roots, spn_path_t path);
 #endif

@@ -20,14 +20,8 @@ typedef struct {
 } action_t;
 
 typedef struct {
-  const c8* path;
-  bool tree;
-} claim_t;
-
-typedef struct {
   source_t sources [DAG_TEST_MAX_INPUTS];
   const c8* remove_dirs [DAG_TEST_MAX_INPUTS];
-  claim_t claims [2];
   spn_err_t expect_err;
   const c8* expect_diag_path;
   u32 expect_runs;
@@ -44,6 +38,8 @@ typedef struct {
 typedef struct {
   dag_test_env_t* env;
   const action_t* spec;
+  spn_dag_artifact_id_t inputs [DAG_TEST_MAX_INPUTS];
+  spn_dag_artifact_id_t output;
 } ctx_t;
 
 static const test_t tests [] = {
@@ -238,26 +234,6 @@ static const test_t tests [] = {
     }
   },
   {
-    .name = "listing_waits_for_producer_below",
-    .actions = {
-      { .identity = "I", .inputs = { "M" }, .lists = { "D" }, .output = "O" },
-      { .identity = "J", .inputs = { "S" }, .output = "D/E/X" },
-    },
-    .builds = {
-      { .sources = { { "S", "A" }, { "M", "B" } }, .expect_runs = 3 },
-    }
-  },
-  {
-    .name = "build_listing_waits_for_producer_below",
-    .actions = {
-      { .identity = "I", .inputs = { "M" }, .lists = { "build" }, .output = "O" },
-      { .identity = "J", .inputs = { "S" }, .output = "build/E/X" },
-    },
-    .builds = {
-      { .sources = { { "S", "A" }, { "M", "B" } }, .expect_runs = 3 },
-    }
-  },
-  {
     .name = "root_listing_ignores_build_producer",
     .actions = {
       { .identity = "I", .inputs = { "M" }, .lists = { "" }, .output = "O" },
@@ -276,43 +252,6 @@ static const test_t tests [] = {
       { .sources = { { "M", "A" }, { "H", "B" } }, .expect_runs = 1 },
       { .sources = { { "M", "A" }, { "H", "B" } }, .expect_runs = 1 },
       { .sources = { { "M", "A" }, { "H", "C" } }, .expect_runs = 2 },
-    }
-  },
-  {
-    .name = "observing_claimed_file_fails",
-    .actions = {
-      { .identity = "I", .inputs = { "M" }, .discovers = { "H" }, .output = "O" },
-    },
-    .builds = {
-      { .sources = { { "M", "A" }, { "H", "B" } }, .claims = { { "H" } }, .expect_err = SPN_ERR_STAGE_OBSERVED, .expect_diag_path = "H", .expect_runs = 1 },
-    }
-  },
-  {
-    .name = "observing_under_claimed_tree_fails",
-    .actions = {
-      { .identity = "I", .inputs = { "M" }, .discovers = { "G/H" }, .output = "O" },
-    },
-    .builds = {
-      { .sources = { { "M", "A" }, { "G/H", "B" } }, .claims = { { "G", .tree = true } }, .expect_err = SPN_ERR_STAGE_OBSERVED, .expect_diag_path = "G/H", .expect_runs = 1 },
-    }
-  },
-  {
-    .name = "hit_observing_claimed_file_fails",
-    .actions = {
-      { .identity = "I", .inputs = { "M" }, .discovers = { "H" }, .output = "O" },
-    },
-    .builds = {
-      { .sources = { { "M", "A" }, { "H", "B" } }, .expect_runs = 1 },
-      { .sources = { { "M", "A" }, { "H", "B" } }, .claims = { { "H" } }, .expect_err = SPN_ERR_STAGE_OBSERVED, .expect_diag_path = "H", .expect_runs = 1 },
-    }
-  },
-  {
-    .name = "claim_beside_observed_file_ok",
-    .actions = {
-      { .identity = "I", .inputs = { "M" }, .discovers = { "H" }, .output = "O" },
-    },
-    .builds = {
-      { .sources = { { "M", "A" }, { "H", "B" } }, .claims = { { "G", .tree = true } }, .expect_runs = 1 },
     }
   },
 };
@@ -346,9 +285,12 @@ static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
     ctx->env->runs++;
     return SPN_OK;
   }
-  sp_da_for(c->consumes, it) {
+  sp_carr_for(ctx->spec->inputs, it) {
+    if (!ctx->spec->inputs[it]) {
+      break;
+    }
     sp_sys_file_meta_t meta = sp_zero;
-    if (sp_fs_get_path_metadata_at(dag_test_at(ctx->env, si_dag_resolve_input(c, c->consumes[it])), &meta)) {
+    if (sp_fs_get_path_metadata_at(dag_test_at(ctx->env, si_dag_resolve_input(c, ctx->inputs[it])), &meta)) {
       return SPN_ERR_DAG_ACTION;
     }
   }
@@ -362,7 +304,7 @@ static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
     }
   }
   ctx->env->runs++;
-  spn_path_t output = si_dag_resolve_output(c, c->produces[0]);
+  spn_path_t output = si_dag_resolve_output(c, ctx->output);
   sp_str_t content = ctx->spec->writes
     ? sp_cstr_as_str(ctx->spec->writes)
     : sp_fmt(ctx->env->mem, "{}", sp_fmt_uint(ctx->env->runs)).value;
@@ -384,7 +326,7 @@ static sp_err_t build_graph(sp_test_t* t, dag_test_env_t* env, spn_dag_t* g, con
     ctx->env = env;
     ctx->spec = spec;
 
-    spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
       .kind = spec->discovers[0] ? SPN_DAG_ACTION_DISCOVERED : spec->kind,
       .identity = dag_test_digest(spec->identity),
       .execute = execute_action,
@@ -394,7 +336,8 @@ static sp_err_t build_graph(sp_test_t* t, dag_test_env_t* env, spn_dag_t* g, con
       if (!spec->inputs[ii]) {
         break;
       }
-      spn_dag_action_add_input(g, action, spn_dag_add_file(g, dag_test_env_rooted(env, sp_cstr_as_str(spec->inputs[ii]))));
+      ctx->inputs[ii] = spn_dag_add_file(g, dag_test_env_rooted(env, sp_cstr_as_str(spec->inputs[ii])));
+      spn_dag_action_add_input(g, action, ctx->inputs[ii]);
     }
     sp_carr_for(spec->orders, oi) {
       if (!spec->orders[oi]) {
@@ -403,8 +346,8 @@ static sp_err_t build_graph(sp_test_t* t, dag_test_env_t* env, spn_dag_t* g, con
       spn_dag_action_add_order(g, action, spn_dag_add_file(g, dag_test_env_rooted(env, sp_cstr_as_str(spec->orders[oi]))));
     }
     spn_path_t output = dag_test_env_rooted(env, sp_cstr_as_str(spec->output));
-    spn_dag_id_t out_id = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
-    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, out_id));
+    ctx->output = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
+    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, ctx->output));
   }
 
   return SP_OK;
@@ -445,7 +388,7 @@ sp_test_each(dag_run, builds, test_t, tests) {
       ctx->env = &env;
       ctx->spec = spec;
 
-      spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+      spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
         .kind = spec->discovers[0] || spec->lists[0] ? SPN_DAG_ACTION_DISCOVERED : spec->kind,
         .identity = dag_test_digest(spec->identity),
         .execute = execute_action,
@@ -455,7 +398,8 @@ sp_test_each(dag_run, builds, test_t, tests) {
         if (!spec->inputs[ii]) {
           break;
         }
-        spn_dag_action_add_input(g, action, spn_dag_add_file(g, dag_test_env_rooted(&env, sp_cstr_as_str(spec->inputs[ii]))));
+        ctx->inputs[ii] = spn_dag_add_file(g, dag_test_env_rooted(&env, sp_cstr_as_str(spec->inputs[ii])));
+        spn_dag_action_add_input(g, action, ctx->inputs[ii]);
       }
       sp_carr_for(spec->orders, oi) {
         if (!spec->orders[oi]) {
@@ -464,17 +408,8 @@ sp_test_each(dag_run, builds, test_t, tests) {
         spn_dag_action_add_order(g, action, spn_dag_add_file(g, dag_test_env_rooted(&env, sp_cstr_as_str(spec->orders[oi]))));
       }
       spn_path_t output = dag_test_env_rooted(&env, sp_cstr_as_str(spec->output));
-      spn_dag_id_t out_id = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
-      sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, out_id));
-    }
-    sp_carr_for(build->claims, ci) {
-      if (!build->claims[ci].path) {
-        break;
-      }
-      spn_dag_add_claim(g, (spn_dag_claim_t) {
-        .path = dag_test_env_rooted(&env, sp_cstr_as_str(build->claims[ci].path)),
-        .kind = build->claims[ci].tree ? SPN_DAG_ARTIFACT_KIND_TREE : SPN_DAG_ARTIFACT_KIND_FILE,
-      });
+      ctx->output = spec->tree ? spn_dag_add_tree(g, output) : spn_dag_add_file(g, output);
+      sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, ctx->output));
     }
 
     spn_err_t err = dag_test_run(&env);

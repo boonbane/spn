@@ -16,14 +16,12 @@
 #include "unit/unit.h"
 
 static spn_err_t embed_files(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* embed, spn_cc_embed_ctx_t* embedder) {
-  spn_target_unit_t* unit = embed->unit;
-  si_target_t* eval = unit->target;
+  si_target_t* eval = embed->unit->target;
   const spn_path_roots_t* roots = c->roots;
 
   spn_event_buffer_push(spn.events, (spn_event_t) {
     .kind = SPN_EVENT_EMBED_START,
-    .pkg = unit->pkg->pkg.manifest->name.str,
-    .embed_start = { .target = eval->info->name.str, .num_files = si_da_size(eval->embed) },
+    .embed_start = { .subject = embed->subject, .num_files = si_da_size(eval->embed) },
   });
 
   sp_tm_timer_t timer = sp_tm_start_timer();
@@ -47,8 +45,7 @@ static spn_err_t embed_files(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* em
         if (sp_fs_read_at(embedder->mem, spn_path_at(roots, entry.path), &content) != SP_OK) {
           spn_event_buffer_push(spn.events, (spn_event_t) {
             .kind = SPN_EVENT_EMBED_FAILED,
-            .pkg = unit->pkg->pkg.manifest->name.str,
-            .embed_failed = { .target = eval->info->name.str, .path = entry.path, .error = sp_str_lit("file not found") },
+            .embed_failed = { .subject = embed->subject, .path = entry.path, .error = sp_str_lit("file not found") },
           });
           return SPN_ERR_DAG_ACTION;
         }
@@ -87,8 +84,7 @@ static spn_err_t embed_files(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* em
             if (sp_fs_read_at(embedder->mem, child.at, &content) != SP_OK) {
               spn_event_buffer_push(spn.events, (spn_event_t) {
                 .kind = SPN_EVENT_EMBED_FAILED,
-                .pkg = unit->pkg->pkg.manifest->name.str,
-                .embed_failed = { .target = eval->info->name.str, .path = spn_path_copy(spn.events->mem, file), .error = sp_str_lit("file not found") },
+                .embed_failed = { .subject = embed->subject, .path = spn_path_copy(spn.events->mem, file), .error = sp_str_lit("file not found") },
               });
               sp_fs_it_deinit(&walk);
               sp_fs_close_dir(dir);
@@ -109,8 +105,7 @@ static spn_err_t embed_files(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* em
         if (err) {
           spn_event_buffer_push(spn.events, (spn_event_t) {
             .kind = SPN_EVENT_EMBED_FAILED,
-            .pkg = unit->pkg->pkg.manifest->name.str,
-            .embed_failed = { .target = eval->info->name.str, .path = root, .error = sp_str_lit("file not found") },
+            .embed_failed = { .subject = embed->subject, .path = root, .error = sp_str_lit("file not found") },
           });
           return SPN_ERR_DAG_ACTION;
         }
@@ -122,8 +117,7 @@ static spn_err_t embed_files(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* em
   if (spn_cc_embed_ctx_write(embedder, si_dag_output_at(c, embed->object), si_dag_output_at(c, embed->header))) {
     spn_event_buffer_push(spn.events, (spn_event_t) {
       .kind = SPN_EVENT_EMBED_FAILED,
-      .pkg = unit->pkg->pkg.manifest->name.str,
-      .embed_failed = { .target = eval->info->name.str, .error = sp_str_lit("embed write failed") },
+      .embed_failed = { .subject = embed->subject, .error = sp_str_lit("embed write failed") },
     });
     return SPN_ERR_DAG_ACTION;
   }
@@ -131,9 +125,8 @@ static spn_err_t embed_files(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* em
   u64 elapsed = sp_tm_read_timer(&timer);
   spn_event_buffer_push(spn.events, (spn_event_t) {
     .kind = SPN_EVENT_EMBED_PASSED,
-    .pkg = unit->pkg->pkg.manifest->name.str,
     .embed_passed = {
-      .target = eval->info->name.str,
+      .subject = embed->subject,
       .time = elapsed,
     },
   });

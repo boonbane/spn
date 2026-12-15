@@ -8,46 +8,62 @@ typedef struct {
   const c8* path;
   spn_tree_t tree;
   spn_source_kind_t kind;
+  const c8* node;
 } source_t;
+
+typedef struct {
+  const c8* name;
+  const c8* node;
+} object_t;
 
 typedef struct {
   const c8* name;
   const c8* files [OBJECTS_TEST_MAX_SOURCE];
   source_t source [OBJECTS_TEST_MAX_SOURCE];
-  const c8* expect [OBJECTS_TEST_MAX_SOURCE];
+  object_t expect [OBJECTS_TEST_MAX_SOURCE];
 } test_t;
 
 static const test_t tests [] = {
   {
     .name = "one_object_per_file",
     .source = { { "a.c", SPN_TREE_SOURCE }, { "b.c", SPN_TREE_SOURCE } },
-    .expect = { "manifest/a.c.o", "manifest/b.c.o" },
+    .expect = { { "a.c.o" }, { "b.c.o" } },
   },
   {
     .name = "shared_tree_dedups_both_declarations",
     .source = { { "a.c", SPN_TREE_SOURCE }, { "a.c", SPN_TREE_MANIFEST } },
-    .expect = { "manifest/a.c.o" },
+    .expect = { { "a.c.o" } },
   },
   {
-    .name = "outside_tree_files_keep_a_root_label",
+    .name = "same_path_under_another_root_is_another_object",
     .source = { { "manifest/x.c", SPN_TREE_SOURCE }, { "/manifest/x.c" } },
-    .expect = { "manifest/manifest/x.c.o", "absolute/manifest/x.c.o" },
+    .expect = { { "x.c.o" }, { "x.c.o" } },
   },
   {
     .name = "glob_expands_in_sorted_order",
     .files = { "b.c", "a.c", "c.h" },
     .source = { { "*.c", SPN_TREE_SOURCE, SPN_SOURCE_GLOB } },
-    .expect = { "manifest/a.c.o", "manifest/b.c.o" },
+    .expect = { { "a.c.o" }, { "b.c.o" } },
   },
   {
     .name = "glob_dedups_against_declared_files",
     .files = { "a.c", "b.c" },
     .source = { { "b.c", SPN_TREE_SOURCE }, { "*.c", SPN_TREE_SOURCE, SPN_SOURCE_GLOB } },
-    .expect = { "manifest/b.c.o", "manifest/a.c.o" },
+    .expect = { { "b.c.o" }, { "a.c.o" } },
+  },
+  {
+    .name = "object_keeps_the_node_its_source_names",
+    .source = { { "a.c", SPN_TREE_SOURCE }, { "G.c", .node = "N" } },
+    .expect = { { "a.c.o" }, { "G.c.o", .node = "N" } },
+  },
+  {
+    .name = "node_glob_makes_no_object",
+    .source = { { "a.c", SPN_TREE_SOURCE }, { "*.c", .kind = SPN_SOURCE_GLOB, .node = "N" } },
+    .expect = { { "a.c.o" } },
   },
 };
 
-static const graph_t graph = { .pkgs = { { .name = "A" } } };
+static const graph_t graph = { .pkgs = { { .name = "A", .nodes = { { "N" } } } } };
 
 sp_test_each(unit_objects, create, test_t, tests, .setup = spn_test_ctx_setup, .teardown = units_teardown) {
   sp_mem_t mem = sp_test_arena(t);
@@ -71,15 +87,20 @@ sp_test_each(unit_objects, create, test_t, tests, .setup = spn_test_ctx_setup, .
   si_target_t* target = spn_pkg_get_target(&pkg->pkg, spn_intern_lit("X").id, SPN_TARGET_KIND_EXE);
   sp_must(t, target);
   sp_carr_for(it->source, st) {
-    if (!it->source[st].path) {
+    const source_t* source = &it->source[st];
+    if (!source->path) {
       break;
     }
-    sp_str_t path = sp_cstr_as_str(it->source[st].path);
+    sp_str_t path = sp_cstr_as_str(source->path);
+    spn_path_base_t base = source->node
+      ? (spn_path_base_t) { .kind = SPN_PATH_BASE_NODE, .node = sp_cstr_as_str(source->node) }
+      : (spn_path_base_t) { .tree = source->tree };
     si_da_push(mem, target->source, ((spn_source_t) {
-      .kind = it->source[st].kind,
-      .path = it->source[st].tree == SPN_TREE_NONE
-        ? spn_path_make(&u->ctx.roots, path)
-        : spn_tree_path(mem, &u->ctx.roots, resolved->roots, it->source[st].tree, path),
+      .kind = source->kind,
+      .path = source->node || source->tree
+        ? si_tree_path(mem, &u->ctx.roots, pkg->paths.roots, base, path)
+        : spn_path_make(&u->ctx.roots, path),
+      .base = base,
     }));
   }
 
@@ -90,11 +111,17 @@ sp_test_each(unit_objects, create, test_t, tests, .setup = spn_test_ctx_setup, .
   sp_must_eq(t, SPN_OK, units_plan(u, targets));
 
   u32 count = 0;
-  sp_carr_detect_len(it->expect, count, it->expect[count]);
-  sp_must_eq(t, count, (u32)sp_da_size(unit->objects));
+  sp_carr_detect_len(it->expect, count, it->expect[count].name);
+  sp_must_eq(t, count, (u32)si_da_size(unit->objects));
   sp_for(ot, count) {
-    sp_test_kv_c(t, "object", it->expect[ot]);
-    sp_expect_str_eq_c(t, unit->objects[ot]->name, it->expect[ot]);
+    const object_t* expect = &it->expect[ot];
+    const spn_compile_unit_t* object = unit->objects[ot];
+    sp_test_kv_c(t, "object", expect->name);
+    sp_expect_str_eq_c(t, object->name, expect->name);
+    sp_expect_eq(t, (u32)(expect->node ? SPN_PATH_BASE_NODE : SPN_PATH_BASE_TREE), (u32)object->base.kind);
+    if (expect->node) {
+      sp_expect_str_eq_c(t, object->base.node, expect->node);
+    }
   }
   return SP_OK;
 }

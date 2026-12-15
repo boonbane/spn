@@ -66,7 +66,6 @@ static spn_build_unit_t* add_build(spn_session_t* s, spn_profile_info_t profile,
     .paths = { .root = root },
     .define = spn_when_facts_to_defines(s->mem, spn_profile_facts(&profile)),
   };
-  sp_da_init(s->mem, build->include);
   return build;
 }
 
@@ -120,6 +119,6 @@ spn_err_t spn_session_add_metaprogram(spn_session_t* s) {
   spn_path_t root = spn_path_join(s->mem, s->paths.build, spn_triple_to_str(s->mem, profile.target));
   s->builds.metaprogram = add_build(s, profile, root, selection.toolchain);
   s->builds.metaprogram->script = true;
-  sp_da_push(s->builds.metaprogram->include, spn_path(s->mem, SPN_DIR_ID_RUNTIME, "include"));
+  si_da_push(s->mem, s->builds.metaprogram->include, spn_path(s->mem, SPN_DIR_ID_RUNTIME, "include"));
   return SPN_OK;
 }

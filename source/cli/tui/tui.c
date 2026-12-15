@@ -171,6 +171,12 @@ static void write_issue(sp_tty_t* w, const spn_toml_issue_t* issue) {
     case SPN_ERR_CODEGEN_USE_UNKNOWN:
       sp_tty_fmt(w, "Unknown config {.red} at {.cyan}", SP_FMT_STR(issue->detail), SP_FMT_STR(field));
       break;
+    case SPN_ERR_CODEGEN_IN_BUILD:
+      sp_tty_fmt(w, "Path {.red} at {.cyan} is inside the build directory", SP_FMT_STR(issue->detail), SP_FMT_STR(field));
+      break;
+    case SPN_ERR_CODEGEN_EXTENSION:
+      sp_tty_fmt(w, "Source {.red} at {.cyan} needs a C, C++, or assembly extension", SP_FMT_STR(issue->detail), SP_FMT_STR(field));
+      break;
     default:
       sp_unreachable_case();
   }
@@ -437,9 +443,7 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
       break;
     }
     case SPN_EVENT_COMPILE_START: {
-      if (!sp_str_empty(event->compile_start.version)) {
-        sp_tty_fmt(&w, "v{}", sp_fmt_str(event->compile_start.version));
-      }
+      sp_tty_fmt(&w, "v{}", sp_fmt_str(spn_semver_to_str(mem, event->compile_start.subject.version)));
       break;
     }
     case SPN_EVENT_SCRIPT_COMPILE: {
@@ -481,7 +485,7 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
       c8 buffer [64] = sp_zero;
       sp_fmt_write_duration_buf(buffer, sizeof(buffer), event->embed_passed.time);
       sp_tty_fmt(&w, "{.gray} in {.gray}",
-        sp_fmt_str(event->embed_passed.target),
+        sp_fmt_str(event->embed_passed.subject.target),
         sp_fmt_cstr(buffer)
       );
       break;
@@ -655,10 +659,6 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
         }
         case SPN_NODE_FAILURE_CREATE: {
           sp_tty_fmt(&w, "{.cyan} could not be created before node {} ran", sp_fmt_str(path), sp_fmt_str(tag));
-          break;
-        }
-        case SPN_NODE_FAILURE_STRAY: {
-          sp_tty_fmt(&w, "{.cyan} was written by node {}, which may only write under the work root", sp_fmt_str(path), sp_fmt_str(tag));
           break;
         }
         case SPN_NODE_FAILURE_UNPRODUCED: {
@@ -1703,7 +1703,7 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
           break;
         }
         case SPN_ERR_HANDLE_NULL: {
-          sp_tty_fmt(&w, "Build script {.cyan} passed a null handle; {.yellow} returns one when its tag contains '/'", sp_fmt_str(contextual_path(mem, event->err.wasm.path)), sp_fmt_cstr("spn_add_node"));
+          sp_tty_fmt(&w, "Build script {.cyan} passed a null handle", sp_fmt_str(contextual_path(mem, event->err.wasm.path)));
           break;
         }
         case SPN_ERR_HANDLE_KIND: {
@@ -1712,26 +1712,6 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
         }
         case SPN_ERR_NODE_NO_SCRIPT: {
           sp_tty_fmt(&w, "Build script {.cyan} set a node function, but the package has no {.yellow} script", sp_fmt_str(contextual_path(mem, event->err.wasm.path)), sp_fmt_cstr("[package.build]"));
-          break;
-        }
-        case SPN_ERR_NODE_NO_OUTPUTS: {
-          sp_tty_fmt(&w, "Build script {.cyan} linked from a node that has declared no outputs", sp_fmt_str(contextual_path(mem, event->err.wasm.path)));
-          break;
-        }
-        case SPN_ERR_PATH_NOT_NORMAL: {
-          sp_tty_fmt(&w, "Build script {.cyan} used a path that is absolute, contains a backslash, or has '.', '..', or empty components, or a component that is a drive letter; a path is relative to its root", sp_fmt_str(contextual_path(mem, event->err.wasm.path)));
-          break;
-        }
-        case SPN_ERR_PATH_NOT_MOUNTED: {
-          sp_tty_fmt(&w, "Build script {.cyan} used a root that is not mounted; the roots are the three that {.yellow} hands out", sp_fmt_str(contextual_path(mem, event->err.wasm.path)), sp_fmt_cstr("spn_get_root_*"));
-          break;
-        }
-        case SPN_ERR_OUTPUT_OUTSIDE: {
-          sp_tty_fmt(&w, "Build script {.cyan} declared an output that is not under the work root", sp_fmt_str(contextual_path(mem, event->err.wasm.path)));
-          break;
-        }
-        case SPN_ERR_OUTPUT_IS_ROOT: {
-          sp_tty_fmt(&w, "Build script {.cyan} declared an output that names the work root instead of a path under it", sp_fmt_str(contextual_path(mem, event->err.wasm.path)));
           break;
         }
         case SPN_ERR_STR_NULL: {
@@ -1823,6 +1803,52 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
             sp_fmt_str(event->err.target_source.pkg),
             sp_fmt_str(event->err.target_source.source),
             sp_fmt_str(event->err.target_source.name)
+          );
+          break;
+        }
+        case SPN_ERR_TARGET_SOURCE_EMPTY: {
+          sp_tty_fmt(
+            &w,
+            "{.cyan} declares a source {.yellow} for {.yellow}, which matched no files",
+            sp_fmt_str(event->err.target_source.pkg),
+            sp_fmt_str(event->err.target_source.source),
+            sp_fmt_str(event->err.target_source.name)
+          );
+          break;
+        }
+        case SPN_ERR_NODE_UNKNOWN: {
+          sp_tty_fmt(
+            &w,
+            "{.cyan} names the node {.yellow} in its manifest, but its configure script adds no node with that tag",
+            sp_fmt_str(event->err.node.pkg),
+            sp_fmt_str(event->err.node.tag)
+          );
+          break;
+        }
+        case SPN_ERR_NODE_TAG: {
+          sp_tty_fmt(
+            &w,
+            "{.cyan} adds a node tagged {.yellow}; a tag names the node's directory, so it must be a single path segment",
+            sp_fmt_str(event->err.node.pkg),
+            sp_fmt_str(event->err.node.tag)
+          );
+          break;
+        }
+        case SPN_ERR_NODE_DUPLICATE: {
+          sp_tty_fmt(
+            &w,
+            "{.cyan} adds the node {.yellow} more than once; a tag names the node's directory, so it must be unique in its package",
+            sp_fmt_str(event->err.node.pkg),
+            sp_fmt_str(event->err.node.tag)
+          );
+          break;
+        }
+        case SPN_ERR_TARGET_NO_SOURCES: {
+          sp_tty_fmt(
+            &w,
+            "{.cyan} has no sources in a build for {.yellow}",
+            sp_fmt_str(subject_name(mem, event->err.target_no_sources.pkg, event->err.target_no_sources.name)),
+            sp_fmt_str(spn_triple_to_str(mem, event->err.target_no_sources.target))
           );
           break;
         }
@@ -1942,10 +1968,6 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
           sp_io_write_str(w.io, sp_str_lit("A build action output has no file name"), SP_NULLPTR);
           break;
         }
-        case SPN_ERR_DAG_PINNED_OUTPUT: {
-          sp_tty_fmt(&w, "{.cyan} is declared as a build action output, but it is inside an immutable cache directory", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
-          break;
-        }
         case SPN_ERR_DAG_PATH_KIND: {
           sp_tty_fmt(&w, "{.cyan} is declared as both a file and a directory", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
           break;
@@ -1958,20 +1980,12 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
           sp_tty_fmt(&w, "{.cyan} is a directory, but no build action produces it", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
           break;
         }
-        case SPN_ERR_DAG_NESTED_OUTPUT: {
-          sp_tty_fmt(&w, "{.cyan} is a build action output, but it is inside a directory that is itself a build action output", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
-          break;
-        }
-        case SPN_ERR_DAG_NESTED_INPUT: {
-          sp_tty_fmt(&w, "{.cyan} is a build input, but it is inside a directory produced by a build action", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
-          break;
-        }
         case SPN_ERR_DAG_MISSING_INPUT: {
           sp_tty_fmt(&w, "{.cyan} doesn't exist, but is listed as an input", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
           break;
         }
         case SPN_ERR_STAGE_UNPRODUCED: {
-          sp_tty_fmt(&w, "{.cyan} is listed under [stage], but no node of this package produces it", sp_fmt_str(event->err.dag.path));
+          sp_tty_fmt(&w, "{.cyan} is listed under [stage], but its node did not write it", sp_fmt_str(event->err.dag.path));
           break;
         }
         case SPN_ERR_STAGE_OVERLAP: {
@@ -2024,6 +2038,10 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
         }
         case SPN_ERR_DAG_DEPFILE: {
           sp_tty_fmt(&w, "The compiler did not write a valid dependency file for {.cyan}", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
+          break;
+        }
+        case SPN_ERR_DAG_STAGED_READ: {
+          sp_tty_fmt(&w, "{.cyan} was staged by spn, so a compile may not read it; include the node's output from work instead", sp_fmt_str(get_contextual_path(ctx, mem, event->err.dag.path)));
           break;
         }
         case SPN_ERR_DAG_STORE_READ: {
@@ -2142,6 +2160,8 @@ static sp_str_t event_subject(spn_event_t* event) {
     case SPN_EVENT_ERR: {
       return sp_str_empty(event->err.subject) ? event->pkg : event->err.subject;
     }
+    case SPN_EVENT_SCRIPT_USER_FN:            return event->script_user_fn.subject.pkg;
+    case SPN_EVENT_COMPILE_START:             return event->compile_start.subject.pkg;
     case SPN_EVENT_TARGET_BUILD_PASSED:       return event->target_passed.subject.pkg;
     case SPN_EVENT_TARGET_BUILD_FAILED:       return event->target_failed.subject.pkg;
     case SPN_EVENT_TARGET_BUILD_WARNED:       return event->target_warned.subject.pkg;
@@ -2149,6 +2169,10 @@ static sp_str_t event_subject(spn_event_t* event) {
     case SPN_EVENT_LINK_PASSED:               return event->link_passed.subject.pkg;
     case SPN_EVENT_LINK_FAILED:               return event->link_failed.subject.pkg;
     case SPN_EVENT_LINK_WARNED:               return event->link_warned.subject.pkg;
+    case SPN_EVENT_EMBED_START:               return event->embed_start.subject.pkg;
+    case SPN_EVENT_EMBED_PASSED:              return event->embed_passed.subject.pkg;
+    case SPN_EVENT_EMBED_FAILED:              return event->embed_failed.subject.pkg;
+    case SPN_EVENT_NODE_FAILED:               return event->node_failed.subject.pkg;
     default:                                  return event->pkg;
   }
 }
@@ -2489,12 +2513,7 @@ static void render_event_extra(sp_tty_t* w, spn_event_t* event) {
   }
 }
 
-void spn_tui_log_event(spn_tui_t* tui, spn_event_t* event) {
-  if (tui->json) {
-    spn_event_log_jsonl(tui->out->io, event);
-    return;
-  }
-
+static void log_event(spn_tui_t* tui, spn_event_t* event) {
   if (event->kind == SPN_EVENT_SYNC_PACKAGE && event->sync_pkg.fetched && !sp_str_ht_get(tui->seen_fetch, event->sync_pkg.name)) {
     sp_str_ht_insert(tui->seen_fetch, sp_str_copy(tui->mem, event->sync_pkg.name), true);
     tui->num_downloads++;
@@ -2503,7 +2522,7 @@ void spn_tui_log_event(spn_tui_t* tui, spn_event_t* event) {
   const spn_event_info_t* info = &spn_event_info[event->kind];
   if (info->severity < SPN_EVENT_SEVERITY_ERROR && info->verbosity > tui->verbosity) {
     if (event->kind == SPN_EVENT_USER_LOG) {
-      sp_da_push(tui->buffered_logs, ((spn_tui_buffered_log_t) {
+      si_da_push(tui->mem, tui->buffered_logs, ((spn_tui_buffered_log_t) {
         .pkg = sp_str_copy(tui->mem, event->pkg),
         .message = sp_str_copy(tui->mem, event->user_log.message),
       }));
@@ -2525,11 +2544,11 @@ void spn_tui_log_event(spn_tui_t* tui, spn_event_t* event) {
   }
 
   if (info->severity >= SPN_EVENT_SEVERITY_ERROR) {
-    sp_da_for(tui->buffered_logs, it) {
+    si_da_for(tui->buffered_logs, it) {
       spn_tui_buffered_log_t* log = &tui->buffered_logs[it];
       write_event(tty, sp_str_lit(""), sp_fmt_style_green, log->pkg, log->message);
     }
-    sp_da_clear(tui->buffered_logs);
+    si_da_clear(tui->buffered_logs);
 
     sp_str_t detail = render_event_detail(tui, mem, event);
     if (info->severity == SPN_EVENT_SEVERITY_FATAL) {
@@ -2622,6 +2641,49 @@ void spn_tui_log_event(spn_tui_t* tui, spn_event_t* event) {
   sp_mem_end_scratch(scratch);
 }
 
+void spn_tui_log_event(spn_tui_t* tui, spn_event_t* event) {
+  if (tui->json) {
+    spn_event_log_jsonl(tui->out->io, event);
+    return;
+  }
+
+  const spn_event_subject_t* started = SP_NULLPTR;
+  switch (event->kind) {
+    case SPN_EVENT_COMPILE_START: {
+      started = &event->compile_start.subject;
+      break;
+    }
+    case SPN_EVENT_LINK_START: {
+      started = &event->link_start.subject;
+      break;
+    }
+    case SPN_EVENT_EMBED_START: {
+      started = &event->embed_start.subject;
+      break;
+    }
+    case SPN_EVENT_SCRIPT_USER_FN: {
+      started = &event->script_user_fn.subject;
+      break;
+    }
+    default: {
+      break;
+    }
+  }
+
+  if (started && !sp_ht_key_exists(tui->seen_unit, started->unit)) {
+    sp_ht_insert(tui->seen_unit, started->unit, true);
+    spn_event_t compiling = {
+      .kind = SPN_EVENT_COMPILE_START,
+      .compile_start = { .subject = *started },
+    };
+    log_event(tui, &compiling);
+  }
+
+  if (event->kind != SPN_EVENT_COMPILE_START) {
+    log_event(tui, event);
+  }
+}
+
 void spn_tui_error_v(spn_tui_t* tui, const c8* fmt, va_list args) {
   sp_mem_arena_marker_t scratch = sp_mem_begin_scratch();
   sp_io_dyn_mem_writer_t buf = sp_zero;
@@ -2662,7 +2724,7 @@ static void write_line(spn_tui_line_writer_t* writer, sp_str_t line) {
 }
 
 static void complete_line(spn_tui_line_writer_t* writer) {
-  sp_str_t line = sp_str_trim_right(sp_str(writer->partial, sp_da_size(writer->partial)));
+  sp_str_t line = sp_str_trim_right(sp_str(writer->partial, si_da_size(writer->partial)));
 
   if (sp_str_empty(line)) {
     writer->deferred_blanks++;
@@ -2674,7 +2736,7 @@ static void complete_line(spn_tui_line_writer_t* writer) {
     write_line(writer, line);
   }
 
-  sp_da_clear(writer->partial);
+  si_da_clear(writer->partial);
 }
 
 static sp_err_t on_write(sp_io_writer_t* w, const void* ptr, u64 size, u64* bytes_written) {
@@ -2686,7 +2748,7 @@ static sp_err_t on_write(sp_io_writer_t* w, const void* ptr, u64 size, u64* byte
     if (c == '\n') {
       complete_line(writer);
     } else {
-      sp_da_push(writer->partial, c);
+      si_da_push(writer->mem, writer->partial, c);
     }
   }
 
@@ -2697,7 +2759,7 @@ static sp_err_t on_write(sp_io_writer_t* w, const void* ptr, u64 size, u64* byte
 }
 
 static void flush_writer(spn_tui_line_writer_t* writer) {
-  if (!sp_da_empty(writer->partial)) {
+  if (!si_da_empty(writer->partial)) {
     complete_line(writer);
   }
   writer->deferred_blanks = 0;
@@ -2745,15 +2807,15 @@ void spn_tui_init(spn_tui_t* tui, spn_tui_desc_t desc) {
   tui->writer = (spn_tui_line_writer_t) {
     .base.write = on_write,
     .downstream = tui->err->io,
+    .mem = tui->mem,
   };
   tui->journal = (sp_tty_t) {
     .io = &tui->writer.base,
     .color = tui->err->color,
   };
-  sp_da_init(tui->mem, tui->writer.partial);
   sp_str_ht_init(tui->mem, tui->seen_url);
   sp_str_ht_init(tui->mem, tui->seen_fetch);
-  sp_da_init(tui->mem, tui->buffered_logs);
+  sp_ht_init(tui->mem, tui->seen_unit);
   sp_ht_init(tui->mem, tui->thread_ids);
 }
 

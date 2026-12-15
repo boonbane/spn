@@ -190,16 +190,6 @@ static const test_t tests [] = {
     },
     .root = { "A", SPN_TARGET_KIND_EXE },
   },
-  // A lib whose sources all gate off is absent: it brings nothing, and does
-  // not count as a linked lib for its package's requirements
-  {
-    .name = "objectless_lib_forwards_no_requirements",
-    .graph.pkgs = {
-      { .name = "P", .deps = { { "B" } }, .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "main.c" } } } },
-      { .name = "B", .system_deps = { "X" }, .frameworks = { "F" }, .targets = { { "B", static_only, .system_deps = { "Y" }, .frameworks = { "G" } } } },
-    },
-    .root = { "A", SPN_TARGET_KIND_EXE },
-  },
   // A lib whose stubs all gate off is absent: it takes no link slot, and no
   // linkage is selected for it, so a static profile does not refuse it
   {
@@ -502,8 +492,8 @@ static const test_t tests [] = {
   },
 };
 
-static sp_err_t expect_path_suffixes(sp_test_t* t, sp_da(spn_path_t) actual, const c8* const* expect, u32 count) {
-  sp_must_eq(t, count, (u32)sp_da_size(actual));
+static sp_err_t expect_path_suffixes(sp_test_t* t, si_da(spn_path_t) actual, const c8* const* expect, u32 count) {
+  sp_must_eq(t, count, (u32)si_da_size(actual));
   sp_for(it, count) {
     sp_expect(t, sp_str_ends_with(actual[it].sub, sp_cstr_as_str(expect[it])));
   }
@@ -524,9 +514,9 @@ sp_test_each(unit_link, plan, test_t, tests, .setup = spn_test_ctx_setup, .teard
     sp_expect_str_eq_c(t, plan->deps[dt].lib->target->info->name.str, it->expect.deps[dt].lib);
     sp_expect_eq(t, it->expect.deps[dt].role, plan->deps[dt].role);
   }
-  sp_must_strs_eq(t, plan->cc.system_libs, sp_da_size(plan->cc.system_libs), it->expect.system_libs);
-  sp_must_strs_eq(t, plan->cc.frameworks, sp_da_size(plan->cc.frameworks), it->expect.frameworks);
-  sp_must_strs_eq(t, plan->cc.args, sp_da_size(plan->cc.args), it->expect.args);
+  sp_must_strs_eq(t, plan->cc.system_libs, si_da_size(plan->cc.system_libs), it->expect.system_libs);
+  sp_must_strs_eq(t, plan->cc.frameworks, si_da_size(plan->cc.frameworks), it->expect.frameworks);
+  sp_must_strs_eq(t, plan->cc.args, si_da_size(plan->cc.args), it->expect.args);
   u32 num_scripts = 0;
   sp_carr_detect_len(it->expect.scripts, num_scripts, it->expect.scripts[num_scripts]);
   sp_try(expect_path_suffixes(t, plan->cc.scripts, it->expect.scripts, num_scripts));

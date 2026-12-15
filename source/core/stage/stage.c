@@ -21,6 +21,23 @@ static sp_da(row_t) read_rows(sp_mem_t mem, sp_str_t manifest) {
   return rows;
 }
 
+spn_err_t si_stage_read(sp_mem_t mem, const spn_path_roots_t* roots, spn_path_t manifest, si_staged_t* staged) {
+  sp_str_t content = sp_zero;
+  sp_err_t read = sp_fs_read_at(mem, spn_path_at(roots, manifest), &content);
+  if (read && read != SP_ERR_SYS_NOT_FOUND) {
+    return SPN_ERR_FS_READ;
+  }
+
+  *staged = SP_NULLPTR;
+  sp_mem_arena_marker_t s = sp_mem_begin_scratch_for(mem);
+  sp_da(row_t) rows = read_rows(s.mem, content);
+  sp_da_for(rows, it) {
+    si_ht_insert_ex(mem, *staged, ((spn_path_t) { .root = manifest.root, .sub = rows[it].to }), true, spn_path_on_hash, spn_path_on_compare);
+  }
+  sp_mem_end_scratch(s);
+  return SPN_OK;
+}
+
 static sp_err_t remove_path(const spn_path_roots_t* roots, spn_path_t path) {
   sp_err_t err = sp_fs_remove_file_at(spn_path_at(roots, path));
   if (err && err != SP_ERR_SYS_NOT_FOUND) {

@@ -15,7 +15,7 @@ typedef struct {
   u64 elapsed;
 } spn_invocation_result_t;
 
-sp_da(sp_str_t)         spn_invocation_args(const spn_path_roots_t* roots, sp_mem_t mem, const spn_invocation_t* invocation);
+si_da(sp_str_t)         spn_invocation_args(const spn_path_roots_t* roots, sp_mem_t mem, const spn_invocation_t* invocation);
 sp_env_var_t            spn_invocation_env_var(const spn_path_roots_t* roots, sp_mem_t mem, spn_invocation_env_t env);
 sp_str_t                spn_invocation_to_str(const spn_path_roots_t* roots, sp_mem_t mem, const spn_invocation_t* invocation);
 sp_str_t                spn_invocation_path(const spn_path_roots_t* roots, sp_mem_t mem, const spn_invocation_t* invocation, spn_search_rules_t rules, sp_str_t path);

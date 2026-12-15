@@ -85,6 +85,49 @@ static const rebuild_test_t tests [] = {
     },
   },
   {
+    .name = "asm_change",
+    .project = "test/integration/fixtures/freshness/asm",
+    .copy = { "G.s", "G.change.s", "G.asm", "G.change.asm" },
+    .first = {
+      .args = { "build" },
+      .expect.exists = { exe("A") },
+    },
+    .rebuilds = {
+      {
+        .change.moves = {
+          { .from = "G.change.s", .to = "G.s" },
+          { .from = "G.change.asm", .to = "G.asm" },
+        },
+        .command = {
+          .args = { "build" },
+          .expect.events = { { .event = SPN_EVENT_TARGET_BUILD_PASSED } },
+        },
+      },
+    },
+  },
+  {
+    .name = "staged_read",
+    .project = "test/integration/fixtures/freshness/bin",
+    .copy = { "main.staged.c", "G.h", "staged" },
+    .first = {
+      .args = { "build" },
+      .expect.exists = { exe("main") },
+    },
+    .rebuilds = {
+      {
+        .change.moves = {
+          { .from = "G.h", .to = "gen/G.h" },
+          { .from = "staged", .to = ".spn/staged" },
+          { .from = "main.staged.c", .to = "main.c" },
+        },
+        .command = {
+          .args = { "build" },
+          .expect = { .rc = 1, .err = SPN_ERR_DAG_STAGED_READ },
+        },
+      },
+    },
+  },
+  {
     .name = "staged_lib_noop",
     .project = "test/integration/fixtures/freshness/shared",
     .copy = { "packages/*", "t.c" },
@@ -195,6 +238,24 @@ static const rebuild_test_t tests [] = {
             { .event = SPN_EVENT_TARGET_BUILD_PASSED, .key = "subject.target", .value = "M" },
             { .event = SPN_EVENT_TARGET_BUILD_PASSED, .key = "subject.target", .value = "O", .absent = true },
           },
+        },
+      },
+    },
+  },
+  {
+    .name = "node_asm_change",
+    .project = "test/integration/fixtures/freshness/node_asm",
+    .copy = { "V", "W" },
+    .first = {
+      .args = { "build" },
+      .expect.exists = { exe("A") },
+    },
+    .rebuilds = {
+      {
+        .change.moves = { { .from = "W", .to = "V" } },
+        .command = {
+          .args = { "build" },
+          .expect.events = { { .event = SPN_EVENT_TARGET_BUILD_PASSED } },
         },
       },
     },

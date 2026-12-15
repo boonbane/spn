@@ -185,7 +185,8 @@ Copies metaprogram outputs into the project after a successful build.
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `path` | `string` | yes | | Relative, with no `..` segments. In `source` it may be a glob, where `*` matches within one directory and `**` at any depth |
-| `tree` | `manifest` \| `source` \| `work` | | `source` | |
+| `tree` | `manifest` \| `source` | | `source` | |
+| `node` | `string` | | | Tag of the build script node that writes `path`. `path` is then relative to that node's directory, and `tree` isn't allowed |
 | `when` | [`when`](#extern-types) | | | |
 
 ## value_entry
@@ -248,7 +249,7 @@ A prebuilt shared library. At most one entry may match a build.
 |---|---|---|---|
 | `path` | `string` | | The shared library. It's copied next to the executables that link it |
 | `stub` | `string` | | What to link against in place of `path`. Required where linking goes through an import library, as on Windows. With no `path`, nothing is copied and the library has to be on the machine at run time |
-| `tree` | `manifest` \| `source` \| `work` | `source` | |
+| `tree` | `manifest` \| `source` | `source` | |
 | `when` | [`when`](#extern-types) | | |
 
 ## target_dep_entry
@@ -263,7 +264,8 @@ A prebuilt shared library. At most one entry may match a build.
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `path` | `string` | yes | | |
-| `tree` | `manifest` \| `source` \| `work` | | `source` | |
+| `tree` | `manifest` \| `source` | | `source` | |
+| `node` | `string` | | | Tag of the build script node that writes `path`. `path` is then relative to that node's directory, and `tree` isn't allowed |
 | `dir` | `bool` | | `false` | Embed every file under `path` |
 | `dest` | `string` | | | Path the file is embedded as, which also names its symbol. Defaults to `path` |
 | `data_type` | `string` | | `unsigned char` | C type of the array's elements |
@@ -341,15 +343,17 @@ A prebuilt shared library. At most one entry may match a build.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `from` | `string` | yes | A declared node output, file or directory, relative to the work tree |
+| `from` | `string` | yes | A file or directory to copy |
 | `to` | `string` | yes | Destination, relative to the project directory |
+| `node` | `string` | yes | Tag of the build script node that writes `from`. `from` is then relative to that node's directory |
 
 ## publish_entry
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `from` | `string` | yes | | A file or a glob. Matching nothing fails the build |
-| `tree` | `manifest` \| `source` \| `work` | | `source` | `work` isn't allowed |
+| `tree` | `manifest` \| `source` | | `source` | |
+| `node` | `string` | | | Tag of the build script node that writes `from`. `from` is then relative to that node's directory, and `tree` isn't allowed |
 | `to` | `string` | | | Subdirectory to copy into. A file keeps its name, and a glob match keeps its path below the glob's fixed prefix |
 | `when` | [`when`](#extern-types) | | | |
 

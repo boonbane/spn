@@ -3,7 +3,6 @@
 typedef struct {
   paths_test_roots_t roots;
   const c8* prelim;
-  const c8* pinned;
   dag_test_obs_t obs [DAG_TEST_MAX_INPUTS];
 } action_t;
 
@@ -86,17 +85,6 @@ static const test_t tests [] = {
     .a = { .prelim = "publish", .obs = { { "inc", "M1", SPN_DAG_OBS_ENUMERATION, "*.h" } } },
     .b = { .prelim = "publish", .obs = { { "inc", "M2", SPN_DAG_OBS_ENUMERATION, "*.h" } } },
   },
-  {
-    .name = "pinned_digest_changes_key",
-    .a = { .prelim = "cc main.c", .pinned = "P1", .obs = { { "sp.h", "SP" } } },
-    .b = { .prelim = "cc main.c", .pinned = "P2", .obs = { { "sp.h", "SP" } } },
-  },
-  {
-    .name = "pinned_digest_matches",
-    .a = { .prelim = "cc main.c", .pinned = "P1", .obs = { { "sp.h", "SP" } } },
-    .b = { .prelim = "cc main.c", .pinned = "P1", .obs = { { "sp.h", "SP" } } },
-    .expect = { .equal = true }
-  },
 };
 
 static spn_dag_digest_t build_key(const action_t* spec) {
@@ -105,7 +93,7 @@ static spn_dag_digest_t build_key(const action_t* spec) {
   spn_dag_obs_t obs [DAG_TEST_MAX_INPUTS] = sp_zero;
   spn_dag_digest_t digests [DAG_TEST_MAX_INPUTS] = sp_zero;
   u32 count = dag_test_obs_build(spec->obs, DAG_TEST_MAX_INPUTS, obs, digests);
-  return spn_dag_strong_key(roots, dag_test_digest(spec->prelim), dag_test_digest(spec->pinned), obs, digests, count);
+  return spn_dag_strong_key(roots, dag_test_digest(spec->prelim), obs, digests, count);
 }
 
 sp_test_each(dag_strong_key, fold, test_t, tests) {

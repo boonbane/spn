@@ -2,7 +2,7 @@
 name = "spn"
 version = "0.16.1"
 repo = "boonbane/spn"
-include = ["include", { path = "gen/include", tree = "work" }]
+include = ["include", { path = "gen/include", node = "codegen" }]
 system_deps = [
   { lib = "advapi32", when = { os = "windows" } },
   { lib = "user32", when = { os = "windows" } },
@@ -71,6 +71,7 @@ files = [
   "tools/patches/wamr-mingw-tls.patch",
   "tools/patches/wamr-win-warnings.patch",
   "tools/patches/wamr-win-overlapped.patch",
+  "tools/patches/wamr-wasi-readonly.patch",
 ]
 
 [patch.libgit2]
@@ -122,22 +123,13 @@ kinds = ["static"]
 source = [
   "source/core/**/*.c",
   "source/util/**/*.c",
-  { path = "gen/codegen/gen/abi.gen.c", tree = "work" },
-  { path = "gen/codegen/gen/cdb_fragment.gen.c", tree = "work" },
-  { path = "gen/codegen/gen/config.gen.c", tree = "work" },
-  { path = "gen/codegen/gen/errors.gen.c", tree = "work" },
-  { path = "gen/codegen/gen/events.gen.c", tree = "work" },
-  { path = "gen/codegen/gen/index_marker.gen.c", tree = "work" },
-  { path = "gen/codegen/gen/lock.gen.c", tree = "work" },
-  { path = "gen/codegen/gen/manifest.gen.c", tree = "work" },
-  { path = "gen/codegen/gen/release.gen.c", tree = "work" },
-  { path = "gen/codegen/gen/source_deps.gen.c", tree = "work" },
+  { path = "gen/codegen/gen/*.gen.c", node = "codegen" },
 ]
-include = ["include", "source/core", "source/util", "source/core/external", { path = "gen/codegen/gen", tree = "work" }]
+include = ["include", "source/core", "source/util", "source/core/external", { path = "gen/codegen/gen", node = "codegen" }]
 embed = [
   { path = "include/spn.h", data_type = "u8", size_type = "u64" },
   { path = "include/spn/guest.h", data_type = "u8", size_type = "u64" },
-  { path = "gen/codegen/gen/errors.guest.h", tree = "work", dest = "include/spn/err.h", data_type = "u8", size_type = "u64" },
+  { path = "gen/codegen/gen/errors.guest.h", node = "codegen", dest = "include/spn/err.h", data_type = "u8", size_type = "u64" },
   { path = "source/core/toolchain/toolchains.toml", dest = "toolchains.toml", data_type = "u8", size_type = "u64" },
   { path = "assets/zig/stub.c", dest = "zig/stub.c", data_type = "u8", size_type = "u64" },
   { path = "assets/init", dir = true, dest = "init", data_type = "u8", size_type = "u64" },
@@ -149,7 +141,10 @@ source = ["source/cli/**/*.c"]
 include = ["include", "source/cli", "source/util"] # @spader removed the core include
 deps = ["spn"]
 flags = []
-embed = [{ path = "docs/content", dir = true, dest = "docs" }]
+embed = [
+  { path = "docs/content", dir = true, dest = "docs" },
+  { path = "example", dir = true, dest = "examples" },
+]
 
 [[tool]]
 name = "installer"
@@ -170,7 +165,7 @@ source = [
   "tools/docker/source/variant/variant.c",
   "test/tools/lanes.c",
 ]
-include = ["include", "source/core", "source/util", "test/tools", "tools/docker/source", { path = "gen/codegen/gen", tree = "work" }]
+include = ["include", "source/core", "source/util", "test/tools", "tools/docker/source", { path = "gen/codegen/gen", node = "codegen" }]
 deps = ["spn"]
 
 [[tool]]
@@ -180,9 +175,9 @@ source = [
   "tools/windows/source/winvm/winvm.c",
   "tools/windows/source/variant/variant.c",
   "tools/docker/source/tail/tail.c",
-  { path = "gen/codegen/test/probe.gen.c", tree = "work" },
+  { path = "gen/codegen/test/probe.gen.c", node = "codegen_test" },
 ]
-include = ["include", "source/core", "source/util", "tools/windows/source", "tools/docker/source", { path = "gen/codegen/gen", tree = "work" }, { path = "gen/codegen/test", tree = "work" }]
+include = ["include", "source/core", "source/util", "tools/windows/source", "tools/docker/source", { path = "gen/codegen/gen", node = "codegen" }, { path = "gen/codegen/test", node = "codegen_test" }]
 deps = ["spn"]
 
 [[tool]]
@@ -236,12 +231,12 @@ source = [
   "test/tools/sim/sim.c",
   "test/core/tools/main/unit.c",
 ]
-include = ["include", "source/core", "source/util", "source/core/external", "source/cli", "test/core", "test/core/tools", "test/tools", "tools", "tools/gen", "tools/install", { path = "gen/codegen/gen", tree = "work" }]
+include = ["include", "source/core", "source/util", "source/core/external", "source/cli", "test/core", "test/core/tools", "test/tools", "tools", "tools/gen", "tools/install", { path = "gen/codegen/gen", node = "codegen" }]
 deps = ["spn"]
 embed = [
-  { path = "gen/codegen/gen/config.jtd.json", tree = "work", dest = "schema/config.jtd.json" },
-  { path = "gen/codegen/gen/manifest.jtd.json", tree = "work", dest = "schema/manifest.jtd.json" },
-  { path = "gen/codegen/gen/release.jtd.json", tree = "work", dest = "schema/release.jtd.json" },
+  { path = "gen/codegen/gen/config.jtd.json", node = "codegen", dest = "schema/config.jtd.json" },
+  { path = "gen/codegen/gen/manifest.jtd.json", node = "codegen", dest = "schema/manifest.jtd.json" },
+  { path = "gen/codegen/gen/release.jtd.json", node = "codegen", dest = "schema/release.jtd.json" },
   { path = "test/core", dir = true, dest = "test/core" },
   { path = "tools/install", dir = true, dest = "tools/install" },
   { path = "spn.toml", dest = "spn.toml" },
@@ -260,7 +255,6 @@ name = "dag"
 source = [
   "test/core/dag/*.c",
   "test/core/dag/sim/*.c",
-  "test/tools/dag/track.c",
   "test/tools/sim/sim.c",
   "test/tools/path_roots.c",
   "test/core/tools/main/sim.c",
@@ -273,7 +267,6 @@ deps = ["spn"]
 # source = [
 #   "test/core/dag/*.c",
 #   "test/core/dag/os/*.c",
-#   "test/tools/dag/track.c",
 #   "test/tools/sim/sim.c",
 #   "test/tools/path_roots.c",
 #   "test/core/tools/wasm_emit.c",
@@ -288,9 +281,9 @@ source = [
   "test/core/resolver/dump.c",
   "test/core/resolver/main.c",
   "test/tools/fixture.c",
-  { path = "gen/codegen/test/resolve.gen.c", tree = "work" },
+  { path = "gen/codegen/test/resolve.gen.c", node = "codegen_test" },
 ]
-include = ["include", "source/core", "source/util", "test/tools", { path = "gen/codegen/gen", tree = "work" }, { path = "gen/codegen/test", tree = "work" }]
+include = ["include", "source/core", "source/util", "test/tools", { path = "gen/codegen/gen", node = "codegen" }, { path = "gen/codegen/test", node = "codegen_test" }]
 deps = ["spn"]
 embed = [
   { path = "test/core/resolver/fixtures", dir = true, dest = "test/core/resolver/fixtures" },
@@ -339,9 +332,9 @@ source = [
   "test/tools/env.c",
   "test/tools/fixture.c",
   "test/tools/lanes.c",
-  { path = "gen/codegen/test/probe.gen.c", tree = "work" },
+  { path = "gen/codegen/test/probe.gen.c", node = "codegen_test" },
 ]
-include = ["include", "source/core", "source/util", "source/core/external", "test/integration/tools", "test/tools", { path = "gen/codegen/gen", tree = "work" }, { path = "gen/codegen/test", tree = "work" }]
+include = ["include", "source/core", "source/util", "source/core/external", "test/integration/tools", "test/tools", { path = "gen/codegen/gen", node = "codegen" }, { path = "gen/codegen/test", node = "codegen_test" }]
 deps = ["spn"]
 embed = [
   { path = "test/integration/fixtures", dir = true, dest = "test/integration/fixtures" },
@@ -364,7 +357,7 @@ source = [
   "test/tools/fixture.c",
   "test/tools/lanes.c",
 ]
-include = ["include", "source/core", "source/util", "source/core/external", "test/render", "test/tools", { path = "gen/codegen/gen", tree = "work" }]
+include = ["include", "source/core", "source/util", "source/core/external", "test/render", "test/tools", { path = "gen/codegen/gen", node = "codegen" }]
 deps = ["spn"]
 embed = [
   { path = "test/render/fixtures", dir = true, dest = "test/render/fixtures" },
@@ -379,19 +372,13 @@ flags = ['-DTEST_EMBED="render.embed.h"']
 name = "fuzz_dag"
 source = [
   "test/fuzz/dag/main.c",
-  "test/fuzz/dag/cli.c",
-  "test/fuzz/dag/generator.c",
-  "test/fuzz/dag/journal.c",
-  "test/fuzz/dag/lower.c",
-  "test/fuzz/dag/model.c",
-  "test/fuzz/dag/render.c",
-  "test/fuzz/dag/trace.c",
+  "test/fuzz/dag/simulate.c",
+  "test/tools/dag/model.c",
   "test/tools/sim/sim.c",
-  "test/tools/dag/track.c",
   "test/tools/fuzz/fuzz.c",
-  { path = "gen/codegen/test/fuzz.gen.c", tree = "work" },
+  { path = "gen/codegen/test/fuzz.gen.c", node = "codegen_test" },
 ]
-include = ["include", "source/core", "source/util", "test/fuzz/dag", "test/tools", { path = "gen/codegen/gen", tree = "work" }, { path = "gen/codegen/test", tree = "work" }]
+include = ["include", "source/core", "source/util", "test/tools", { path = "gen/codegen/gen", node = "codegen" }, { path = "gen/codegen/test", node = "codegen_test" }]
 deps = ["spn"]
 flags = []
 
@@ -406,7 +393,7 @@ source = [
   "test/fuzz/resolver/dump.c",
   "test/tools/fuzz/fuzz.c",
 ]
-include = ["include", "source/core", "source/util", "test/core/tools", "test/fuzz/resolver", "test/tools", { path = "gen/codegen/gen", tree = "work" }]
+include = ["include", "source/core", "source/util", "test/core/tools", "test/fuzz/resolver", "test/tools", { path = "gen/codegen/gen", node = "codegen" }]
 deps = ["spn"]
 flags = []
 
@@ -446,7 +433,7 @@ source = [
   "test/tools/fixture.c",
   "test/core/tools/main/unit.c",
 ]
-include = ["include", "source/core", "source/util", "test/core", "test/core/tools", "test/tools", { path = "gen/codegen/gen", tree = "work" }]
+include = ["include", "source/core", "source/util", "test/core", "test/core/tools", "test/tools", { path = "gen/codegen/gen", node = "codegen" }]
 deps = ["spn"]
 embed = [
   { path = "test/core/toolchain/toolchains", dir = true, dest = "test/core/toolchain/toolchains" },
@@ -463,7 +450,7 @@ source = [
   "test/tools/fixture.c",
   "test/core/tools/main/unit.c",
 ]
-include = ["include", "source/core", "source/util", "source/core/external", "test/core", "test/core/tools", "test/tools", { path = "gen/codegen/gen", tree = "work" }]
+include = ["include", "source/core", "source/util", "source/core/external", "test/core", "test/core/tools", "test/tools", { path = "gen/codegen/gen", node = "codegen" }]
 deps = ["spn"]
 embed = [{ path = "source/core/toolchain/toolchains.toml", dest = "source/core/toolchain/toolchains.toml" }]
 flags = ['-DTEST_EMBED="unit.embed.h"']
@@ -476,7 +463,7 @@ source = [
   "test/tools/fixture.c",
   "test/core/tools/main/live.c",
 ]
-include = ["include", "source/core", "source/util", "source/core/external", "test/core", "test/core/tools", "test/tools", { path = "gen/codegen/gen", tree = "work" }]
+include = ["include", "source/core", "source/util", "source/core/external", "test/core", "test/core/tools", "test/tools", { path = "gen/codegen/gen", node = "codegen" }]
 deps = ["spn"]
 embed = [{ path = "source/core/toolchain/toolchains.toml", dest = "source/core/toolchain/toolchains.toml" }]
 flags = ['-DTEST_EMBED="live.embed.h"']

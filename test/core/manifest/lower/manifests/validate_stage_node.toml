@@ -1,0 +1,10 @@
+[package]
+name = "t"
+version = "0.0.1"
+
+[stage]
+copy = [
+  { from = "G.txt", to = "gen/G.txt" },
+  { node = "N", tree = "source", from = "H.txt", to = "gen/H.txt" },
+  { node = "a/b", from = "I.txt", to = "gen/I.txt" },
+]

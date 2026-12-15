@@ -174,7 +174,6 @@ typedef enum {
   SPN_TREE_NONE,
   SPN_TREE_SOURCE,
   SPN_TREE_MANIFEST,
-  SPN_TREE_WORK,
 } spn_tree_t;
 
 typedef enum {
@@ -186,7 +185,6 @@ typedef enum {
   SPN_NODE_FAILURE_NONE,
   SPN_NODE_FAILURE_REMOVE,
   SPN_NODE_FAILURE_CREATE,
-  SPN_NODE_FAILURE_STRAY,
   SPN_NODE_FAILURE_UNPRODUCED,
   SPN_NODE_FAILURE_COPY,
 } spn_node_failure_t;

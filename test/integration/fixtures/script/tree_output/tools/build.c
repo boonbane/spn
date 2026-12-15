@@ -15,6 +15,7 @@ static s32 write_file(const c8* path, const c8* content) {
 
 SPN_EXPORT
 s32 gen(spn_t* spn) {
+  mkdir("/work/gen", 0755);
   mkdir("/work/gen/G", 0755);
   mkdir("/work/gen/G/b", 0755);
   if (write_file("/work/gen/G/a.h", "#define A 1\n")) {

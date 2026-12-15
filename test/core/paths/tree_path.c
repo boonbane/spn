@@ -12,7 +12,8 @@ typedef struct {
   const c8* recipe;
   const c8* source;
   const c8* work;
-  spn_tree_t decl;
+  spn_tree_t tree;
+  const c8* node;
   const c8* path;
   tree_path_expect_t expect;
 } tree_path_test_t;
@@ -22,35 +23,42 @@ static const tree_path_test_t tree_path_tests [] = {
     .name = "relative_source_joins_the_source_tree",
     .roots = { .project = "/A" },
     .recipe = "/A/R", .source = "/A/S",
-    .decl = SPN_TREE_SOURCE, .path = "D/M.c",
+    .tree = SPN_TREE_SOURCE, .path = "D/M.c",
     .expect = { .root = SPN_PATH_ROOT_PROJECT, .sub = "S/D/M.c", .resolved = "/A/S/D/M.c" }
   },
   {
     .name = "relative_manifest_joins_the_recipe_tree",
     .roots = { .project = "/A" },
     .recipe = "/A/R", .source = "/A/S",
-    .decl = SPN_TREE_MANIFEST, .path = "T/B.c",
+    .tree = SPN_TREE_MANIFEST, .path = "T/B.c",
     .expect = { .root = SPN_PATH_ROOT_PROJECT, .sub = "R/T/B.c", .resolved = "/A/R/T/B.c" }
   },
   {
-    .name = "relative_work_joins_the_work_tree",
+    .name = "relative_node_joins_its_directory_under_work",
     .roots = { .project = "/A" },
     .recipe = "/A/R", .source = "/A/S", .work = "/A/W",
-    .decl = SPN_TREE_WORK, .path = "G.c",
-    .expect = { .root = SPN_PATH_ROOT_PROJECT, .sub = "W/G.c", .resolved = "/A/W/G.c" }
+    .node = "N", .path = "G.c",
+    .expect = { .root = SPN_PATH_ROOT_PROJECT, .sub = "W/N/G.c", .resolved = "/A/W/N/G.c" }
   },
   {
     .name = "empty_names_the_tree_root",
     .roots = { .project = "/A" },
     .recipe = "/A/R", .source = "/A/S",
-    .decl = SPN_TREE_SOURCE, .path = "",
+    .tree = SPN_TREE_SOURCE, .path = "",
     .expect = { .root = SPN_PATH_ROOT_PROJECT, .sub = "S", .resolved = "/A/S" }
+  },
+  {
+    .name = "empty_names_the_node_directory",
+    .roots = { .project = "/A" },
+    .recipe = "/A/R", .source = "/A/S", .work = "/A/W",
+    .node = "N", .path = "",
+    .expect = { .root = SPN_PATH_ROOT_PROJECT, .sub = "W/N", .resolved = "/A/W/N" }
   },
   {
     .name = "relative_reaching_into_a_nested_root_takes_it",
     .roots = { .project = "/A", .toolchain = "/A/vendor/tc" },
     .recipe = "/A", .source = "/A",
-    .decl = SPN_TREE_SOURCE, .path = "vendor/tc/include/x.h",
+    .tree = SPN_TREE_SOURCE, .path = "vendor/tc/include/x.h",
     .expect = { .root = SPN_PATH_ROOT_TOOLCHAIN, .sub = "include/x.h", .resolved = "/A/vendor/tc/include/x.h" }
   },
 };
@@ -68,7 +76,10 @@ sp_test_each(paths_tree_path, resolve, tree_path_test_t, tree_path_tests) {
     trees.work = spn_path_make(roots, sp_cstr_as_str(it->work));
   }
 
-  spn_path_t path = spn_tree_path(mem, roots, trees, it->decl, sp_cstr_as_str(it->path));
+  spn_path_base_t base = it->node
+    ? (spn_path_base_t) { .kind = SPN_PATH_BASE_NODE, .node = sp_cstr_as_str(it->node) }
+    : (spn_path_base_t) { .tree = it->tree };
+  spn_path_t path = si_tree_path(mem, roots, trees, base, sp_cstr_as_str(it->path));
   sp_expect_eq(t, path.root, it->expect.root);
   sp_expect_str_eq_c(t, path.sub, it->expect.sub);
   sp_expect_str_eq_c(t, spn_path_str(roots, mem, path), it->expect.resolved);

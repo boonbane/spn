@@ -250,8 +250,8 @@ sp_test_each(fetch, sources, test_t, tests, .setup = spn_test_ctx_setup) {
 
   sp_str_t url = sp_zero;
   spn_err_union_t failure = sp_zero;
-  sp_da(spn_event_t) events = spn_event_buffer_drain(mem, spn.events);
-  sp_da_for(events, at) {
+  si_da(spn_event_t) events = spn_event_buffer_drain(mem, spn.events);
+  si_da_for(events, at) {
     switch (events[at].kind) {
       case SPN_EVENT_SYNC_PACKAGE: {
         url = events[at].sync_pkg.url;

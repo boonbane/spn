@@ -93,8 +93,7 @@ static spn_toolchain_decl_t toolchain(sp_mem_t mem, const c8* name, spn_cc_drive
   spn_toolchain_decl_t decl = fixture_local_toolchain(name, (fixture_launcher_t) { .name = "cc" });
   decl.driver = driver;
   decl.host_row = false;
-  decl.targets = sp_da_new(mem, spn_toolchain_target_t);
-  sp_da_push(decl.targets, fixture_target((fixture_target_t) { .triple = TARGET_WIN_MSVC, .sdk = sdk }));
+  si_da_push(mem, decl.targets, fixture_target((fixture_target_t) { .triple = TARGET_WIN_MSVC, .sdk = sdk }));
   return decl;
 }
 
@@ -121,8 +120,8 @@ sp_test_each(select_msvc, pin, test_t, tests, .setup = spn_test_ctx_setup) {
     return fixture_check_sdk(t, selection.sdk, it->expect.sdk);
   }
 
-  sp_da(spn_event_t) errs = spn_test_drain_errs(mem);
-  sp_must_eq(t, 1, sp_da_size(errs));
+  si_da(spn_event_t) errs = spn_test_drain_errs(mem);
+  sp_must_eq(t, 1, si_da_size(errs));
   u32 count = 0;
   sp_carr_detect_len(it->expect.installed, count, it->expect.installed[count].version);
   if (!count) {

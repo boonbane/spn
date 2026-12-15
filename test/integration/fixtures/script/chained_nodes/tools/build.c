@@ -25,16 +25,17 @@ static s32 write_int(const c8* path, s32 value) {
 SPN_EXPORT
 s32 gen_a(spn_t* spn) {
   s32 a = 0;
-  if (read_int("/source/a.txt", &a)) {
+  s32 z = 0;
+  if (read_int("/source/a.txt", &a) || read_int("/source/z.txt", &z)) {
     return 1;
   }
-  return write_int("/work/A.txt", a);
+  return write_int("/work/A.txt", a) || write_int("/work/Z.txt", z);
 }
 
 SPN_EXPORT
 s32 gen_b(spn_t* spn) {
   s32 a = 0;
-  if (read_int("/work/A.txt", &a)) {
+  if (read_int("/link/A/A.txt", &a)) {
     return 1;
   }
   return write_int("/work/B.txt", a + 1);

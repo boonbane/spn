@@ -83,7 +83,7 @@
     "mode": { "enum": ["release", "debug"] },
     "opt_level": { "enum": ["0", "1", "2", "3", "s", "z"] },
     "win_subsystem": { "enum": ["console", "windows"] },
-    "tree": { "enum": ["manifest", "source", "work"] },
+    "tree": { "enum": ["manifest", "source"] },
 
     "platform_macos": {
       "optionalProperties": {
@@ -155,6 +155,12 @@
       },
       "optionalProperties": {
         "tree": { "ref": "tree", "metadata": { "default": "source" } },
+        "node": {
+          "type": "string",
+          "metadata": {
+            "doc": "Tag of the build script node that writes `path`. `path` is then relative to that node's directory, and `tree` isn't allowed"
+          }
+        },
         "when": { "metadata": { "extern": "when", "include": "when/types.h" } }
       }
     },
@@ -208,6 +214,12 @@
       },
       "optionalProperties": {
         "tree": { "ref": "tree", "metadata": { "default": "source" } },
+        "node": {
+          "type": "string",
+          "metadata": {
+            "doc": "Tag of the build script node that writes `path`. `path` is then relative to that node's directory, and `tree` isn't allowed"
+          }
+        },
         "dir": {
           "type": "boolean",
           "metadata": {
@@ -343,13 +355,19 @@
         "from": {
           "type": "string",
           "metadata": {
-            "doc": "A declared node output, file or directory, relative to the work tree"
+            "doc": "A file or directory to copy"
           }
         },
         "to": {
           "type": "string",
           "metadata": {
             "doc": "Destination, relative to the project directory"
+          }
+        },
+        "node": {
+          "type": "string",
+          "metadata": {
+            "doc": "Tag of the build script node that writes `from`. `from` is then relative to that node's directory"
           }
         }
       }
@@ -365,11 +383,11 @@
         }
       },
       "optionalProperties": {
-        "tree": {
-          "ref": "tree",
+        "tree": { "ref": "tree", "metadata": { "default": "source" } },
+        "node": {
+          "type": "string",
           "metadata": {
-            "default": "source",
-            "doc": "`work` isn't allowed"
+            "doc": "Tag of the build script node that writes `from`. `from` is then relative to that node's directory, and `tree` isn't allowed"
           }
         },
         "to": {

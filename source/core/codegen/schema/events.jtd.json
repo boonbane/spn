@@ -70,13 +70,14 @@
     "script_user_fn": {
       "metadata": { "verb": "Running", "verbosity": "debug" },
       "properties": {
+        "subject": { "ref": "subject" },
         "tag": { "type": "string" }
       }
     },
     "compile_start": {
       "metadata": { "verb": "Compiling" },
-      "optionalProperties": {
-        "version": { "type": "string" }
+      "properties": {
+        "subject": { "ref": "subject" }
       }
     },
     "warm_start": { "metadata": { "verb": "Building" }, "ref": "warm" },
@@ -149,21 +150,21 @@
     "embed_start": {
       "metadata": { "verb": "Embedding", "verbosity": "verbose" },
       "properties": {
-        "target": { "type": "string" },
+        "subject": { "ref": "subject" },
         "num_files": { "type": "uint32" }
       }
     },
     "embed_passed": {
       "metadata": { "verb": "Embedded", "verbosity": "debug" },
       "properties": {
-        "target": { "type": "string" },
+        "subject": { "ref": "subject" },
         "time_ns": { "type": "uint64", "metadata": { "field": "time" } }
       }
     },
     "embed_failed": {
       "metadata": { "verb": "Failed", "severity": "error" },
       "properties": {
-        "target": { "type": "string" },
+        "subject": { "ref": "subject" },
         "path": { "metadata": { "extern": "path" } },
         "error": { "type": "string" }
       }
@@ -171,6 +172,7 @@
     "node_failed": {
       "metadata": { "verb": "Failed", "severity": "error" },
       "properties": {
+        "subject": { "ref": "subject" },
         "tag": { "type": "string" },
         "reason": { "ref": "node_failure" },
         "path": { "metadata": { "extern": "path" } }
@@ -256,7 +258,7 @@
     }
   },
   "definitions": {
-    "node_failure": { "enum": ["remove", "create", "stray", "unproduced", "copy"] },
+    "node_failure": { "enum": ["remove", "create", "unproduced", "copy"] },
     "publish_root": { "enum": ["include", "share"] },
     "file_lock": { "enum": ["repo", "toolchain"] },
     "sweep": {
@@ -270,6 +272,9 @@
     "subject": {
       "properties": {
         "pkg": { "type": "string" },
+        "version": { "metadata": { "extern": "semver" } },
+        "unit": { "type": "uint64" },
+        "triple": { "metadata": { "extern": "triple" } },
         "target": { "type": "string" }
       }
     },

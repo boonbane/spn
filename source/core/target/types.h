@@ -26,6 +26,7 @@ typedef struct {
 typedef struct {
   spn_embed_kind_t kind;
   spn_path_t path;
+  spn_path_base_t base;
   sp_str_t dest;
   spn_embed_types_t types;
 } spn_embed_t;
@@ -33,7 +34,7 @@ typedef struct {
 typedef struct {
   spn_embed_kind_t kind;
   sp_str_t path;
-  spn_tree_t tree;
+  spn_path_base_t base;
   sp_str_t dest;
   spn_embed_types_t types;
   spn_when_t when;
@@ -47,12 +48,18 @@ typedef enum {
 typedef struct {
   spn_source_kind_t kind;
   spn_path_t path;
+  spn_path_base_t base;
 } spn_source_t;
+
+typedef struct {
+  spn_path_t path;
+  spn_path_base_t base;
+} spn_include_t;
 
 typedef struct {
   spn_source_kind_t kind;
   sp_str_t path;
-  spn_tree_t tree;
+  spn_path_base_t base;
   spn_when_t when;
 } spn_gated_source_t;
 
@@ -98,7 +105,7 @@ typedef struct {
 typedef struct {
   sp_str_t path;
   sp_str_t stub;
-  spn_tree_t tree;
+  spn_path_base_t base;
   spn_when_t when;
 } spn_gated_prebuilt_t;
 
@@ -158,7 +165,7 @@ struct si_target {
   const si_target_info_t* info;
   si_da(spn_source_t) source;
   si_da(spn_publish_t) publish;
-  si_da(spn_path_t) include;
+  si_da(spn_include_t) include;
   si_da(sp_str_t) define;
   si_da(sp_str_t) flags;
   si_da(sp_str_t) link_flags;

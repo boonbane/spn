@@ -47,7 +47,7 @@ static spn_err_union_t violation_err(sp_mem_t mem, spn_option_violation_t violat
 }
 
 static spn_resolved_dep_t* node_find_edge(spn_resolved_pkg_t* node, sp_intern_id_t name, spn_dep_kind_t kind) {
-  sp_da_for(node->edges, it) {
+  si_da_for(node->edges, it) {
     if (node->edges[it].id.name == name && node->edges[it].kind == kind) {
       return &node->edges[it];
     }
@@ -57,10 +57,10 @@ static spn_resolved_dep_t* node_find_edge(spn_resolved_pkg_t* node, sp_intern_id
 
 static void node_prune_edge(spn_resolved_pkg_t* node, spn_resolved_dep_t* edge) {
   u64 index = (u64)(edge - node->edges);
-  sp_for(it, sp_da_size(node->edges) - index - 1) {
+  sp_for(it, si_da_size(node->edges) - index - 1) {
     node->edges[index + it] = node->edges[index + it + 1];
   }
-  sp_da_pop(node->edges);
+  si_da_pop(node->edges);
 }
 
 static void sweep_unreachable(spn_session_t* session) {
@@ -68,23 +68,23 @@ static void sweep_unreachable(spn_session_t* session) {
 
   sp_ht(spn_pkg_id_t, u8) visited = SP_NULLPTR;
   sp_ht_init(mem, visited);
-  sp_da(spn_pkg_id_t) frontier = sp_da_new(mem, spn_pkg_id_t);
+  si_da(spn_pkg_id_t) frontier = sp_zero;
   spn_pkg_id_t root = session->root->id;
   sp_ht_insert(visited, root, (u8)true);
-  sp_da_push(frontier, root);
+  si_da_push(mem, frontier, root);
 
-  while (!sp_da_empty(frontier)) {
-    spn_pkg_id_t id = *sp_da_back(frontier);
-    sp_da_pop(frontier);
+  while (!si_da_empty(frontier)) {
+    spn_pkg_id_t id = *si_da_back(frontier);
+    si_da_pop(frontier);
 
     spn_resolved_pkg_t* node = sp_ht_getp(session->resolve, id);
     if (!node) {
       continue;
     }
-    sp_da_for(node->edges, it) {
+    si_da_for(node->edges, it) {
       if (!sp_ht_getp(visited, node->edges[it].id)) {
         sp_ht_insert(visited, node->edges[it].id, (u8)true);
-        sp_da_push(frontier, node->edges[it].id);
+        si_da_push(mem, frontier, node->edges[it].id);
       }
     }
   }
@@ -130,14 +130,14 @@ spn_err_t si_session_apply_options(spn_session_t* session, bool* reresolve) {
         };
 
         if (!sp_ht_getp(requests, edge->id)) {
-          sp_ht_insert(requests, edge->id, sp_da_new(mem, spn_option_request_t));
+          sp_ht_insert(requests, edge->id, SP_NULLPTR);
         }
-        sp_da_push(*sp_ht_getp(requests, edge->id), request);
+        si_da_push(mem, *sp_ht_getp(requests, edge->id), request);
 
         if (!sp_ht_getp(session->gates.seeds, dep->name.id)) {
-          sp_ht_insert(session->gates.seeds, dep->name.id, sp_da_new(mem, spn_option_request_t));
+          sp_ht_insert(session->gates.seeds, dep->name.id, SP_NULLPTR);
         }
-        sp_da_push(*sp_ht_getp(session->gates.seeds, dep->name.id), request);
+        si_da_push(mem, *sp_ht_getp(session->gates.seeds, dep->name.id), request);
       }
     }
 
@@ -150,9 +150,9 @@ spn_err_t si_session_apply_options(spn_session_t* session, bool* reresolve) {
       spn_option_subject_t subject = { .name = node->name, .is_root = node->source == SPN_PKG_SOURCE_ROOT, .options = node->options.decls };
       const spn_profile_info_t* profile = &session->builds.program->profile;
       si_options_merge(mem, subject, node_requests, spn_profile_facts(profile), &profile->options, profile->deps, &merged);
-      if (!sp_da_empty(merged.violations)) {
+      if (!si_da_empty(merged.violations)) {
         spn_err_t first = SPN_OK;
-        sp_da_for(merged.violations, vt) {
+        si_da_for(merged.violations, vt) {
           spn_err_t kind = spn_err_emit(session->ctx, violation_err(session->ctx->events->mem, merged.violations[vt]));
           if (!first) {
             first = kind;

@@ -133,17 +133,14 @@ static const test_t tests [] = {
 
 static u32 count_units(units_t* u, const expect_t* expect) {
   u32 count = 0;
-  sp_om_for(u->units.packages, pt) {
-    spn_pkg_unit_t* unit = sp_om_at(u->units.packages, pt);
+  si_om_for_each(u->units.packages, unit) {
     where_t where = unit->build == u->session.builds.metaprogram ? UNIT_METAPROGRAM : UNIT_PROGRAM;
     count += where == expect->where && sp_str_equal_cstr(unit->pkg.manifest->name.str, expect->pkg);
   }
-  sp_om_for(u->units.scripts, pt) {
-    spn_pkg_unit_t* unit = sp_om_at(u->units.scripts, pt);
+  si_om_for_each(u->units.scripts, unit) {
     count += expect->where == UNIT_SCRIPT && sp_str_equal_cstr(unit->pkg.manifest->name.str, expect->pkg);
   }
-  sp_om_for(u->configure.scripts, pt) {
-    spn_pkg_unit_t* unit = sp_om_at(u->configure.scripts, pt);
+  si_om_for_each(u->configure.scripts, unit) {
     count += expect->where == UNIT_CONFIGURE && sp_str_equal_cstr(unit->pkg.manifest->name.str, expect->pkg);
   }
   return count;
@@ -158,7 +155,7 @@ sp_test_each(unit_walk, packages, test_t, tests, .setup = spn_test_ctx_setup, .t
 
   u32 expected = 0;
   sp_carr_detect_len(it->expect, expected, it->expect[expected].pkg);
-  sp_must_eq(t, expected, (u32)(sp_om_size(u->units.packages) + sp_om_size(u->units.scripts) + sp_om_size(u->configure.packages) + sp_om_size(u->configure.scripts)));
+  sp_must_eq(t, expected, (u32)(si_om_size(u->units.packages) + si_om_size(u->units.scripts) + si_om_size(u->configure.packages) + si_om_size(u->configure.scripts)));
   sp_for(et, expected) {
     sp_test_kv_c(t, "pkg", it->expect[et].pkg);
     sp_expect_eq(t, 1, count_units(u, &it->expect[et]));

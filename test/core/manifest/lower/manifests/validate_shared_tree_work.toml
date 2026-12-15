@@ -1,7 +1,0 @@
-[package]
-name = "A"
-version = "1.0.0"
-
-[[lib]]
-name = "B"
-shared = [{ path = "libB.so", tree = "work" }]

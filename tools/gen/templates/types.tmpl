@@ -3,7 +3,7 @@ typedef struct {{ .tag }} {{ .tag }}_t;
 {{ end }}
 
 {{ for .oms }}
-typedef sp_str_om({{ .type }}) {{ .om_type }};
+typedef si_str_om({{ .type }}) {{ .om_type }};
 {{ end }}
 
 {{ for .structs }}

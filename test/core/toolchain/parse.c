@@ -134,13 +134,13 @@ static const issue_test_t issue_tests [] = {
 };
 
 static sp_err_t lower(sp_test_t* t, const c8* file, const spn_toolchain_decl_t** decl) {
-  sp_da(spn_toolchain_decl_t) decls = SP_NULLPTR;
+  si_da(spn_toolchain_decl_t) decls = SP_NULLPTR;
   sp_da(spn_toml_issue_t) issues = SP_NULLPTR;
   if (fixture_decls(t, file, &decls, &issues)) {
     return SP_ERR;
   }
   sp_must(t, sp_da_empty(issues));
-  sp_must_eq(t, 1, (u32)sp_da_size(decls));
+  sp_must_eq(t, 1, (u32)si_da_size(decls));
   *decl = &decls[0];
   return SP_OK;
 }
@@ -149,22 +149,22 @@ static sp_err_t check_launcher(sp_test_t* t, spn_toolchain_launcher_t launcher, 
   if (test_check_arg(t, launcher.program, (test_arg_t) { .name = expect.name, .path = expect.path, .root = expect.root })) {
     return SP_ERR;
   }
-  sp_must_strs_eq(t, launcher.args, sp_da_size(launcher.args), expect.args);
+  sp_must_strs_eq(t, launcher.args, si_da_size(launcher.args), expect.args);
   return SP_OK;
 }
 
-static sp_err_t check_targets(sp_test_t* t, sp_da(spn_toolchain_target_t) targets, const target_t* expect) {
+static sp_err_t check_targets(sp_test_t* t, si_da(spn_toolchain_target_t) targets, const target_t* expect) {
   u32 count = 0;
   while (count < max_targets && !fixture_triple_empty(expect[count].triple)) {
     count++;
   }
-  sp_must_eq(t, count, (u32)sp_da_size(targets));
+  sp_must_eq(t, count, (u32)si_da_size(targets));
   sp_for(it, count) {
     sp_expect(t, spn_triple_equal(expect[it].triple, targets[it].triple));
     sp_expect_str_eq_c(t, targets[it].spelling, expect[it].spelling);
     sp_expect_eq(t, expect[it].exceptions.flags[0] || expect[it].exceptions.link_flags[0], targets[it].exceptions.declared);
-    sp_must_strs_eq(t, targets[it].exceptions.flags, sp_da_size(targets[it].exceptions.flags), expect[it].exceptions.flags);
-    sp_must_strs_eq(t, targets[it].exceptions.link_flags, sp_da_size(targets[it].exceptions.link_flags), expect[it].exceptions.link_flags);
+    sp_must_strs_eq(t, targets[it].exceptions.flags, si_da_size(targets[it].exceptions.flags), expect[it].exceptions.flags);
+    sp_must_strs_eq(t, targets[it].exceptions.link_flags, si_da_size(targets[it].exceptions.link_flags), expect[it].exceptions.link_flags);
   }
   return SP_OK;
 }
@@ -184,7 +184,7 @@ sp_test_each(parse, decls, decl_test_t, decl_tests, .setup = spn_test_ctx_setup)
   if (check_launcher(t, decl->compiler, it->expect.compiler) || check_launcher(t, decl->cxx, it->expect.cxx) || check_launcher(t, decl->archiver, it->expect.archiver)) {
     return SP_ERR;
   }
-  sp_must_strs_eq(t, decl->link_args, sp_da_size(decl->link_args), it->expect.link_args);
+  sp_must_strs_eq(t, decl->link_args, si_da_size(decl->link_args), it->expect.link_args);
 
   switch (decl->source) {
     case SPN_TOOLCHAIN_SOURCE_DETECTED: {
@@ -195,7 +195,7 @@ sp_test_each(parse, decls, decl_test_t, decl_tests, .setup = spn_test_ctx_setup)
     case SPN_TOOLCHAIN_SOURCE_DISTRIBUTION: {
       u32 hosts = 0;
       sp_carr_detect_len(it->expect.hosts, hosts, !fixture_triple_empty(it->expect.hosts[hosts].triple));
-      sp_must_eq(t, hosts, (u32)sp_da_size(decl->hosts));
+      sp_must_eq(t, hosts, (u32)si_da_size(decl->hosts));
       sp_for(at, hosts) {
         host_t expect = it->expect.hosts[at];
         sp_expect(t, spn_triple_equal(decl->hosts[at].triple, expect.triple));
@@ -221,7 +221,7 @@ sp_test_each(parse, targets, target_test_t, target_tests, .setup = spn_test_ctx_
 
 sp_test_each(parse, issues, issue_test_t, issue_tests, .setup = spn_test_ctx_setup) {
   sp_mem_t mem = sp_test_arena(t);
-  sp_da(spn_toolchain_decl_t) decls = SP_NULLPTR;
+  si_da(spn_toolchain_decl_t) decls = SP_NULLPTR;
   sp_da(spn_toml_issue_t) issues = SP_NULLPTR;
   if (fixture_decls(t, it->file, &decls, &issues)) {
     return SP_ERR;

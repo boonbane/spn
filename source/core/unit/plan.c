@@ -28,27 +28,55 @@ static s32 compare_objects(const void* a, const void* b) {
   return sp_str_compare_alphabetical((*(spn_compile_unit_t* const*)a)->file.sub, (*(spn_compile_unit_t* const*)b)->file.sub);
 }
 
-static void add_object(spn_units_t* u, spn_target_unit_t* target, spn_path_t file) {
+static spn_err_t find_node(spn_units_t* u, spn_pkg_unit_t* pkg, sp_str_t tag, spn_node_ref_t* node) {
+  si_da_for(pkg->user_nodes, it) {
+    if (sp_str_equal(pkg->user_nodes[it].tag, tag)) {
+      *node = (spn_node_ref_t) { .pkg = pkg, .index = (u32)it };
+      return SPN_OK;
+    }
+  }
+  return spn_err_emit(u->ctx, (spn_err_union_t) {
+    .kind = SPN_ERR_NODE_UNKNOWN,
+    .node = { .pkg = pkg->pkg.manifest->name.str, .tag = tag },
+  });
+}
+
+static spn_err_t check_base(spn_units_t* u, spn_pkg_unit_t* pkg, spn_path_base_t base) {
+  switch (base.kind) {
+    case SPN_PATH_BASE_TREE: {
+      return SPN_OK;
+    }
+    case SPN_PATH_BASE_NODE: {
+      spn_node_ref_t node = sp_zero;
+      return find_node(u, pkg, base.node, &node);
+    }
+  }
+  sp_unreachable_return(SPN_ERROR);
+}
+
+sp_str_t si_object_name(sp_mem_t mem, const spn_target_unit_t* target, spn_path_t file) {
+  sp_str_t extension = spn_cc_object_extension(target->pkg->build->toolchain->cc.driver);
+  return sp_fmt(mem, "{}.{}", sp_fmt_str(sp_fs_get_name(file.sub)), sp_fmt_str(extension)).value;
+}
+
+static void add_object(spn_units_t* u, spn_target_unit_t* target, spn_path_t file, spn_path_base_t base, spn_lang_t lang) {
   spn_compile_unit_id_t id = {
     .target = target->id,
     .source = { .root = file.root, .sub = sp_intern(u->ctx->intern, file.sub).id },
   };
-  if (sp_om_has(u->objects, id)) {
+  if (si_om_has(u->objects, id)) {
     return;
   }
 
-  spn_tree_rel_t rel = spn_tree_rel(target->pkg->paths.roots, file);
-  sp_str_t prefix = rel.tree == SPN_TREE_NONE ? spn_path_root_label(file.root) : spn_tree_to_str(rel.tree);
-  sp_str_t extension = spn_cc_object_extension(target->pkg->build->toolchain->cc.driver);
-  sp_str_t name = sp_fmt(u->mem, "{}/{}.{}", sp_fmt_str(prefix), sp_fmt_str(rel.sub), sp_fmt_str(extension)).value;
-  sp_om_insert(u->objects, id, ((spn_compile_unit_t) {
+  si_om_insert(u->mem, u->objects, id, ((spn_compile_unit_t) {
     .id = id,
     .target = target,
-    .lang = spn_lang_from_path(rel.sub),
-    .name = name,
+    .lang = lang,
+    .name = si_object_name(u->mem, target, file),
     .file = { .root = file.root, .sub = sp_intern_find(u->ctx->intern, id.source.sub) },
+    .base = base,
   }));
-  sp_da_push(target->objects, sp_om_back(u->objects));
+  si_da_push(u->mem, target->objects, si_om_back(u->objects));
 }
 
 static spn_os_version_t max_os_version(spn_os_version_t current, spn_os_version_t candidate) {
@@ -56,15 +84,6 @@ static spn_os_version_t max_os_version(spn_os_version_t current, spn_os_version_
     return current.major < candidate.major ? candidate : current;
   }
   return current.minor < candidate.minor ? candidate : current;
-}
-
-static bool is_any_object_cxx(sp_da(spn_compile_unit_t*) objects) {
-  sp_da_for(objects, it) {
-    if (objects[it]->lang == SPN_LANG_CXX) {
-      return true;
-    }
-  }
-  return false;
 }
 
 static void push_requires(sp_mem_t mem, si_da(sp_str_t)* names, si_da(spn_requirement_t) requires, spn_requirement_kind_t kind) {
@@ -217,7 +236,7 @@ static spn_err_t lower_target(spn_units_t* u, spn_target_unit_t* unit) {
   *link = (spn_link_plan_t) {
     .cc = {
       .kind = kind,
-      .lang = is_any_object_cxx(unit->objects) ? SPN_LANG_CXX : SPN_LANG_C,
+      .lang = unit->langs[SPN_LANG_CXX] ? SPN_LANG_CXX : SPN_LANG_C,
       .exceptions = unit->exceptions,
       .import_undefined = build->script,
       .min_os = target->info->macos.min_os,
@@ -241,7 +260,7 @@ static spn_err_t lower_target(spn_units_t* u, spn_target_unit_t* unit) {
       case SI_CLOSURE_YIELD_LIB: {
         spn_target_unit_t* lib = entry->lib;
         link->cc.min_os = max_os_version(link->cc.min_os, lib->target->info->macos.min_os);
-        if (lib->target->info->no_link || (sp_da_empty(lib->objects) && sp_opt_is_null(lib->prebuilt))) {
+        if (lib->target->info->no_link || (si_da_empty(lib->target->source) && !lib->prebuilt.some)) {
           break;
         }
         switch (lib->lib_kind) {
@@ -252,7 +271,7 @@ static spn_err_t lower_target(spn_units_t* u, spn_target_unit_t* unit) {
           case SPN_LIB_KIND_STATIC: {
             spn_link_role_t role = dynamic && entry->public ? SPN_LINK_ROLE_WHOLE_ARCHIVE : SPN_LINK_ROLE_ARCHIVE;
             si_da_push(mem, link->deps, ((spn_link_dep_t) { .lib = lib, .role = role }));
-            if (is_any_object_cxx(lib->objects)) {
+            if (lib->langs[SPN_LANG_CXX]) {
               link->cc.lang = SPN_LANG_CXX;
             }
             link->cc.exceptions = link->cc.exceptions || lib->exceptions;
@@ -285,19 +304,19 @@ static spn_err_t lower_target(spn_units_t* u, spn_target_unit_t* unit) {
   if (profile->target.os == SPN_OS_MACOS) {
     compile.min_os = link->cc.min_os;
   }
-  sp_da_for(build->include, it) {
+  si_da_for(build->include, it) {
     si_da_push(scratch.mem, compile.include, build->include[it]);
   }
   si_da_for(pkg->pkg.include, it) {
-    si_da_push(scratch.mem, compile.include, pkg->pkg.include[it]);
+    si_da_push(scratch.mem, compile.include, pkg->pkg.include[it].path);
   }
   si_da_for(target->include, it) {
-    si_da_push(scratch.mem, compile.include, target->include[it]);
+    si_da_push(scratch.mem, compile.include, target->include[it].path);
   }
   si_da_for_value(unit->includes, dep) {
     si_da_push(scratch.mem, compile.include, dep->paths.include);
   }
-  sp_da_for(build->define, it) {
+  si_da_for(build->define, it) {
     si_da_push(scratch.mem, compile.define, build->define[it]);
   }
   si_da_for(pkg->pkg.define, it) {
@@ -317,8 +336,10 @@ static spn_err_t lower_target(spn_units_t* u, spn_target_unit_t* unit) {
       si_da_push(scratch.mem, compile.define, define);
     }
   }
-  sp_da_for_value(unit->objects, object) {
-    object->plan = si_cc_render_compile(mem, toolchain, profile, object->lang, &compile);
+  sp_for(lang, SPN_LANG_COUNT) {
+    if (unit->langs[lang]) {
+      unit->compile[lang] = si_cc_render_compile(mem, toolchain, profile, (spn_lang_t)lang, &compile);
+    }
   }
   sp_mem_end_scratch(scratch);
 
@@ -347,7 +368,7 @@ static spn_err_t lower_target(spn_units_t* u, spn_target_unit_t* unit) {
   }
 
   spn_target_emit_t* emit = &unit->emit;
-  if (sp_da_empty(unit->objects)) {
+  if (si_da_empty(target->source)) {
     if (!spn_path_empty(unit->prebuilt.value.path)) {
       emit->link.output = sp_fs_get_name(unit->prebuilt.value.path.sub);
     }
@@ -442,12 +463,11 @@ static spn_path_t staged_path(sp_mem_t mem, spn_target_unit_t* unit) {
 static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root, si_da(spn_target_unit_t*) roots, spn_build_plan_t* plan) {
   *plan = sp_zero_s(spn_build_plan_t);
 
-  sp_om_for(u->scripts, pt) {
-    si_da_push(u->mem, plan->pkgs, sp_om_at(u->scripts, pt));
+  si_om_for_each(u->scripts, pkg) {
+    si_da_push(u->mem, plan->pkgs, pkg);
   }
 
-  sp_om_for(u->packages, pt) {
-    spn_pkg_unit_t* pkg = sp_om_at(u->packages, pt);
+  si_om_for_each(u->packages, pkg) {
     si_da_push(u->mem, plan->pkgs, pkg);
     spn_publish_plan_t publish = { .pkg = pkg };
     si_da_for_value(pkg->pkg.publish.entries, entry) {
@@ -461,13 +481,33 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
     if (!si_da_empty(publish.entries)) {
       si_da_push(u->mem, plan->publishes, publish);
     }
-    sp_da_for_ptr(pkg->user_nodes, node) {
+    si_da_for(pkg->user_nodes, it) {
+      spn_user_node_t* node = &pkg->user_nodes[it];
+      if (!si_path_segment(node->tag)) {
+        return spn_err_emit(u->ctx, (spn_err_union_t) {
+          .kind = SPN_ERR_NODE_TAG,
+          .node = { .pkg = pkg->pkg.manifest->name.str, .tag = node->tag },
+        });
+      }
+      sp_for(prior, it) {
+        if (sp_str_equal(pkg->user_nodes[prior].tag, node->tag)) {
+          return spn_err_emit(u->ctx, (spn_err_union_t) {
+            .kind = SPN_ERR_NODE_DUPLICATE,
+            .node = { .pkg = pkg->pkg.manifest->name.str, .tag = node->tag },
+          });
+        }
+      }
       si_da_push(u->mem, plan->nodes, node);
+    }
+    si_da_for_value(pkg->pkg.include, include) {
+      spn_try(check_base(u, pkg, include.base));
+    }
+    si_da_for_value(publish.entries, entry) {
+      spn_try(check_base(u, pkg, entry.source.base));
     }
   }
 
-  sp_om_for(u->targets, tt) {
-    spn_target_unit_t* target = sp_om_at(u->targets, tt);
+  si_om_for_each(u->targets, target) {
     si_da_push(u->mem, plan->targets, target);
     if (target->target->info->kind == SPN_TARGET_KIND_CONFIGURE_METAPROGRAM) {
       si_da_for_value(target->target->source, source) {
@@ -500,24 +540,49 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
       }
     }
 
+    if (si_da_empty(target->target->source) && si_da_empty(target->target->info->prebuilt)) {
+      return spn_err_emit(u->ctx, (spn_err_union_t) {
+        .kind = SPN_ERR_TARGET_NO_SOURCES,
+        .target_no_sources = {
+          .pkg = target->pkg->pkg.manifest->name.str,
+          .name = target->target->info->name.str,
+          .target = target->pkg->build->profile.target,
+        },
+      });
+    }
+    si_da_for_value(target->target->include, include) {
+      spn_try(check_base(u, target->pkg, include.base));
+    }
     si_da_for_value(target->target->source, source) {
+      spn_lang_t lang = SPN_LANG_C;
+      if (!spn_lang_from_path(source.path.sub, &lang)) {
+        sp_unreachable_return(SPN_ERROR);
+      }
+      target->langs[lang] = true;
+      spn_try(check_base(u, target->pkg, source.base));
       switch (source.kind) {
         case SPN_SOURCE_FILE: {
-          add_object(u, target, source.path);
+          add_object(u, target, source.path, source.base, lang);
           break;
         }
         case SPN_SOURCE_GLOB: {
-          u64 first = sp_da_size(target->objects);
+          if (source.base.kind == SPN_PATH_BASE_NODE) {
+            si_da_push(u->mem, target->node_globs, ((si_node_glob_t) { .path = source.path, .base = source.base, .lang = lang }));
+            break;
+          }
+          u64 first = si_da_size(target->objects);
+          bool matched = false;
           spn_dag_glob_it_t glob = spn_dag_glob_it_new(scratch, &u->ctx->roots, source.path);
           while (spn_dag_glob_it_next(&glob)) {
             if (glob.entry.kind != SP_FS_KIND_DIR) {
-              add_object(u, target, spn_path_join(scratch, glob.base, glob.entry.rel));
+              matched = true;
+              add_object(u, target, spn_path_join(scratch, glob.base, glob.entry.rel), source.base, lang);
             }
           }
           spn_dag_glob_it_deinit(&glob);
-          if (glob.err) {
+          if (glob.err || !matched) {
             return spn_err_emit(u->ctx, (spn_err_union_t) {
-              .kind = SPN_ERR_TARGET_SOURCE_GLOB,
+              .kind = glob.err ? SPN_ERR_TARGET_SOURCE_GLOB : SPN_ERR_TARGET_SOURCE_EMPTY,
               .target_source = {
                 .pkg = target->pkg->pkg.manifest->name.str,
                 .name = target->target->info->name.str,
@@ -525,12 +590,15 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
               },
             });
           }
-          sp_os_qsort(target->objects + first, sp_da_size(target->objects) - first, sizeof(*target->objects), compare_objects);
+          sp_os_qsort(target->objects + first, si_da_size(target->objects) - first, sizeof(*target->objects), compare_objects);
           break;
         }
       }
     }
-    if (is_any_object_cxx(target->objects)) {
+    si_da_for_value(target->target->embed, embed) {
+      spn_try(check_base(u, target->pkg, embed.base));
+    }
+    if (target->langs[SPN_LANG_CXX]) {
       spn_build_unit_t* build = target->pkg->build;
       if (spn_arg_empty(build->toolchain->cc.cxx.program)) {
         return spn_err_emit(u->ctx, (spn_err_union_t) {
@@ -556,7 +624,7 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
         });
       }
     }
-    if (sp_da_empty(target->objects)) {
+    if (si_da_empty(target->target->source)) {
       si_da_clear(target->requires);
     }
   }
@@ -617,7 +685,7 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
         .shared = target->lib_kind != SPN_LIB_KIND_STATIC && image,
       };
     }
-    if (!target->products.static_lib && !target->products.shared && !sp_da_empty(target->objects)) {
+    if (!target->products.static_lib && !target->products.shared && !si_da_empty(target->target->source)) {
       return linkage_err(u, target, SPN_LIB_KIND_STATIC, static_requester(profile), sp_str_lit(""));
     }
   }
@@ -656,11 +724,9 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
         .path = staged,
       },
     };
-    si_da_push(u->mem, plan->claims, ((spn_dag_claim_t) { .path = staged, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
     spn_path_t dir = spn_path_parent(closure.exe.path);
     if (!sp_str_empty(exe->emit.link.pdb)) {
       closure.exe.pdb = spn_path_join(u->mem, dir, exe->emit.link.pdb);
-      si_da_push(u->mem, plan->claims, ((spn_dag_claim_t) { .path = closure.exe.pdb, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
     }
     si_closure_it_t it = si_closure_it(scratch, SI_CLOSURE_CHASE_SHARED);
     si_closure_it_push(&it, exe);
@@ -693,10 +759,6 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
       }
       if (!owner) {
         si_ht_insert(scratch, claimed.libs, entry.path, lib);
-        si_da_push(u->mem, plan->claims, ((spn_dag_claim_t) { .path = entry.path, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
-        if (!spn_path_empty(entry.pdb)) {
-          si_da_push(u->mem, plan->claims, ((spn_dag_claim_t) { .path = entry.pdb, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
-        }
       }
       si_da_push(u->mem, closure.libs, entry);
     }
@@ -753,31 +815,17 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
           });
         }
         si_ht_insert(scratch, claimed.files, path, file);
-        si_da_push(u->mem, plan->claims, ((spn_dag_claim_t) { .path = path, .kind = SPN_DAG_ARTIFACT_KIND_FILE }));
       }
       si_da_push(u->mem, closure->files, ((spn_stage_file_t) { .source = file, .path = path }));
     }
   }
 
   if (root) {
+    spn_path_t project = spn_path_from_root(SPN_PATH_ROOT_PROJECT);
     si_da_for_value(root->pkg.manifest->stage, copy) {
-      spn_user_output_t* from = SP_NULLPTR;
-      sp_da_for(root->user_nodes, nt) {
-        si_da_for_ptr(root->user_nodes[nt].outputs, output) {
-          if (sp_str_equal(output->sub, copy.sub)) {
-            from = output;
-          }
-        }
-      }
-      if (!from) {
-        return spn_err_emit(u->ctx, (spn_err_union_t) {
-          .kind = SPN_ERR_STAGE_UNPRODUCED,
-          .dag = { .path = copy.sub },
-        });
-      }
-      spn_path_t to = spn_path_join(u->mem, spn_path_from_root(SPN_PATH_ROOT_PROJECT), copy.to);
-      si_da_push(u->mem, plan->stages, ((spn_stage_plan_t) { .from = from, .to = to }));
-      si_da_push(u->mem, plan->claims, ((spn_dag_claim_t) { .path = to, .kind = from->kind }));
+      si_stage_plan_t stage = { .sub = copy.sub, .to = spn_path_join(u->mem, project, copy.to) };
+      spn_try(find_node(u, root, copy.node, &stage.node));
+      si_da_push(u->mem, plan->stages, stage);
     }
   }
   return SPN_OK;

@@ -24,7 +24,7 @@ static spn_err_t run_linker(sp_mem_t mem, const si_dag_ctx_t* c, si_link_t* link
   }
   switch (link->objects.kind) {
     case SPN_DAG_BUILD_OBJECTS_DIRECT: {
-      files.objects = si_dag_build_paths(mem, c, link->objects.ids);
+      files.objects = si_dag_build_object_paths(mem, c, link->objects.ids, link->objects.expansion);
       break;
     }
     case SPN_DAG_BUILD_OBJECTS_RSP: {
@@ -69,8 +69,9 @@ static spn_err_t run_linker(sp_mem_t mem, const si_dag_ctx_t* c, si_link_t* link
 }
 
 spn_err_t si_on_link(const si_dag_ctx_t* c, void* user_data) {
+  si_link_t* link = (si_link_t*)user_data;
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
-  spn_err_t err = run_linker(s.mem, c, (si_link_t*)user_data);
+  spn_err_t err = run_linker(s.mem, c, link);
   sp_mem_end_scratch(s);
   return err;
 }

@@ -103,7 +103,7 @@ sp_test_each(config, lower, test_t, tests) {
   spn_cg_config_t cg = sp_zero;
   spn_toml_load_config(&ctx, (spn_path_t) { .sub = path }, &cg);
 
-  sp_da(spn_toolchain_decl_t) toolchains = spn_toolchains_lower_list(&ctx, SPN_PATH_ROOT_NONE, cg.toolchain);
+  si_da(spn_toolchain_decl_t) toolchains = spn_toolchains_lower_list(&ctx, SPN_PATH_ROOT_NONE, cg.toolchain);
 
   const expect_t* expect = &it->expect;
   u32 num_issues = 0;
@@ -116,7 +116,7 @@ sp_test_each(config, lower, test_t, tests) {
 
   u32 num_toolchains = 0;
   sp_carr_detect_len(expect->toolchains, num_toolchains, expect->toolchains[num_toolchains].name);
-  sp_must_eq(t, num_toolchains, (u32)sp_da_size(toolchains));
+  sp_must_eq(t, num_toolchains, (u32)si_da_size(toolchains));
   sp_for(n, num_toolchains) {
     const toolchain_t* expected = &expect->toolchains[n];
     sp_expect_str_eq_c(t, toolchains[n].name.str, expected->name);

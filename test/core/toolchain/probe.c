@@ -302,7 +302,7 @@ sp_test_each(probe, resolve, test_t, tests, .setup = spn_test_ctx_setup) {
         break;
       }
       case PROBE_ACTION_POISON: {
-        spn_probe_entry_t** entry = sp_str_om_getp(cache.entries, file_path(mem, root, action.file.path));
+        spn_probe_entry_t** entry = si_str_om_getp(cache.entries, file_path(mem, root, action.file.path));
         sp_must(t, entry);
         (*entry)->hash += 1;
         break;
@@ -326,8 +326,8 @@ sp_test_each(probe, resolve, test_t, tests, .setup = spn_test_ctx_setup) {
         spn_err_t err = spn_toolchain_probe(&cc, &roots, spn_search_rules(spn_host_detect().os), sp_fs_join_path(mem, root, sp_str_lit("A")), &cache, mem, &identity);
         sp_must_eq(t, (u32)action.probe.err, (u32)err);
         if (err) {
-          sp_da(spn_event_t) errs = spn_test_drain_errs(mem);
-          sp_must_eq(t, 1, sp_da_size(errs));
+          si_da(spn_event_t) errs = spn_test_drain_errs(mem);
+          sp_must_eq(t, 1, si_da_size(errs));
           sp_expect_eq(t, errs[0].err.kind, action.probe.err);
           sp_expect_str_eq_c(t, errs[0].err.program.name, "A");
           sp_expect_str_eq(t, errs[0].err.program.program, spn_arg_str(&roots, mem, missing_program(&declared, action.probe.missing)));

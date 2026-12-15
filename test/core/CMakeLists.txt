@@ -12,7 +12,6 @@ add_executable(core
   sim.c
   intern.c
   lazy.c
-  stable_map.c
   array.c
   hash_table.c
   ordered_map.c
@@ -116,15 +115,14 @@ add_executable(core
   paths/canonicalize.c
   paths/cwd.c
   paths/head.c
-  paths/label.c
   paths/normal.c
   paths/path.c
   paths/resolve.c
   paths/roots.c
+  paths/segment.c
   paths/set.c
   paths/stage.c
   paths/tree_path.c
-  paths/tree_rel.c
   profile/overlay.c
   profile/profile.c
   publish/publish.c
@@ -182,6 +180,7 @@ add_executable(core
   unit/lower.c
   unit/lower_stage_rows.c
   unit/lower_stdinc.c
+  unit/nodes.c
   unit/objects.c
   unit/paths.c
   unit/staged.c
@@ -253,7 +252,6 @@ add_test(NAME core COMMAND "$<TARGET_FILE:core>" WORKING_DIRECTORY "${CMAKE_SOUR
 
 # DAG tests: dag/*.c run in both binaries; dag/sim needs the sim's deterministic mtimes, dag/os needs a real filesystem.
 set(DAG_TEST_SOURCES
-  ${TEST_TOOLS}/dag/track.c
   ${TEST_TOOLS}/sim/sim.c
   ${TEST_TOOLS}/path_roots.c
 )

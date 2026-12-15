@@ -4,6 +4,7 @@
 #include "sp.h"
 #include "sp/sp_math.h"
 #include "sp/sp_prompt.h"
+#include "array/array.h"
 
 #include "spn/host.h"
 
@@ -11,7 +12,8 @@ typedef struct {
   sp_io_writer_t base;
   sp_prompt_ctx_t* prompt;
   sp_io_writer_t* downstream;
-  sp_da(c8) partial;
+  sp_mem_t mem;
+  si_da(c8) partial;
   u32 deferred_blanks;
 } spn_tui_line_writer_t;
 
@@ -42,7 +44,8 @@ typedef struct {
   sp_sys_event_t wake;
   sp_str_ht(bool) seen_url;
   sp_str_ht(bool) seen_fetch;
-  sp_da(spn_tui_buffered_log_t) buffered_logs;
+  sp_ht(u64, bool) seen_unit;
+  si_da(spn_tui_buffered_log_t) buffered_logs;
   u32 num_downloads;
   sp_ht(u64, u32) thread_ids;
 

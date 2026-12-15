@@ -1,0 +1,28 @@
+[package]
+name = "A"
+version = "1.0.0"
+include = ["build/D"]
+
+[package.publish]
+include = [{ from = "build/*.h" }]
+
+[[lib]]
+name = "B"
+kinds = ["shared"]
+source = ['build\b.c', "builder/b.c", { path = "build/b.c", node = "N" }]
+linker_script = ["build/b.ld"]
+embed = [{ path = "build/b.bin", dest = "b.bin" }]
+
+[[lib]]
+name = "C"
+source = ["c.c"]
+publish.include = [{ from = "build/c.h" }]
+
+[[lib]]
+name = "D"
+source = ["d.c"]
+include = ["build"]
+
+[[lib]]
+name = "F"
+shared = [{ path = "build/F.dll", stub = "build/F.lib" }]

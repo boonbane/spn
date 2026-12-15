@@ -4,7 +4,7 @@ static bool builtins_is_sha256(sp_str_t str) {
   return str.len == 64 && test_str_is_hex(str);
 }
 
-static sp_err_t builtins_decls(sp_test_t* t, sp_da(spn_toolchain_decl_t)* decls) {
+static sp_err_t builtins_decls(sp_test_t* t, si_da(spn_toolchain_decl_t)* decls) {
   sp_str_t toml = sp_zero;
   if (spn_test_builtin_toml(t, &toml)) {
     return SP_ERR;
@@ -29,13 +29,13 @@ static const runtime_test_t runtime_tests [] = {
 
 sp_test_each(builtins, runtimes, runtime_test_t, runtime_tests, .setup = spn_test_ctx_setup) {
   sp_mem_t mem = sp_test_arena(t);
-  sp_da(spn_toolchain_decl_t) decls = SP_NULLPTR;
+  si_da(spn_toolchain_decl_t) decls = SP_NULLPTR;
   if (builtins_decls(t, &decls)) {
     return SP_ERR;
   }
   spn_toolchain_catalog_t catalog = sp_zero;
   spn_toolchain_catalog_init(&catalog, (spn_triple_t) HOST_X64_WINDOWS, fixture_sdks(mem, (fixture_sdks_t) { .msvc = { { { "/X" }, SPN_ARCH_X64 } } }), mem);
-  sp_da_for(decls, at) {
+  si_da_for(decls, at) {
     spn_toolchain_catalog_add(&catalog, decls[at]);
   }
 
@@ -48,13 +48,13 @@ sp_test_each(builtins, runtimes, runtime_test_t, runtime_tests, .setup = spn_tes
 }
 
 sp_test(builtins, well_formed, .setup = spn_test_ctx_setup) {
-  sp_da(spn_toolchain_decl_t) decls = SP_NULLPTR;
+  si_da(spn_toolchain_decl_t) decls = SP_NULLPTR;
   if (builtins_decls(t, &decls)) {
     return SP_ERR;
   }
-  sp_must(t, !sp_da_empty(decls));
+  sp_must(t, !si_da_empty(decls));
 
-  sp_da_for(decls, it) {
+  si_da_for(decls, it) {
     spn_toolchain_decl_t* decl = &decls[it];
     sp_expect(t, !spn_arg_empty(decl->cxx.program));
 
@@ -64,7 +64,7 @@ sp_test(builtins, well_formed, .setup = spn_test_ctx_setup) {
       }
       case SPN_TOOLCHAIN_SOURCE_DISTRIBUTION: {
         sp_expect(t, !sp_str_empty(decl->version));
-        sp_da_for(decl->hosts, ht) {
+        si_da_for(decl->hosts, ht) {
           spn_artifact_t artifact = decl->hosts[ht].artifact;
           sp_expect(t, sp_str_starts_with(artifact.url, sp_str_lit("https://")));
           sp_expect(t, builtins_is_sha256(artifact.sha256));

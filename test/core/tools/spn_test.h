@@ -18,8 +18,8 @@
 #include "hash/sha256/sha256.h"
 
 sp_err_t spn_test_ctx_setup(sp_test_t* t);
-sp_da(spn_event_t) spn_test_drain_errs(sp_mem_t mem);
-void     spn_test_lower_toolchains(sp_test_t* t, sp_str_t toml, spn_path_root_t base, sp_da(spn_toolchain_decl_t)* decls, sp_da(spn_toml_issue_t)* issues);
+si_da(spn_event_t) spn_test_drain_errs(sp_mem_t mem);
+void     spn_test_lower_toolchains(sp_test_t* t, sp_str_t toml, spn_path_root_t base, si_da(spn_toolchain_decl_t)* decls, sp_da(spn_toml_issue_t)* issues);
 sp_err_t spn_test_builtin_toml(sp_test_t* t, sp_str_t* toml);
 
 static inline sp_str_t test_sha256_hex(sp_mem_t mem, sp_str_t data) {

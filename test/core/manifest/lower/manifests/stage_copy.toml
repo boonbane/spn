@@ -3,7 +3,4 @@ name = "t"
 version = "0.0.1"
 
 [stage]
-copy = [
-  { from = "G.txt", to = "gen/G.txt" },
-  { from = "D", to = "share/D" },
-]
+copy = [{ node = "N", from = "G.txt", to = "gen/G.txt" }]

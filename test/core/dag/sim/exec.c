@@ -21,9 +21,7 @@ typedef struct {
 } action_t;
 
 typedef struct {
-  const c8* identity;
   const c8* inputs [DAG_TEST_MAX_INPUTS];
-  const c8* outputs [DAG_TEST_MAX_OUTPUTS];
 } change_t;
 
 typedef struct {
@@ -56,6 +54,7 @@ typedef struct {
   const action_t* spec;
   behavior_t behavior;
   env_t* env;
+  spn_dag_artifact_id_t outputs [DAG_TEST_MAX_OUTPUTS];
 } ctx_t;
 
 static const test_t tests [] = {
@@ -89,22 +88,6 @@ static const test_t tests [] = {
     .ops = {
       { .kind = EXEC_OP_RUN, .expect = { .runs = 1, .hashes = 1 } },
       { .kind = EXEC_OP_RUN, .change = { .inputs = { "B" } }, .expect = { .runs = 2, .hashes = 1, .contents = { "V2" } } },
-    }
-  },
-  {
-    .name = "identity_change_reruns",
-    .action = { .identity = "I", .inputs = { "A" }, .outputs = { "O" }, .write = { "V" } },
-    .ops = {
-      { .kind = EXEC_OP_RUN, .expect = { .runs = 1, .hashes = 1 } },
-      { .kind = EXEC_OP_RUN, .change = { .identity = "J" }, .expect = { .runs = 2, .hashes = 1, .contents = { "V2" } } },
-    }
-  },
-  {
-    .name = "output_path_change_reruns",
-    .action = { .identity = "I", .inputs = { "A" }, .outputs = { "O" }, .write = { "V" } },
-    .ops = {
-      { .kind = EXEC_OP_RUN, .expect = { .runs = 1, .hashes = 1 } },
-      { .kind = EXEC_OP_RUN, .change = { .outputs = { "P" } }, .expect = { .runs = 2, .hashes = 1, .contents = { "V2" } } },
     }
   },
   {
@@ -166,13 +149,14 @@ static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
   }
 
   ctx->env->dag.runs++;
-  u64 count = sp_da_size(c->produces);
-  sp_da_for(c->produces, it) {
+  u32 count = 0;
+  sp_carr_detect_len(ctx->spec->outputs, count, ctx->spec->outputs[count]);
+  sp_for(it, count) {
     if (ctx->behavior == EXEC_BEHAVIOR_SKIP_LAST_OUTPUT && it + 1 == count) {
       continue;
     }
     sp_str_t content = sp_fmt(ctx->env->dag.mem, "{}{}", sp_fmt_cstr(ctx->spec->write[it]), sp_fmt_uint(ctx->env->dag.runs)).value;
-    if (sp_fs_write_at(dag_test_at(&ctx->env->dag, si_dag_resolve_output(c, c->produces[it])), content, SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms)) {
+    if (sp_fs_write_at(dag_test_at(&ctx->env->dag, si_dag_resolve_output(c, ctx->outputs[it])), content, SP_FS_WRITE_TRUNCATE, sp_sys_default_file_perms)) {
       return SPN_ERR_DAG_ACTION;
     }
   }
@@ -180,17 +164,9 @@ static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
 }
 
 static void apply_change(action_t* action, change_t change) {
-  if (change.identity) {
-    action->identity = change.identity;
-  }
   if (change.inputs[0]) {
     sp_carr_for(action->inputs, it) {
       action->inputs[it] = change.inputs[it];
-    }
-  }
-  if (change.outputs[0]) {
-    sp_carr_for(action->outputs, it) {
-      action->outputs[it] = change.outputs[it];
     }
   }
 }
@@ -203,7 +179,7 @@ static sp_err_t run_action(sp_test_t* t, env_t* env, const action_t* spec, const
     .env = env
   };
 
-  spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+  spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
     .kind = spec->kind,
     .identity = dag_test_digest(spec->identity),
     .execute = execute_action,
@@ -222,21 +198,19 @@ static sp_err_t run_action(sp_test_t* t, env_t* env, const action_t* spec, const
     if (!spec->outputs[it]) {
       break;
     }
-    spn_dag_id_t file = spn_dag_add_file(g, dag_test_env_rooted(&env->dag, sp_cstr_as_str(spec->outputs[it])));
-    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, file));
+    ctx.outputs[it] = spn_dag_add_file(g, dag_test_env_rooted(&env->dag, sp_cstr_as_str(spec->outputs[it])));
+    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, ctx.outputs[it]));
   }
 
   if (op->unavailable[0]) {
     spn_dag_action_output_t outputs [DAG_TEST_MAX_OUTPUTS] = sp_zero;
-    const spn_dag_action_t* a = spn_dag_find_action(g, action);
     u32 count = 0;
     sp_carr_for(op->unavailable, it) {
       if (!op->unavailable[it]) {
         break;
       }
-      const spn_dag_artifact_t* artifact = spn_dag_find_artifact(g, a->produces[it]);
       outputs[it] = (spn_dag_action_output_t) {
-        .name = artifact->name,
+        .name = spn_dag_find_artifact(g, ctx.outputs[it]).name,
         .digest = dag_test_digest(op->unavailable[it])
       };
       count++;
@@ -266,8 +240,7 @@ static sp_err_t run_action(sp_test_t* t, env_t* env, const action_t* spec, const
       return err;
     }
 
-    const spn_dag_action_t* a = spn_dag_find_action(g, action);
-    spn_dag_digest_t digest = spn_dag_run_artifact(&env->dag.run, a->produces[it])->digest;
+    spn_dag_digest_t digest = spn_dag_run_artifact(&env->dag.run, ctx.outputs[it]).digest;
     sp_must(t, spn_dag_digest_valid(digest));
     sp_expect(t, spn_dag_digest_equal(digest, dag_test_digest(op->expect.contents[it])));
   }

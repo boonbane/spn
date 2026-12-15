@@ -30,6 +30,7 @@ typedef struct {
 typedef struct {
   dag_test_env_t dag;
   const run_t* run;
+  spn_dag_artifact_id_t output;
 } env_t;
 
 static const test_t tests [] = {
@@ -114,7 +115,7 @@ static const test_t tests [] = {
 static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
   env_t* env = (env_t*)user_data;
   env->dag.runs++;
-  spn_path_t output = si_dag_resolve_output(c, c->produces[0]);
+  spn_path_t output = si_dag_resolve_output(c, env->output);
   sp_fs_create_dir_at(dag_test_at(&env->dag, output));
   sp_carr_for(env->run->files, it) {
     if (!env->run->files[it].path) {
@@ -169,12 +170,13 @@ sp_test_each(dag_tree, exec, test_t, tests) {
     u32 hashed = dag_test_hashed(&env.dag);
 
     spn_dag_t* g = dag_test_env_graph(&env.dag);
-    spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
       .identity = dag_test_digest(run->identity),
       .execute = execute_action,
       .user_data = &env
     });
-    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, spn_dag_add_tree(g, tree)));
+    env.output = spn_dag_add_tree(g, tree);
+    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, env.output));
 
     sp_expect_eq(t, SPN_OK, dag_test_run(&env.dag));
     sp_expect_eq(t, run->expect.runs, env.dag.runs);

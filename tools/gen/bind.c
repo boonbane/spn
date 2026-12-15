@@ -119,7 +119,7 @@ static bool value_is_str(gen_field_t* f) {
 
 static sp_str_t present(gen_t* g, gen_field_t* f, sp_str_t recv) {
   if (f->kind == FIELD_KEYED) {
-    return sp_fmt(g->mem, "sp_om_size({}{}) > 0", sp_fmt_str(recv), sp_fmt_str(f->name)).value;
+    return sp_fmt(g->mem, "si_om_size({}{}) > 0", sp_fmt_str(recv), sp_fmt_str(f->name)).value;
   }
   if (f->required && !value_is_str(f)) {
     return sp_str_lit("true");

@@ -169,7 +169,7 @@ static spn_err_t write_outputs(sp_io_writer_t* io, sp_mem_t mem, const spn_dag_a
   return SPN_OK;
 }
 
-static bool parse_outputs(sp_str_t content, sp_da(spn_dag_action_output_t)* outputs) {
+static bool parse_outputs(sp_mem_t mem, sp_str_t content, si_da(spn_dag_action_output_t)* outputs) {
   sp_str_t cursor = content;
   if (!row_header(&cursor, '2')) {
     return false;
@@ -179,7 +179,7 @@ static bool parse_outputs(sp_str_t content, sp_da(spn_dag_action_output_t)* outp
     if (!parse_output_row(&cursor, &output)) {
       return false;
     }
-    sp_da_push(*outputs, output);
+    si_da_push(mem, *outputs, output);
   }
   return true;
 }
@@ -220,28 +220,19 @@ static bool parse_obs_row(sp_str_t* cursor, spn_dag_obs_t* out) {
   return true;
 }
 
-#define obs_version '8'
+#define obs_version '9'
 
-static spn_err_t write_obs(sp_io_writer_t* io, sp_mem_t mem, const spn_dag_pathset_t* set) {
+static spn_err_t write_obs(sp_io_writer_t* io, const spn_dag_pathset_t* set) {
   spn_try(write_header(io, obs_version));
-  if (sp_fmt_io(io, "{}\n", sp_fmt_str(spn_dag_digest_hex(mem, set->pinned)))) {
-    return SPN_ERR_DAG_STORE_WRITE;
-  }
-  sp_da_for(set->obs, it) {
+  si_da_for(set->obs, it) {
     spn_try(write_obs_row(io, set->obs + it));
   }
   return SPN_OK;
 }
 
-static bool parse_obs(sp_str_t content, spn_dag_pathset_t* set) {
+static bool parse_obs(sp_mem_t mem, sp_str_t content, spn_dag_pathset_t* set) {
   sp_str_t cursor = content;
   if (!row_header(&cursor, obs_version)) {
-    return false;
-  }
-  if (!row_digest(&cursor, &set->pinned)) {
-    return false;
-  }
-  if (!row_lit(&cursor, '\n')) {
     return false;
   }
   while (cursor.len) {
@@ -249,19 +240,19 @@ static bool parse_obs(sp_str_t content, spn_dag_pathset_t* set) {
     if (!parse_obs_row(&cursor, &obs)) {
       return false;
     }
-    sp_da_push(set->obs, obs);
+    si_da_push(mem, set->obs, obs);
   }
   return true;
 }
 
-static bool load_outputs(spn_dag_action_cache_t* c, spn_dag_digest_t key, sp_da(spn_dag_action_output_t)* outputs) {
+static bool load_outputs(spn_dag_action_cache_t* c, spn_dag_digest_t key, si_da(spn_dag_action_output_t)* outputs) {
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
 
   sp_path_t path = entry_at(c->roots, c->dir, s.mem, key);
   sp_str_t content = sp_zero;
   bool ok = false;
   if (!sp_fs_read_at(c->mem, path, &content)) {
-    ok = parse_outputs(content, outputs);
+    ok = parse_outputs(c->mem, content, outputs);
     if (ok) {
       touch(path);
     }
@@ -291,7 +282,7 @@ static void save_obs(spn_dag_obs_table_t* d, spn_dag_digest_t key, const spn_dag
 
   sp_io_dyn_mem_writer_t sink = sp_zero;
   sp_io_dyn_mem_writer_init(s.mem, &sink);
-  if (!write_obs(&sink.base, s.mem, set)) {
+  if (!write_obs(&sink.base, set)) {
     sp_fs_write_at(entry_at(d->roots, d->dir, s.mem, key), sp_io_dyn_mem_writer_as_str(&sink), SP_FS_WRITE_REPLACE, sp_sys_default_file_perms);
     if (d->stats) {
       sp_atomic_u32_add(&d->stats->cache_writes, 1, SP_ATOMIC_RELAXED);
@@ -328,7 +319,6 @@ bool spn_dag_action_cache_get(spn_dag_action_cache_t* c, spn_dag_digest_t key, s
   }
 
   spn_dag_action_entry_t loaded = sp_zero;
-  sp_da_init(c->mem, loaded.outputs);
   if (!load_outputs(c, key, &loaded.outputs)) {
     sp_mutex_unlock(&c->mutex);
     return false;
@@ -346,9 +336,8 @@ bool spn_dag_action_cache_get(spn_dag_action_cache_t* c, spn_dag_digest_t key, s
 void spn_dag_action_cache_put(spn_dag_action_cache_t* c, spn_dag_digest_t key, const spn_dag_action_output_t* outputs, u32 count) {
   sp_mutex_lock(&c->mutex);
   spn_dag_action_entry_t entry = sp_zero;
-  sp_da_init(c->mem, entry.outputs);
   sp_for(it, count) {
-    sp_da_push(entry.outputs, ((spn_dag_action_output_t) {
+    si_da_push(c->mem, entry.outputs, ((spn_dag_action_output_t) {
       .name = sp_str_copy(c->mem, outputs[it].name),
       .digest = outputs[it].digest
     }));
@@ -356,7 +345,7 @@ void spn_dag_action_cache_put(spn_dag_action_cache_t* c, spn_dag_digest_t key, c
   sp_ht_insert(c->entries, key, entry);
 
   if (!spn_path_empty(c->dir)) {
-    save_outputs(c, key, entry.outputs, sp_da_size(entry.outputs));
+    save_outputs(c, key, entry.outputs, si_da_size(entry.outputs));
     if (c->stats) {
       sp_atomic_u32_add(&c->stats->cache_writes, 1, SP_ATOMIC_RELAXED);
     }
@@ -393,11 +382,16 @@ void spn_dag_obs_table_init(spn_dag_obs_table_t* d, sp_mem_t mem, const spn_path
   d->mem = sp_mem_arena_as_allocator(d->arena);
   d->roots = roots;
   d->dir = spn_path_copy(d->mem, dir);
+  d->untracked = SP_NULLPTR;
   sp_ht_init(d->mem, d->entries);
 
   if (!spn_path_empty(d->dir)) {
     sp_fs_create_dir_at(spn_path_at(roots, d->dir));
   }
+}
+
+void si_dag_obs_table_untrack(spn_dag_obs_table_t* d, spn_path_t dir) {
+  si_da_push(d->mem, d->untracked, spn_path_copy(d->mem, dir));
 }
 
 bool spn_dag_obs_table_get(spn_dag_obs_table_t* d, spn_dag_digest_t weak, spn_dag_pathset_t* set) {
@@ -418,8 +412,6 @@ bool spn_dag_obs_table_get(spn_dag_obs_table_t* d, spn_dag_digest_t weak, spn_da
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   sp_path_t path = entry_at(d->roots, d->dir, s.mem, weak);
 
-  // @spader Read the file and immediately copy it so the IO happens outside
-  // of the mutex. I haven't measured this and it's probably stupid.
   sp_str_t content = sp_zero;
   if (sp_fs_read_at(s.mem, path, &content)) {
     sp_mem_end_scratch(s);
@@ -428,12 +420,11 @@ bool spn_dag_obs_table_get(spn_dag_obs_table_t* d, spn_dag_digest_t weak, spn_da
 
   sp_mutex_lock(&d->mutex);
   spn_dag_pathset_t loaded = sp_zero;
-  sp_da_init(d->mem, loaded.obs);
-  bool ok = parse_obs(sp_str_copy(d->mem, content), &loaded);
+  bool ok = parse_obs(d->mem, sp_str_copy(d->mem, content), &loaded);
   if (ok) {
     if (d->stats) {
       sp_atomic_u32_add(&d->stats->cache_reads, 1, SP_ATOMIC_RELAXED);
-      sp_atomic_u32_add(&d->stats->obs_rows, (u32)sp_da_size(loaded.obs), SP_ATOMIC_RELAXED);
+      sp_atomic_u32_add(&d->stats->obs_rows, (u32)si_da_size(loaded.obs), SP_ATOMIC_RELAXED);
     }
     sp_ht_insert(d->entries, weak, loaded);
     *set = loaded;
@@ -452,30 +443,22 @@ bool spn_dag_obs_table_get(spn_dag_obs_table_t* d, spn_dag_digest_t weak, spn_da
 
 void spn_dag_observe(spn_dag_obs_set_t* set, spn_dag_obs_t obs) {
   spn_dag_obs_table_t* d = set->table;
-  sp_mutex_lock(&d->mutex);
-  if (!set->rows) {
-    sp_da_init(d->mem, set->rows);
+  si_da_for(d->untracked, it) {
+    if (spn_path_within(d->untracked[it], obs.path).within) {
+      return;
+    }
   }
+
+  sp_mutex_lock(&d->mutex);
   obs.path.sub = sp_str_copy(d->mem, obs.path.sub);
   obs.filter = sp_str_copy(d->mem, obs.filter);
-  sp_da_push(set->rows, obs);
+  si_da_push(d->mem, set->rows, obs);
   sp_mutex_unlock(&d->mutex);
 }
 
-spn_dag_pathset_t spn_dag_obs_set_put(spn_dag_obs_set_t* set, spn_dag_digest_t weak) {
+void spn_dag_obs_set_put(spn_dag_obs_set_t* set, spn_dag_digest_t weak) {
   spn_dag_obs_table_t* d = set->table;
-  spn_dag_digest_t pinned = spn_dag_pinned_digest(d->roots, set->rows, (u32)sp_da_size(set->rows));
-  u64 kept = 0;
-  sp_da_for(set->rows, it) {
-    if (!spn_path_pinned(d->roots, set->rows[it].path)) {
-      set->rows[kept++] = set->rows[it];
-    }
-  }
-  if (kept < sp_da_size(set->rows)) {
-    sp_da_head(set->rows)->size = kept;
-  }
-  spn_dag_pathset_t stored = { .pinned = pinned, .obs = set->rows };
-  set->rows = SP_NULLPTR;
+  spn_dag_pathset_t stored = { .obs = set->rows };
 
   sp_mutex_lock(&d->mutex);
   sp_ht_insert(d->entries, weak, stored);
@@ -484,7 +467,6 @@ spn_dag_pathset_t spn_dag_obs_set_put(spn_dag_obs_set_t* set, spn_dag_digest_t w
   if (!spn_path_empty(d->dir)) {
     save_obs(d, weak, &stored);
   }
-  return stored;
 }
 
 static spn_err_t write_hint_row(sp_io_writer_t* io, sp_mem_t mem, spn_path_t path, const spn_dag_file_meta_t* meta) {
@@ -548,7 +530,7 @@ void spn_dag_file_cache_load(spn_dag_file_cache_t* c, spn_path_t path) {
       sp_fs_remove_file_at(at);
       return;
     }
-    sp_ht_insert(c->hints, row_path, meta);
+    si_ht_insert_ex(c->mem, c->hints, row_path, meta, spn_path_on_hash, spn_path_on_compare);
   }
 }
 
@@ -561,7 +543,7 @@ void spn_dag_file_cache_flush(spn_dag_file_cache_t* c, spn_path_t path) {
   sp_io_dyn_mem_writer_t sink = sp_zero;
   sp_io_dyn_mem_writer_init(s.mem, &sink);
   spn_err_t err = write_header(&sink.base, '4');
-  sp_ht_for_kv(c->hints, it) {
+  si_ht_for_kv(c->hints, it) {
     if (err) {
       break;
     }
@@ -820,17 +802,12 @@ static bool tree_name_ok(sp_str_t name) {
   if (sp_str_empty(name) || name.data[0] == '/') {
     return false;
   }
-  bool ok = true;
-  sp_mem_arena_marker_t s = sp_mem_begin_scratch();
-  sp_da(sp_str_t) segments = sp_str_split_c8(s.mem, name, '/');
-  sp_da_for(segments, it) {
-    if (sp_str_equal(segments[it], sp_str_lit(".."))) {
-      ok = false;
-      break;
+  sp_str_for_split(name, '/', it) {
+    if (sp_str_equal(it.value, sp_str_lit(".."))) {
+      return false;
     }
   }
-  sp_mem_end_scratch(s);
-  return ok;
+  return true;
 }
 
 spn_err_t spn_dag_store_put_tree(spn_dag_store_t* store, sp_path_t dir, spn_dag_digest_t* digest) {
@@ -842,7 +819,7 @@ spn_err_t spn_dag_store_put_tree(spn_dag_store_t* store, sp_path_t dir, spn_dag_
   sp_mem_arena_marker_t s = sp_mem_begin_scratch();
   spn_err_t err = SPN_OK;
 
-  sp_da(spn_dag_action_output_t) entries = sp_da_new(s.mem, spn_dag_action_output_t);
+  si_da(spn_dag_action_output_t) entries = sp_zero;
   sp_fs_it_t walk = sp_fs_it(s.mem, root);
   sp_fs_it_entry_t file = sp_zero;
   while (!err && sp_fs_it_next(&walk, &file)) {
@@ -854,7 +831,7 @@ spn_err_t spn_dag_store_put_tree(spn_dag_store_t* store, sp_path_t dir, spn_dag_
     };
     err = spn_dag_store_put_file(store, file.at, entry.name, &entry.digest);
     if (!err) {
-      sp_da_push(entries, entry);
+      si_da_push(s.mem, entries, entry);
     }
   }
   if (!err && walk.err) {
@@ -865,11 +842,11 @@ spn_err_t spn_dag_store_put_tree(spn_dag_store_t* store, sp_path_t dir, spn_dag_
   if (err) {
     goto done;
   }
-  sp_da_sort(entries, tree_entry_order);
+  si_da_sort(entries, tree_entry_order);
 
   sp_io_dyn_mem_writer_t sink = sp_zero;
   sp_io_dyn_mem_writer_init(s.mem, &sink);
-  err = write_outputs(&sink.base, s.mem, entries, sp_da_size(entries));
+  err = write_outputs(&sink.base, s.mem, entries, si_da_size(entries));
   if (err) {
     goto done;
   }
@@ -882,16 +859,16 @@ done:
   return err;
 }
 
-spn_err_t spn_dag_tree_entries(spn_dag_store_t* store, spn_dag_digest_t digest, sp_mem_t mem, sp_da(spn_dag_action_output_t)* entries) {
+spn_err_t spn_dag_tree_entries(spn_dag_store_t* store, spn_dag_digest_t digest, sp_mem_t mem, si_da(spn_dag_action_output_t)* entries) {
   sp_mem_slice_t manifest = sp_zero;
   spn_try(spn_dag_store_get(store, digest, sp_str_lit("tree"), mem, &manifest));
   sp_assert(manifest.len <= SP_LIMIT_U32_MAX);
 
-  *entries = sp_da_new(mem, spn_dag_action_output_t);
-  if (!parse_outputs(sp_str((c8*)manifest.data, (u32)manifest.len), entries)) {
+  *entries = SP_NULLPTR;
+  if (!parse_outputs(mem, sp_str((c8*)manifest.data, (u32)manifest.len), entries)) {
     return SPN_ERR_DAG_TREE;
   }
-  sp_da_for(*entries, it) {
+  si_da_for(*entries, it) {
     if (!tree_name_ok((*entries)[it].name)) {
       return SPN_ERR_DAG_TREE;
     }

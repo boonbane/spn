@@ -75,13 +75,13 @@ sp_test_each(unit_lower_stdinc, actions, test_t, tests, .setup = spn_test_ctx_se
   sp_must_eq(t, SPN_OK, units_plan(u, targets));
 
   spn_op_t op = { .ctx = &u->ctx, .session = &u->session };
-  spn_dag_build_t* b = spn_dag_build_new(&op);
+  spn_dag_build_t* b = si_dag_build_new(&op);
   sp_must_eq(t, SPN_OK, si_dag_build_lower(b, &u->plan));
   sp_must_eq(t, SPN_OK, spn_dag_validate(b->graph).err);
 
   si_da(const spn_dag_action_t*) actions = sp_zero;
-  sp_da_for(b->graph->actions, at) {
-    const spn_dag_action_t* action = &b->graph->actions[at];
+  si_da_for(b->graph->actions.entries, at) {
+    const spn_dag_action_t* action = &b->graph->actions.entries[at];
     if (action->execute == si_on_stdinc_fragment || action->execute == si_on_stdinc_search_list) {
       si_da_push(mem, actions, action);
     }
@@ -93,12 +93,13 @@ sp_test_each(unit_lower_stdinc, actions, test_t, tests, .setup = spn_test_ctx_se
   sp_for(at, expected) {
     const action_t* expect = &it->expect[at];
     const spn_dag_action_t* action = actions[at];
+    si_da(spn_dag_artifact_id_t) consumed = b->graph->actions.consumes[action->id.index];
     sp_expect(t, action->execute == expect->execute);
     u32 consumes = 0;
     sp_carr_detect_len(expect->consumes, consumes, expect->consumes[consumes]);
-    sp_must_eq(t, consumes, (u32)sp_da_size(action->consumes));
+    sp_must_eq(t, consumes, (u32)si_da_size(consumed));
     sp_for(ct, consumes) {
-      sp_expect_str_eq_c(t, spn_dag_find_artifact(b->graph, action->consumes[ct])->name, expect->consumes[ct]);
+      sp_expect_str_eq_c(t, spn_dag_find_artifact(b->graph, consumed[ct]).name, expect->consumes[ct]);
     }
   }
   return SP_OK;

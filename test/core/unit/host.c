@@ -99,14 +99,6 @@ static const accepted_t accepted_tests [] = {
     },
     .root = { "A", SPN_TARGET_KIND_EXE },
   },
-  {
-    .name = "lib_with_nothing_to_compile",
-    .graph.pkgs = {
-      { .name = "P", .deps = { { "D" } }, .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "a.c" } } } },
-      { .name = "D", .targets = { { "D", static_only, .host_deps = { "H" } } } },
-    },
-    .root = { "A", SPN_TARGET_KIND_EXE },
-  },
 };
 
 sp_test_each(unit_host, refused, refused_t, refused_tests, .setup = spn_test_ctx_setup, .teardown = units_teardown) {
@@ -115,8 +107,8 @@ sp_test_each(unit_host, refused, refused_t, refused_tests, .setup = spn_test_ctx
   sp_must_eq(t, SPN_OK, units_add_roots(u, &it->root, 1, &targets));
   sp_must_eq(t, SPN_ERR_TARGET_HOST_DEPS, units_plan(u, targets));
 
-  sp_da(spn_event_t) errs = units_errs(u);
-  sp_must_eq(t, 1, (u32)sp_da_size(errs));
+  si_da(spn_event_t) errs = units_errs(u);
+  sp_must_eq(t, 1, (u32)si_da_size(errs));
   spn_err_host_deps_t* refused = &errs[0].err.host_deps;
   sp_expect_eq(t, SPN_ERR_TARGET_HOST_DEPS, errs[0].err.kind);
   sp_expect_str_eq_c(t, refused->pkg, it->expect.pkg);

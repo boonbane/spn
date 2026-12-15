@@ -37,8 +37,8 @@ struct spn_resolved_pkg {
   sp_intern_str_t name;
   spn_pkg_source_t source;
   u64 priority;
-  sp_da(spn_requested_dep_t) deps;
-  sp_da(spn_resolved_dep_t) edges;
+  si_da(spn_requested_dep_t) deps;
+  si_da(spn_resolved_dep_t) edges;
   struct {
     spn_pkg_root_t recipe;
     spn_pkg_root_t source;

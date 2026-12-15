@@ -25,7 +25,7 @@ static spn_err_t update(sp_mem_t scratch, spn_op_t* op) {
 
   spn_lock_t kept = spn_lock_new(scratch);
   if (named.count) {
-    sp_da(sp_intern_id_t) names = sp_da_new(scratch, sp_intern_id_t);
+    si_da(sp_intern_id_t) names = sp_zero;
     sp_for(it, named.count) {
       sp_intern_str_t name = spn_intern(named.items[it]);
       bool locked = false;
@@ -35,12 +35,12 @@ static spn_err_t update(sp_mem_t scratch, spn_op_t* op) {
       if (!locked) {
         return spn_err_emit(ctx, (spn_err_union_t) { .kind = SPN_ERR_LOCK_ABSENT, .subject = name.str });
       }
-      sp_da_push(names, name.id);
+      si_da_push(scratch, names, name.id);
     }
 
     sp_da_for(held.entries, it) {
       bool updated = false;
-      sp_da_for(names, nt) {
+      si_da_for(names, nt) {
         updated = updated || names[nt] == held.entries[it].name.id;
       }
       if (!updated) {
@@ -52,9 +52,9 @@ static spn_err_t update(sp_mem_t scratch, spn_op_t* op) {
     }
   }
 
-  sp_da(spn_index_info_t*) indexes = sp_da_new(scratch, spn_index_info_t*);
-  sp_da_for(ctx->indexes, it) {
-    sp_da_push(indexes, &ctx->indexes[it]);
+  si_da(spn_index_info_t*) indexes = sp_zero;
+  si_da_for(ctx->indexes, it) {
+    si_da_push(scratch, indexes, &ctx->indexes[it]);
   }
   spn_try(si_refresh_indexes(op, indexes));
 

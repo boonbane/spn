@@ -22,12 +22,14 @@ typedef struct {
   const c8* value;
   const c8* when;
   spn_tree_t tree;
+  const c8* node;
 } gated_t;
 
 typedef struct {
   const c8* value;
   const c8* when;
   spn_tree_t tree;
+  const c8* node;
   spn_source_kind_t kind;
 } source_t;
 
@@ -36,6 +38,7 @@ typedef struct {
   const c8* dest;
   const c8* when;
   spn_tree_t tree;
+  const c8* node;
   spn_publish_root_t root;
   spn_source_kind_t kind;
 } publish_t;
@@ -50,6 +53,7 @@ typedef struct {
 typedef struct {
   const c8* sub;
   const c8* to;
+  const c8* node;
 } stage_t;
 
 typedef struct {
@@ -59,6 +63,7 @@ typedef struct {
   const c8* size_type;
   const c8* when;
   spn_tree_t tree;
+  const c8* node;
   bool dir;
 } embed_t;
 
@@ -291,7 +296,7 @@ static const test_t tests [] = {
     .manifest = "paths_backslash",
     .include = { { "C/D" } },
     .publish.entries = { { "C/*.h", "D/E", .kind = SPN_SOURCE_GLOB } },
-    .stage = { { "C/G.txt", "D/G.txt" } },
+    .stage = { { "C/G.txt", "D/G.txt", "N" } },
     .libs = {
       {
         .name = "B",
@@ -531,6 +536,50 @@ static const test_t tests [] = {
     },
   },
   {
+    .name = "validate_build_path",
+    .manifest = "validate_build_path",
+    .issues = {
+      { SPN_ERR_CODEGEN_IN_BUILD, "package.include[0]" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "package.publish.include[0].from" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "lib[0].source[0]" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "lib[0].linker_script[0]" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "lib[0].embed[0]" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "lib[1].publish.include[0].from" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "lib[2].include[0]" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "lib[3].shared[0].path" },
+      { SPN_ERR_CODEGEN_IN_BUILD, "lib[3].shared[0].stub" },
+    },
+    .libs = {
+      {
+        .name = "B",
+        .linkages = { .shared = true },
+        .source = { { "builder/b.c" }, { "build/b.c", .node = "N" } },
+      },
+    }
+  },
+  {
+    .name = "validate_source_extension",
+    .manifest = "validate_source_extension",
+    .build_source = { { "tools/build.c" } },
+    .issues = {
+      { SPN_ERR_CODEGEN_EXTENSION, "package.build.source[1]" },
+      { SPN_ERR_CODEGEN_EXTENSION, "lib[0].source[2]" },
+      { SPN_ERR_CODEGEN_EXTENSION, "lib[0].source[3]" },
+      { SPN_ERR_CODEGEN_EXTENSION, "lib[0].source[4]" },
+      { SPN_ERR_CODEGEN_EXTENSION, "lib[0].source[5]" },
+      { SPN_ERR_CODEGEN_EXTENSION, "lib[0].source[6]" },
+      { SPN_ERR_CODEGEN_EXTENSION, "lib[0].source[7]" },
+      { SPN_ERR_CODEGEN_EXTENSION, "lib[0].source[9]" },
+    },
+    .libs = {
+      {
+        .name = "B",
+        .linkages = { .static_lib = true },
+        .source = { { "b.c" }, { "b.m" }, { "src/**/*.cc", .kind = SPN_SOURCE_GLOB } },
+      },
+    }
+  },
+  {
     .name = "validate_name_package",
     .manifest = "validate_name_package",
     .issues = {
@@ -701,8 +750,8 @@ static const test_t tests [] = {
     }
   },
   {
-    .name = "validate_shared_tree_work",
-    .manifest = "validate_shared_tree_work",
+    .name = "validate_shared_tree_invalid",
+    .manifest = "validate_shared_tree_invalid",
     .issues = {
       { SPN_ERR_CODEGEN_INVALID, "lib[0].shared[0].tree" }
     }
@@ -1254,39 +1303,64 @@ static const test_t tests [] = {
     }
   },
   {
-    .name = "tree_work",
-    .manifest = "tree_work",
-    .include = { { "I", .tree = SPN_TREE_WORK } },
+    .name = "node",
+    .manifest = "node",
+    .include = { { "I", .node = "N" } },
+    .publish.entries = {
+      { "H.h", "", .node = "N" },
+      { "S/*", "", .node = "M", .root = SPN_PUBLISH_ROOT_SHARE, .kind = SPN_SOURCE_GLOB },
+    },
     .exes = {
       {
         .name = "B",
-        .source = { { "C.c", .tree = SPN_TREE_WORK } },
-        .include = { { "I", .tree = SPN_TREE_WORK } },
+        .source = { { "C.c", .node = "N" }, { "G/*.c", .node = "N", .kind = SPN_SOURCE_GLOB } },
+        .include = { { "I", .node = "N" }, { "", .node = "M" } },
         .embed = {
-          { "E.txt", .dest = "E.txt", .tree = SPN_TREE_WORK },
-          { "D", .dest = "D", .tree = SPN_TREE_WORK, .dir = true },
+          { "E.txt", .dest = "E.txt", .node = "N" },
+          { "D", .dest = "D", .node = "M", .dir = true },
         },
       }
     }
   },
   {
-    .name = "validate_tree_work_glob",
-    .manifest = "validate_tree_work_glob",
+    .name = "validate_node_unsupported",
+    .manifest = "validate_node_unsupported",
+    .build_source = { { "C.c", .node = "N" } },
+    .build_include = { { "I", .node = "N" } },
     .issues = {
-      { SPN_ERR_CODEGEN_INVALID, "bin[0].source[1].path" },
+      { SPN_ERR_CODEGEN_INVALID, "lib[0].linker_script[0].node" },
+      { SPN_ERR_CODEGEN_INVALID, "package.build.source[0].node" },
+      { SPN_ERR_CODEGEN_INVALID, "package.build.include[0].node" },
+      { SPN_ERR_CODEGEN_INVALID, "package.configure.source[0].node" },
+      { SPN_ERR_CODEGEN_INVALID, "package.configure.include[0].node" },
     }
   },
   {
-    .name = "validate_tree_work_unsupported",
-    .manifest = "validate_tree_work_unsupported",
-    .build_source = { { "C.c", .tree = SPN_TREE_WORK } },
-    .build_include = { { "I", .tree = SPN_TREE_WORK } },
+    .name = "validate_node_tree",
+    .manifest = "validate_node_tree",
+    .include = { { "I", .node = "N" } },
+    .publish.entries = { { "H.h", "", .node = "N" } },
     .issues = {
-      { SPN_ERR_CODEGEN_INVALID, "lib[0].linker_script[0].tree" },
-      { SPN_ERR_CODEGEN_INVALID, "package.build.source[0].tree" },
-      { SPN_ERR_CODEGEN_INVALID, "package.build.include[0].tree" },
-      { SPN_ERR_CODEGEN_INVALID, "package.configure.source[0].tree" },
-      { SPN_ERR_CODEGEN_INVALID, "package.configure.include[0].tree" },
+      { SPN_ERR_CODEGEN_INVALID, "bin[0].source[0].tree" },
+      { SPN_ERR_CODEGEN_INVALID, "bin[0].include[0].tree" },
+      { SPN_ERR_CODEGEN_INVALID, "bin[0].embed[0].tree" },
+      { SPN_ERR_CODEGEN_INVALID, "bin[0].publish.share[0].tree" },
+      { SPN_ERR_CODEGEN_INVALID, "package.include[0].tree" },
+      { SPN_ERR_CODEGEN_INVALID, "package.publish.include[0].tree" },
+    }
+  },
+  {
+    .name = "validate_node_tag",
+    .manifest = "validate_node_tag",
+    .include = { { "I", .node = "." } },
+    .publish.entries = { { "H.h", "", .node = "." } },
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "bin[0].source[0].node" },
+      { SPN_ERR_CODEGEN_INVALID, "bin[0].include[0].node" },
+      { SPN_ERR_CODEGEN_INVALID, "bin[0].embed[0].node" },
+      { SPN_ERR_CODEGEN_INVALID, "bin[0].publish.share[0].node" },
+      { SPN_ERR_CODEGEN_INVALID, "package.include[0].node" },
+      { SPN_ERR_CODEGEN_INVALID, "package.publish.include[0].node" },
     }
   },
   {
@@ -1844,9 +1918,20 @@ static const test_t tests [] = {
   {
     .name = "stage_copy",
     .manifest = "stage_copy",
+    .stage = { { "G.txt", "gen/G.txt", "N" } },
+  },
+  {
+    .name = "validate_stage_node",
+    .manifest = "validate_stage_node",
     .stage = {
-      { "G.txt", "gen/G.txt" },
-      { "D", "share/D" },
+      { "G.txt", "gen/G.txt", "" },
+      { "H.txt", "gen/H.txt", "N" },
+      { "I.txt", "gen/I.txt", "a/b" },
+    },
+    .issues = {
+      { SPN_ERR_CODEGEN_MISSING_KEY, "stage.copy[0].node" },
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "stage.copy[1]" },
+      { SPN_ERR_CODEGEN_INVALID, "stage.copy[2].node" },
     },
   },
   {
@@ -1873,14 +1958,6 @@ static const test_t tests [] = {
     .name = "validate_stage_to_backslash",
     .manifest = "validate_stage_to_backslash",
     .issues = { { SPN_ERR_CODEGEN_PATH, "stage.copy[0].to" } },
-  },
-  {
-    .name = "validate_publish_tree_work",
-    .manifest = "validate_publish_tree_work",
-    .publish.entries = { { "a.h", "", .tree = SPN_TREE_WORK } },
-    .issues = {
-      { SPN_ERR_CODEGEN_INVALID, "package.publish.include[0].tree" },
-    },
   },
   {
     .name = "validate_publish_tree_invalid",
@@ -2274,7 +2351,7 @@ static const test_t tests [] = {
 // EXECUTOR //
 //////////////
 static sp_err_t check_gated_list(sp_test_t* t, spn_gated_list_t actual, const gated_t* expected, u32 n) {
-  sp_must_eq(t, n, (u32)sp_da_size(actual));
+  sp_must_eq(t, n, (u32)si_da_size(actual));
   sp_for(i, n) {
     sp_expect_str_eq_c(t, actual[i].value, expected[i].value);
     sp_expect_str_eq_c(t, spn_when_to_str(sp_test_arena(t), &actual[i].when), expected[i].when ? expected[i].when : "always");
@@ -2282,13 +2359,23 @@ static sp_err_t check_gated_list(sp_test_t* t, spn_gated_list_t actual, const ga
   return SP_OK;
 }
 
-static sp_err_t check_publish_list(sp_test_t* t, sp_da(spn_gated_publish_t) actual, const publish_t* expected, u32 n) {
-  sp_must_eq(t, n, (u32)sp_da_size(actual));
+static sp_err_t check_base(sp_test_t* t, spn_path_base_t actual, spn_tree_t tree, const c8* node) {
+  if (node) {
+    sp_must_eq(t, (u32)SPN_PATH_BASE_NODE, (u32)actual.kind);
+    sp_expect_str_eq_c(t, actual.node, node);
+    return SP_OK;
+  }
+  sp_must_eq(t, (u32)SPN_PATH_BASE_TREE, (u32)actual.kind);
+  sp_expect_eq(t, (u32)(tree ? tree : SPN_TREE_SOURCE), (u32)actual.tree);
+  return SP_OK;
+}
+
+static sp_err_t check_publish_list(sp_test_t* t, si_da(spn_gated_publish_t) actual, const publish_t* expected, u32 n) {
+  sp_must_eq(t, n, (u32)si_da_size(actual));
   sp_for(it, n) {
-    spn_tree_t tree = expected[it].tree ? expected[it].tree : SPN_TREE_SOURCE;
     sp_expect_eq(t, (u32)expected[it].root, (u32)actual[it].root);
     sp_expect_eq(t, (u32)expected[it].kind, (u32)actual[it].source.kind);
-    sp_expect_eq(t, (u32)tree, (u32)actual[it].source.tree);
+    sp_try(check_base(t, actual[it].source.base, expected[it].tree, expected[it].node));
     sp_expect_str_eq_c(t, actual[it].source.path, expected[it].pattern);
     sp_expect_str_eq_c(t, actual[it].dest, expected[it].dest);
     sp_expect_str_eq_c(t, spn_when_to_str(sp_test_arena(t), &actual[it].source.when), expected[it].when ? expected[it].when : "always");
@@ -2305,6 +2392,7 @@ static sp_err_t check_publish_list(sp_test_t* t, sp_da(spn_gated_publish_t) actu
 static sp_err_t check_stage_list(sp_test_t* t, si_da(spn_stage_copy_t) actual, const stage_t* expected, u32 n) {
   sp_must_eq(t, n, (u32)si_da_size(actual));
   sp_for(it, n) {
+    sp_expect_str_eq_c(t, actual[it].node, expected[it].node);
     sp_expect_str_eq_c(t, actual[it].sub, expected[it].sub);
     sp_expect_str_eq_c(t, actual[it].to, expected[it].to);
   }
@@ -2318,18 +2406,17 @@ static sp_err_t check_stage_list(sp_test_t* t, si_da(spn_stage_copy_t) actual, c
 } while (0)
 
 static sp_err_t check_gated_path_list(sp_test_t* t, spn_gated_path_list_t actual, const gated_t* expected, u32 n) {
-  sp_must_eq(t, n, (u32)sp_da_size(actual));
+  sp_must_eq(t, n, (u32)si_da_size(actual));
   sp_for(it, n) {
-    spn_tree_t tree = expected[it].tree ? expected[it].tree : SPN_TREE_SOURCE;
     sp_expect_str_eq_c(t, actual[it].path, expected[it].value);
-    sp_expect_eq(t, (u32)tree, (u32)actual[it].tree);
+    sp_try(check_base(t, actual[it].base, expected[it].tree, expected[it].node));
     sp_expect_str_eq_c(t, spn_when_to_str(sp_test_arena(t), &actual[it].when), expected[it].when ? expected[it].when : "always");
   }
   return SP_OK;
 }
 
-static sp_err_t check_arg_list(sp_test_t* t, sp_da(spn_arg_t) actual, const test_arg_t* expected, u32 n) {
-  sp_must_eq(t, n, (u32)sp_da_size(actual));
+static sp_err_t check_arg_list(sp_test_t* t, si_da(spn_arg_t) actual, const test_arg_t* expected, u32 n) {
+  sp_must_eq(t, n, (u32)si_da_size(actual));
   sp_for(it, n) {
     sp_try(test_check_arg(t, actual[it], expected[it]));
   }
@@ -2369,13 +2456,12 @@ static sp_err_t check_requires_list(sp_test_t* t, si_da(spn_gated_requirement_t)
   sp_try(check_requires_list(t, actual, kind, expected, num_requires)); \
 } while (0)
 
-static sp_err_t check_gated_source_list(sp_test_t* t, sp_da(spn_gated_source_t) actual, const source_t* expected, u32 n) {
-  sp_must_eq(t, n, (u32)sp_da_size(actual));
+static sp_err_t check_gated_source_list(sp_test_t* t, si_da(spn_gated_source_t) actual, const source_t* expected, u32 n) {
+  sp_must_eq(t, n, (u32)si_da_size(actual));
   sp_for(it, n) {
-    spn_tree_t tree = expected[it].tree ? expected[it].tree : SPN_TREE_SOURCE;
     sp_expect_eq(t, (u32)expected[it].kind, (u32)actual[it].kind);
     sp_expect_str_eq_c(t, actual[it].path, expected[it].value);
-    sp_expect_eq(t, (u32)tree, (u32)actual[it].tree);
+    sp_try(check_base(t, actual[it].base, expected[it].tree, expected[it].node));
     sp_expect_str_eq_c(t, spn_when_to_str(sp_test_arena(t), &actual[it].when), expected[it].when ? expected[it].when : "always");
   }
   return SP_OK;
@@ -2422,14 +2508,14 @@ static sp_err_t check_targets(sp_test_t* t, si_pkg_info_t* pkg, const target_t* 
       spn_gated_prebuilt_t* actual = &info->prebuilt[pt];
       sp_expect_str_eq_c(t, actual->path, expected->path ? expected->path : "");
       sp_expect_str_eq_c(t, actual->stub, expected->stub ? expected->stub : "");
-      sp_expect_eq(t, (u32)(expected->tree ? expected->tree : SPN_TREE_SOURCE), (u32)actual->tree);
+      sp_try(check_base(t, actual->base, expected->tree, SP_NULLPTR));
       sp_expect_str_eq_c(t, spn_when_to_str(sp_test_arena(t), &actual->when), expected->when ? expected->when : "always");
     }
     check_requires(t, info->requires, SPN_REQUIREMENT_LIB, arr[i].system_deps);
     check_requires(t, info->requires, SPN_REQUIREMENT_HOST, arr[i].host_deps);
     u32 num_deps = 0;
     sp_carr_detect_len(arr[i].deps, num_deps, arr[i].deps[num_deps].value);
-    sp_must_eq(t, num_deps, (u32)sp_da_size(info->deps));
+    sp_must_eq(t, num_deps, (u32)si_da_size(info->deps));
     sp_for(dt, num_deps) {
       sp_expect_str_eq_c(t, info->deps[dt].name.str, arr[i].deps[dt].value);
       sp_expect_str_eq_c(t, spn_when_to_str(sp_test_arena(t), &info->deps[dt].when), arr[i].deps[dt].when ? arr[i].deps[dt].when : "always");
@@ -2441,10 +2527,9 @@ static sp_err_t check_targets(sp_test_t* t, si_pkg_info_t* pkg, const target_t* 
     sp_for(e, num_embeds) {
       const embed_t* expected = &arr[i].embed[e];
       spn_gated_embed_t* actual = &info->embed[e];
-      spn_tree_t tree = expected->tree ? expected->tree : SPN_TREE_SOURCE;
       sp_expect_eq(t, (u32)(expected->dir ? SPN_EMBED_DIR : SPN_EMBED_FILE), (u32)actual->kind);
       sp_expect_str_eq_c(t, actual->path, expected->path);
-      sp_expect_eq(t, (u32)tree, (u32)actual->tree);
+      sp_try(check_base(t, actual->base, expected->tree, expected->node));
       sp_expect_str_eq_c(t, actual->dest, expected->dest);
       sp_expect_str_eq_c(t, actual->types.data, expected->data_type ? expected->data_type : "");
       sp_expect_str_eq_c(t, actual->types.size, expected->size_type ? expected->size_type : "");
@@ -2590,17 +2675,17 @@ sp_test_each(lower, cases, test_t, tests, .setup = spn_test_ctx_setup) {
     if (test_check_arg(t, tc->archiver.program, expected.archiver)) return SP_ERR;
     sp_expect_eq(t, expected.lld, tc->lld);
     sp_expect_eq(t, expected.host_row, tc->host_row);
-    sp_must_strs_eq(t, tc->link_args, sp_da_size(tc->link_args), expected.link_args);
+    sp_must_strs_eq(t, tc->link_args, si_da_size(tc->link_args), expected.link_args);
     if (test_check_arg(t, tc->cxx.program, expected.cxx)) return SP_ERR;
     if (expected.driver)   sp_expect_eq(t, (u32)expected.driver, (u32)tc->driver);
 
-    sp_must_strs_eq(t, tc->compiler.args, sp_da_size(tc->compiler.args), expected.args);
-    sp_must_strs_eq(t, tc->cxx.args, sp_da_size(tc->cxx.args), expected.cxx_args);
+    sp_must_strs_eq(t, tc->compiler.args, si_da_size(tc->compiler.args), expected.args);
+    sp_must_strs_eq(t, tc->cxx.args, si_da_size(tc->cxx.args), expected.cxx_args);
 
     sp_carr_for(expected.targets, r) {
       toolchain_target_t target = expected.targets[r];
       if (target.triple.arch == SPN_ARCH_NONE) break;
-      sp_must(t, r < sp_da_size(tc->targets));
+      sp_must(t, r < si_da_size(tc->targets));
       sp_expect(t, spn_triple_equal(target.triple, tc->targets[r].triple));
       if (target.runtime.supported) sp_expect_eq(t, target.runtime.supported, tc->targets[r].runtime.supported);
       check_args(t, tc->targets[r].runtime.c, target.runtime.c);
@@ -2612,7 +2697,7 @@ sp_test_each(lower, cases, test_t, tests, .setup = spn_test_ctx_setup) {
           at++;
         }
         if (at == si_sanitizer_count) {
-          sp_expect(t, sp_da_empty(tc->targets[r].sanitizers.files[slot]));
+          sp_expect(t, si_da_empty(tc->targets[r].sanitizers.files[slot]));
           continue;
         }
         check_args(t, tc->targets[r].sanitizers.files[slot], target.sanitizers.files[at].files);
@@ -2625,7 +2710,7 @@ sp_test_each(lower, cases, test_t, tests, .setup = spn_test_ctx_setup) {
     sp_carr_for(expected.hosts, r) {
       spn_triple_t triple = expected.hosts[r];
       if (triple.arch == SPN_ARCH_NONE) break;
-      sp_must(t, r < sp_da_size(tc->hosts));
+      sp_must(t, r < si_da_size(tc->hosts));
       sp_expect_eq(t, (u32)triple.arch, (u32)tc->hosts[r].triple.arch);
       sp_expect_eq(t, (u32)triple.os, (u32)tc->hosts[r].triple.os);
       sp_expect_eq(t, (u32)triple.abi, (u32)tc->hosts[r].triple.abi);

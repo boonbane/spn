@@ -189,9 +189,9 @@ spn_err_t si_place_indexes(spn_op_t* op, sp_mem_t mem, const spn_lock_t* held, s
   return SPN_OK;
 }
 
-spn_err_t si_refresh_indexes(spn_op_t* op, sp_da(spn_index_info_t*) indexes) {
+spn_err_t si_refresh_indexes(spn_op_t* op, si_da(spn_index_info_t*) indexes) {
   spn_ctx_t* ctx = op->ctx;
-  sp_da_for(indexes, it) {
+  si_da_for(indexes, it) {
     spn_index_info_t* index = indexes[it];
     if (index->protocol != SPN_INDEX_PROTOCOL_GIT || !sp_str_empty(index->git.rev)) {
       continue;
@@ -313,12 +313,12 @@ spn_err_t si_op_sync_indexes(spn_op_t* op) {
   }
 
   spn_index_id_t only = sp_intern(ctx->intern, request.only).id;
-  sp_da(spn_index_info_t*) indexes = sp_da_new(ctx->mem, spn_index_info_t*);
-  sp_da_for(ctx->indexes, it) {
+  si_da(spn_index_info_t*) indexes = sp_zero;
+  si_da_for(ctx->indexes, it) {
     if (!sp_str_empty(request.only) && ctx->indexes[it].id != only) {
       continue;
     }
-    sp_da_push(indexes, &ctx->indexes[it]);
+    si_da_push(ctx->mem, indexes, &ctx->indexes[it]);
   }
   return si_refresh_indexes(op, indexes);
 }

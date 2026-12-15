@@ -13,11 +13,19 @@ typedef enum {
 typedef struct {
   spn_dag_build_objects_kind_t kind;
   union {
-    si_da(spn_dag_id_t) ids;
-    spn_dag_id_t rsp;
+    si_da(spn_dag_artifact_id_t) ids;
+    spn_dag_artifact_id_t rsp;
   };
+  const si_expansion_t* expansion;
 } spn_dag_build_objects_t;
 
-si_da(spn_path_t)   si_dag_build_paths(sp_mem_t mem, const si_dag_ctx_t* c, si_da(spn_dag_id_t) ids);
+typedef struct {
+  spn_dag_artifact_id_t libc;
+  spn_dag_artifact_id_t header;
+  si_da(spn_dag_artifact_id_t) needs;
+} si_compile_edges_t;
+
+si_da(spn_path_t)   si_dag_build_paths(sp_mem_t mem, const si_dag_ctx_t* c, si_da(spn_dag_artifact_id_t) ids);
+si_da(spn_path_t)   si_dag_build_object_paths(sp_mem_t mem, const si_dag_ctx_t* c, si_da(spn_dag_artifact_id_t) ids, const si_expansion_t* expansion);
 
 #endif

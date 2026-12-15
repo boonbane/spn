@@ -3,11 +3,10 @@
 static const command_test_t graphs [] = {
   { .name = "basic_node", .project = "test/integration/fixtures/script/basic_node", .args = { "build" } },
   { .name = "tree_output", .project = "test/integration/fixtures/script/tree_output", .args = { "build" } },
-  { .name = "output_parent", .project = "test/integration/fixtures/script/output_parent", .args = { "build" } },
   { .name = "diamond_deps", .project = "test/integration/fixtures/script/diamond_deps", .args = { "build" } },
   { .name = "multi_output", .project = "test/integration/fixtures/script/multi_output", .args = { "build" } },
   { .name = "node_linking", .project = "test/integration/fixtures/script/node_linking", .args = { "build" } },
-  { .name = "orphan_outputs", .project = "test/integration/fixtures/script/orphan_outputs", .args = { "build" }, .expect.exists = { work_file("O/O.h") } },
+  { .name = "orphan_outputs", .project = "test/integration/fixtures/script/orphan_outputs", .args = { "build" }, .expect.exists = { work_file("O/O/O.h") } },
   { .name = "observed_list_root", .project = "test/integration/fixtures/script/observed_list_root", .args = { "build" } },
   { .name = "build_dep_node", .project = "test/integration/fixtures/script/build_dep_node", .args = { "build" } },
   { .name = "build_dep_build_dep", .project = "test/integration/fixtures/script/build_dep_build_dep", .args = { "build" } },
@@ -22,6 +21,17 @@ static const command_test_t work_trees [] = {
   { .name = "include", .project = "test/integration/fixtures/script/work_include", .args = { "build" }, .expect.exists = { exe("A") } },
   { .name = "embed", .project = "test/integration/fixtures/script/work_embed", .args = { "build" }, .expect.exists = { exe("A") } },
   { .name = "embed_dir", .project = "test/integration/fixtures/script/work_embed_dir", .args = { "build" }, .expect.exists = { exe("A") } },
+  { .name = "publish_glob", .project = "test/integration/fixtures/script/work_publish_glob", .args = { "build" }, .expect.exists = { exe("A") } },
+  {
+    .name = "source_glob",
+    .project = "test/integration/fixtures/script/work_source_glob",
+    .args = { "build" },
+    .expect = {
+      .exists = { exe("A") },
+      .cc = { { .file = work_file("A/G/gen/a.c") }, { .file = work_file("A/G/gen/b.c") } },
+    },
+  },
+  { .name = "source_glob_listed", .project = "test/integration/fixtures/script/work_source_glob_listed", .args = { "build" }, .expect.exists = { exe("A") } },
 };
 
 sp_test_each(script, work_tree, command_test_t, work_trees) {
@@ -47,8 +57,28 @@ static const command_test_t apis [] = {
     .copy = { "X" },
     .args = { "build" },
     .expect.files = {
-      { work_file("A/S"), .content = "S" },
-      { work_file("A/M"), .content = "M" },
+      { work_file("A/N/S"), .content = "S" },
+      { work_file("A/N/M"), .content = "M" },
+    },
+  },
+  {
+    .name = "node_roots_read_only",
+    .project = "test/integration/fixtures/script/node_roots_read_only",
+    .copy = { "X" },
+    .args = { "build" },
+    .expect.files = {
+      { work_file("A/N/S"), .content = "S" },
+      { work_file("A/N/M"), .content = "M" },
+      { lit("X"), .content = "M" },
+    },
+  },
+  {
+    .name = "node_link_mount",
+    .project = "test/integration/fixtures/script/node_link_mount",
+    .args = { "build" },
+    .expect.files = {
+      { work_file("M/L/X"), .content = "A" },
+      { work_file("M/U/X"), .content = "U" },
     },
   },
   {
@@ -61,7 +91,7 @@ static const command_test_t apis [] = {
     .name = "shared_script",
     .project = "test/integration/fixtures/script/shared_script",
     .args = { "build" },
-    .expect.files = { { work_file("S/V.txt"), .content = "1" } },
+    .expect.files = { { work_file("S/gen/V.txt"), .content = "1" } },
   },
   {
     .name = "cross_package",
@@ -120,12 +150,63 @@ sp_test_each(script, embed, test_t, embeds) {
 
 static const rebuild_test_t reruns [] = {
   {
-    .name = "chained_nodes",
-    .project = "test/integration/fixtures/script/chained_nodes",
-    .copy = { "a.txt", "a.change.txt" },
+    .name = "source_glob_cached",
+    .project = "test/integration/fixtures/script/work_source_glob",
     .first = {
       .args = { "build" },
-      .expect.files = { { work_file("C/B.txt"), .content = "2" } },
+      .expect.events = { { .event = SPN_EVENT_TARGET_BUILD_PASSED } },
+    },
+    .rebuilds = {
+      {
+        .command = {
+          .args = { "build" },
+          .expect.events = { { .event = SPN_EVENT_TARGET_BUILD_PASSED, .absent = true } },
+        },
+      },
+    },
+  },
+  {
+    .name = "source_glob_rebuild_keeps_cc",
+    .project = "test/integration/fixtures/script/work_source_glob",
+    .first = {
+      .args = { "build" },
+    },
+    .rebuilds = {
+      {
+        .command = {
+          .args = { "build" },
+          .expect.cc = { { .file = work_file("A/G/gen/a.c") } },
+        },
+      },
+    },
+  },
+  {
+    .name = "source_glob_grows",
+    .project = "test/integration/fixtures/script/work_source_glob",
+    .first = {
+      .args = { "build" },
+      .expect.cc = { { .file = work_file("A/G/gen/c.c"), .absent = true } },
+    },
+    .rebuilds = {
+      {
+        .change.moves = { { .from = "tools/build.change.c", .to = "tools/build.c" } },
+        .command = {
+          .args = { "build" },
+          .expect = {
+            .exists = { exe("A") },
+            .cc = { { .file = work_file("A/G/gen/c.c") } },
+          },
+        },
+      },
+    },
+  },
+  {
+    .name = "chained_nodes",
+    .project = "test/integration/fixtures/script/chained_nodes",
+    .copy = { "a.txt", "a.change.txt", "z.txt", "z.change.txt" },
+    .first = {
+      .args = { "build" },
+      .expect.files = { { work_file("C/B/B.txt"), .content = "2" } },
     },
     .rebuilds = {
       {
@@ -134,7 +215,20 @@ static const rebuild_test_t reruns [] = {
           .args = { "build" },
           .expect = {
             .events = { { .event = SPN_EVENT_SCRIPT_USER_FN, .key = "tag", .value = "B" } },
-            .files = { { work_file("C/B.txt"), .content = "6" } },
+            .files = { { work_file("C/B/B.txt"), .content = "6" } },
+          },
+        },
+      },
+      {
+        .change.moves = { { .from = "z.change.txt", .to = "z.txt" } },
+        .command = {
+          .args = { "build" },
+          .expect = {
+            .events = {
+              { .event = SPN_EVENT_SCRIPT_USER_FN, .key = "tag", .value = "A" },
+              { .event = SPN_EVENT_SCRIPT_USER_FN, .key = "tag", .value = "B", .absent = true },
+            },
+            .files = { { work_file("C/B/B.txt"), .content = "6" } },
           },
         },
       },
@@ -145,7 +239,7 @@ static const rebuild_test_t reruns [] = {
     .project = "test/integration/fixtures/script/script_edit",
     .first = {
       .args = { "build" },
-      .expect.files = { { work_file("E/V.txt"), .content = "1" } },
+      .expect.files = { { work_file("E/gen/V.txt"), .content = "1" } },
     },
     .rebuilds = {
       {
@@ -154,7 +248,7 @@ static const rebuild_test_t reruns [] = {
           .args = { "build" },
           .expect = {
             .events = { { .event = SPN_EVENT_SCRIPT_USER_FN, .key = "tag", .value = "gen" } },
-            .files = { { work_file("E/V.txt"), .content = "2" } },
+            .files = { { work_file("E/gen/V.txt"), .content = "2" } },
           },
         },
       },
@@ -182,7 +276,7 @@ static const rebuild_test_t reruns [] = {
     .copy = { "H" },
     .first = {
       .args = { "build" },
-      .expect.exists = { work_file("M/gen/G/a.h"), work_file("M/gen/G/d.h") },
+      .expect.exists = { work_file("M/gen/gen/G/a.h"), work_file("M/gen/gen/G/d.h") },
     },
     .rebuilds = {
       {
@@ -190,8 +284,8 @@ static const rebuild_test_t reruns [] = {
         .command = {
           .args = { "build" },
           .expect = {
-            .exists = { work_file("M/gen/G/a.h") },
-            .missing = { work_file("M/gen/G/d.h") },
+            .exists = { work_file("M/gen/gen/G/a.h") },
+            .missing = { work_file("M/gen/gen/G/d.h") },
           },
         },
       },
@@ -203,14 +297,14 @@ static const rebuild_test_t reruns [] = {
     .copy = { "include", "vendor" },
     .first = {
       .args = { "build" },
-      .expect.exists = { exe("build_script"), work_file("build_script/version.h") },
+      .expect.exists = { exe("build_script"), work_file("build_script/gen_version/version.h") },
     },
     .rebuilds = {
       {
-        .change.remove_files = { work_file("build_script/version.h") },
+        .change.remove_files = { work_file("build_script/gen_version/version.h") },
         .command = {
           .args = { "build" },
-          .expect.exists = { work_file("build_script/version.h") },
+          .expect.exists = { work_file("build_script/gen_version/version.h") },
         },
       },
     },
@@ -243,7 +337,7 @@ static const rebuild_test_t reruns [] = {
       .args = { "build" },
       .expect = {
         .events = { { .event = SPN_EVENT_SCRIPT_USER_FN } },
-        .exists = { pkg_store_file("kit", "include/kit.h"), exe("main") },
+        .exists = { pkg_store_file("kit", "include/kit.h"), pkg_store_file("kit", "include/gen.h"), exe("main") },
       },
     },
     .rebuilds = {
@@ -256,7 +350,7 @@ static const rebuild_test_t reruns [] = {
               { .event = SPN_EVENT_SCRIPT_USER_FN, .absent = true },
               { .event = SPN_EVENT_TARGET_BUILD_PASSED, .absent = true },
             },
-            .exists = { pkg_store_file("kit", "include/kit.h"), exe("main") },
+            .exists = { pkg_store_file("kit", "include/kit.h"), pkg_store_file("kit", "include/gen.h"), exe("main") },
           },
         },
       },
@@ -304,7 +398,7 @@ static const rebuild_test_t reruns [] = {
     .copy = { "X" },
     .first = {
       .args = { "build" },
-      .expect.files = { { work_file("A/N.h"), .content = "#define A\n" } },
+      .expect.files = { { work_file("A/N/N.h"), .content = "#define A\n" } },
     },
     .rebuilds = {
       {
@@ -316,7 +410,7 @@ static const rebuild_test_t reruns [] = {
               { .event = SPN_EVENT_SCRIPT_USER_FN, .key = "tag", .value = "N" },
               { .event = SPN_EVENT_TARGET_BUILD_PASSED, .key = "subject.target", .value = "M" },
             },
-            .files = { { work_file("A/N.h"), .content = "#define B\n" } },
+            .files = { { work_file("A/N/N.h"), .content = "#define B\n" } },
           },
         },
       },
@@ -328,7 +422,7 @@ static const rebuild_test_t reruns [] = {
     .copy = { "D" },
     .first = {
       .args = { "build" },
-      .expect.files = { { work_file("A/N"), .content = "A" } },
+      .expect.files = { { work_file("A/N/N"), .content = "A" } },
     },
     .rebuilds = {
       {
@@ -337,7 +431,7 @@ static const rebuild_test_t reruns [] = {
           .args = { "build" },
           .expect = {
             .events = { { .event = SPN_EVENT_SCRIPT_USER_FN, .key = "tag", .value = "N" } },
-            .files = { { work_file("A/N"), .content = "AB" } },
+            .files = { { work_file("A/N/N"), .content = "AB" } },
           },
         },
       },
@@ -347,7 +441,7 @@ static const rebuild_test_t reruns [] = {
           .args = { "build" },
           .expect = {
             .events = { { .event = SPN_EVENT_SCRIPT_USER_FN, .key = "tag", .value = "N" } },
-            .files = { { work_file("A/N"), .content = "B" } },
+            .files = { { work_file("A/N/N"), .content = "B" } },
           },
         },
       },
@@ -358,7 +452,7 @@ static const rebuild_test_t reruns [] = {
     .project = "test/integration/fixtures/script/observed_open_absent",
     .first = {
       .args = { "build" },
-      .expect.files = { { work_file("A/N"), .content = "A" } },
+      .expect.files = { { work_file("A/N/N"), .content = "A" } },
     },
     .rebuilds = {
       {
@@ -367,7 +461,7 @@ static const rebuild_test_t reruns [] = {
           .args = { "build" },
           .expect = {
             .events = { { .event = SPN_EVENT_SCRIPT_USER_FN, .key = "tag", .value = "N" } },
-            .files = { { work_file("A/N"), .content = "B" } },
+            .files = { { work_file("A/N/N"), .content = "B" } },
           },
         },
       },
@@ -378,7 +472,7 @@ static const rebuild_test_t reruns [] = {
     .project = "test/integration/fixtures/script/observed_stat_absent",
     .first = {
       .args = { "build" },
-      .expect.files = { { work_file("A/N"), .content = "A" } },
+      .expect.files = { { work_file("A/N/N"), .content = "A" } },
     },
     .rebuilds = {
       {
@@ -387,7 +481,7 @@ static const rebuild_test_t reruns [] = {
           .args = { "build" },
           .expect = {
             .events = { { .event = SPN_EVENT_SCRIPT_USER_FN, .key = "tag", .value = "N" } },
-            .files = { { work_file("A/N"), .content = "B" } },
+            .files = { { work_file("A/N/N"), .content = "B" } },
           },
         },
       },
@@ -399,7 +493,7 @@ static const rebuild_test_t reruns [] = {
     .copy = { "X" },
     .first = {
       .args = { "build" },
-      .expect.files = { { work_file("A/N"), .content = "A" } },
+      .expect.files = { { work_file("A/N/N"), .content = "A" } },
     },
     .rebuilds = {
       {
@@ -408,7 +502,7 @@ static const rebuild_test_t reruns [] = {
           .args = { "build" },
           .expect = {
             .events = { { .event = SPN_EVENT_SCRIPT_USER_FN, .key = "tag", .value = "N" } },
-            .files = { { work_file("A/N"), .content = "B" } },
+            .files = { { work_file("A/N/N"), .content = "B" } },
           },
         },
       },
@@ -515,17 +609,7 @@ sp_test_each(script, identity, identity_test_t, identities) {
 static const command_test_t rejections [] = {
   { .name = "handle_null", .project = "test/integration/fixtures/script/handle_null", .args = { "build" } },
   { .name = "handle_kind", .project = "test/integration/fixtures/script/handle_kind", .args = { "build" } },
-  { .name = "name_separator_node", .project = "test/integration/fixtures/script/name_separator_node", .args = { "build" } },
   { .name = "node_fn_without_build_script", .project = "test/integration/fixtures/script/node_fn_without_build_script", .args = { "build" } },
-  { .name = "link_no_outputs", .project = "test/integration/fixtures/script/link_no_outputs", .args = { "build" } },
-  { .name = "node_output_source", .project = "test/integration/fixtures/script/node_output_source", .args = { "build" } },
-  { .name = "node_output_manifest", .project = "test/integration/fixtures/script/node_output_manifest", .args = { "build" } },
-  { .name = "node_output_unnamed", .project = "test/integration/fixtures/script/node_output_unnamed", .args = { "build" } },
-  { .name = "node_output_not_root", .project = "test/integration/fixtures/script/node_output_not_root", .args = { "build" } },
-  { .name = "node_output_escape", .project = "test/integration/fixtures/script/node_output_escape", .args = { "build" } },
-  { .name = "node_output_absolute", .project = "test/integration/fixtures/script/node_output_absolute", .args = { "build" } },
-  { .name = "node_output_drive", .project = "test/integration/fixtures/script/node_output_drive", .args = { "build" } },
-  { .name = "node_output_backslash", .project = "test/integration/fixtures/script/node_output_backslash", .args = { "build" } },
   { .name = "fmt_missing_arg", .project = "test/integration/fixtures/script/fmt_missing_arg", .args = { "build" } },
   { .name = "fmt_bad_placeholder", .project = "test/integration/fixtures/script/fmt_bad_placeholder", .args = { "build" } },
   { .name = "fmt_null_passed_on", .project = "test/integration/fixtures/script/fmt_null_passed_on", .args = { "build" } },
@@ -538,10 +622,14 @@ sp_test_each(script, rejection, command_test_t, rejections) {
 }
 
 static const command_test_t failures [] = {
-  { .name = "nested_output", .project = "test/integration/fixtures/script/nested_output", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_DAG_NESTED_OUTPUT } },
   { .name = "configure_error", .project = "test/integration/fixtures/script/configure_error", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_WASM_SCRIPT_ERROR } },
-  { .name = "propagated_error", .project = "test/integration/fixtures/script/propagated_error", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_NODE_NO_OUTPUTS } },
+  { .name = "propagated_error", .project = "test/integration/fixtures/script/propagated_error", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_NODE_NO_SCRIPT } },
   { .name = "missing_node_fn", .project = "test/integration/fixtures/script/missing_node_fn", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_WASM_EXPORT_NOT_FOUND } },
+  { .name = "unknown_node", .project = "test/integration/fixtures/script/unknown_node", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_NODE_UNKNOWN } },
+  { .name = "name_separator_node", .project = "test/integration/fixtures/script/name_separator_node", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_NODE_TAG } },
+  { .name = "duplicate_node", .project = "test/integration/fixtures/script/duplicate_node", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_NODE_DUPLICATE } },
+  { .name = "missing_embed", .project = "test/integration/fixtures/script/missing_embed", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_DAG_MISSING_INPUT } },
+  { .name = "source_glob_empty", .project = "test/integration/fixtures/script/work_source_glob_empty", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_TARGET_SOURCE_EMPTY } },
 };
 
 sp_test_each(script, failure, command_test_t, failures) {

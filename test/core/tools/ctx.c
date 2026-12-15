@@ -29,18 +29,18 @@ sp_err_t spn_test_ctx_setup(sp_test_t* t) {
   return err;
 }
 
-sp_da(spn_event_t) spn_test_drain_errs(sp_mem_t mem) {
-  sp_da(spn_event_t) errs = sp_da_new(mem, spn_event_t);
-  sp_da(spn_event_t) events = spn_event_buffer_drain(mem, spn.events);
-  sp_da_for(events, it) {
+si_da(spn_event_t) spn_test_drain_errs(sp_mem_t mem) {
+  si_da(spn_event_t) errs = sp_zero;
+  si_da(spn_event_t) events = spn_event_buffer_drain(mem, spn.events);
+  si_da_for(events, it) {
     if (events[it].kind == SPN_EVENT_ERR) {
-      sp_da_push(errs, events[it]);
+      si_da_push(mem, errs, events[it]);
     }
   }
   return errs;
 }
 
-void spn_test_lower_toolchains(sp_test_t* t, sp_str_t toml, spn_path_root_t base, sp_da(spn_toolchain_decl_t)* decls, sp_da(spn_toml_issue_t)* issues) {
+void spn_test_lower_toolchains(sp_test_t* t, sp_str_t toml, spn_path_root_t base, si_da(spn_toolchain_decl_t)* decls, sp_da(spn_toml_issue_t)* issues) {
   sp_mem_t mem = sp_test_arena(t);
   spn_toml_loader_t loader = spn_toml_loader(mem, spn.intern, SP_NULLPTR);
   *decls = spn_toolchains_lower(&loader, toml, base);

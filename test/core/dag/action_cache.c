@@ -175,7 +175,7 @@ sp_test_each(dag_action_cache, ops, test_t, tests) {
         if (op.expect.hit && present) {
           u32 count = 0;
           get_output_count(&op, &count);
-          sp_must_eq(t, count, (u32)sp_da_size(entry.outputs));
+          sp_must_eq(t, count, (u32)si_da_size(entry.outputs));
           sp_for(oi, count) {
             sp_expect_str_eq_c(t, entry.outputs[oi].name, op.outputs[oi].name);
             sp_expect(t, spn_dag_digest_equal(entry.outputs[oi].digest, dag_test_digest(op.outputs[oi].blob)));

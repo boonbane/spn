@@ -477,14 +477,13 @@ sp_test_each(catalog, bind, bind_test_t, bind_tests, .setup = spn_test_ctx_setup
   sp_mem_t mem = sp_test_arena(t);
   spn_toolchain_decl_t toolchain = fixture_local_toolchain("A", (fixture_launcher_t) { .name = "cc" });
   toolchain.driver = it->driver;
-  toolchain.targets = sp_da_new(mem, spn_toolchain_target_t);
   sp_carr_for(it->targets, at) {
     if (fixture_target_empty(it->targets[at])) {
       break;
     }
-    sp_da_push(toolchain.targets, fixture_target(it->targets[at]));
+    si_da_push(mem, toolchain.targets, fixture_target(it->targets[at]));
   }
-  toolchain.host_row = it->host_row || sp_da_empty(toolchain.targets);
+  toolchain.host_row = it->host_row || si_da_empty(toolchain.targets);
 
   spn_toolchain_catalog_t catalog = sp_zero;
   spn_toolchain_catalog_init(&catalog, it->host, fixture_sdks(mem, it->sdks), mem);
@@ -497,18 +496,17 @@ sp_test_each(catalog, bind, bind_test_t, bind_tests, .setup = spn_test_ctx_setup
   }
   u32 unserved = 0;
   sp_carr_detect_len(it->expect.unserved, unserved, !fixture_triple_empty(it->expect.unserved[unserved]));
-  return fixture_check_triples(t, info->unserved, it->expect.unserved, unserved);
+  return fixture_check_triples(t, info->unserved, si_da_size(info->unserved), it->expect.unserved, unserved);
 }
 
 sp_test_each(catalog, runtimes, runtime_test_t, runtime_tests, .setup = spn_test_ctx_setup) {
   sp_mem_t mem = sp_test_arena(t);
   spn_toolchain_decl_t toolchain = fixture_local_toolchain("A", (fixture_launcher_t) { .name = "cc" });
   toolchain.driver = it->driver;
-  toolchain.targets = sp_da_new(mem, spn_toolchain_target_t);
   u32 declared = 0;
   sp_carr_detect_len(it->targets, declared, !fixture_target_empty(it->targets[declared]));
   sp_for(at, declared) {
-    sp_da_push(toolchain.targets, fixture_target(it->targets[at]));
+    si_da_push(mem, toolchain.targets, fixture_target(it->targets[at]));
   }
   toolchain.host_row = !declared;
 
@@ -520,7 +518,7 @@ sp_test_each(catalog, runtimes, runtime_test_t, runtime_tests, .setup = spn_test
   sp_must(t, info);
   u32 rows = 0;
   sp_carr_detect_len(it->expect.rows, rows, !fixture_triple_empty(it->expect.rows[rows].triple));
-  sp_must_eq(t, rows, (u32)sp_da_size(info->rows));
+  sp_must_eq(t, rows, (u32)si_da_size(info->rows));
   sp_for(at, rows) {
     const spn_toolchain_row_t* row = spn_toolchain_row(info, it->expect.rows[at].triple);
     sp_must(t, row);

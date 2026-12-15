@@ -1,0 +1,410 @@
+diff --git a/core/iwasm/aot/aot_runtime.c b/core/iwasm/aot/aot_runtime.c
+index d1ec873..e46108b 100644
+--- a/core/iwasm/aot/aot_runtime.c
++++ b/core/iwasm/aot/aot_runtime.c
+@@ -2102,12 +2102,14 @@ aot_instantiate(AOTModule *module, AOTModuleInstance *parent,
+         if (!wasm_runtime_init_wasi(
+                 (WASMModuleInstanceCommon *)module_inst, wasi_args->dir_list,
+                 wasi_args->dir_count, wasi_args->map_dir_list,
+-                wasi_args->map_dir_count, wasi_args->env, wasi_args->env_count,
+-                wasi_args->addr_pool, wasi_args->addr_count,
+-                wasi_args->ns_lookup_pool, wasi_args->ns_lookup_count,
+-                wasi_args->argv, wasi_args->argc, wasi_args->stdio[0],
+-                wasi_args->stdio[1], wasi_args->stdio[2], error_buf,
+-                error_buf_size))
++                wasi_args->map_dir_count, wasi_args->dir_perms,
++                wasi_args->dir_perms_count, wasi_args->map_dir_perms,
++                wasi_args->map_dir_perms_count, wasi_args->env,
++                wasi_args->env_count, wasi_args->addr_pool,
++                wasi_args->addr_count, wasi_args->ns_lookup_pool,
++                wasi_args->ns_lookup_count, wasi_args->argv, wasi_args->argc,
++                wasi_args->stdio[0], wasi_args->stdio[1], wasi_args->stdio[2],
++                error_buf, error_buf_size))
+             goto fail;
+     }
+ #endif
+diff --git a/core/iwasm/common/wasm_runtime_common.c b/core/iwasm/common/wasm_runtime_common.c
+index f9b7637..1ffcecd 100644
+--- a/core/iwasm/common/wasm_runtime_common.c
++++ b/core/iwasm/common/wasm_runtime_common.c
+@@ -1838,6 +1838,21 @@ wasm_runtime_instantiation_args_set_wasi_ns_lookup_pool(
+     wasi_args->ns_lookup_count = ns_lookup_pool_size;
+     wasi_args->set_by_user = true;
+ }
++
++void
++wasm_runtime_instantiation_args_set_wasi_dir_perms(
++    struct InstantiationArgs2 *p, const wasi_dir_perms_t dir_perms[],
++    uint32 dir_perms_count, const wasi_dir_perms_t map_dir_perms[],
++    uint32 map_dir_perms_count)
++{
++    WASIArguments *wasi_args = &p->wasi;
++
++    wasi_args->dir_perms = dir_perms;
++    wasi_args->dir_perms_count = dir_perms_count;
++    wasi_args->map_dir_perms = map_dir_perms;
++    wasi_args->map_dir_perms_count = map_dir_perms_count;
++    wasi_args->set_by_user = true;
++}
+ #endif /* WASM_ENABLE_LIBC_WASI != 0 */
+ 
+ WASMModuleInstanceCommon *
+@@ -3673,6 +3688,31 @@ wasm_runtime_set_wasi_ns_lookup_pool(wasm_module_t module,
+     }
+ }
+ 
++void
++wasm_runtime_set_wasi_dir_perms(wasm_module_t module,
++                                const wasi_dir_perms_t dir_perms[],
++                                uint32 dir_perms_count,
++                                const wasi_dir_perms_t map_dir_perms[],
++                                uint32 map_dir_perms_count)
++{
++    WASIArguments *wasi_args = get_wasi_args_from_module(module);
++
++    if (wasi_args) {
++        wasi_args->dir_perms = dir_perms;
++        wasi_args->dir_perms_count = dir_perms_count;
++        wasi_args->map_dir_perms = map_dir_perms;
++        wasi_args->map_dir_perms_count = map_dir_perms_count;
++        wasi_args->set_by_user = true;
++    }
++}
++
++static bool
++wasi_dir_is_read_only(const wasi_dir_perms_t perms[], uint32 count,
++                      uint32 index)
++{
++    return index < count && perms[index] == WASI_DIR_PERMS_READ_ONLY;
++}
++
+ #if WASM_ENABLE_UVWASI == 0
+ static bool
+ copy_string_array(const char *array[], uint32 array_size, char **buf_ptr,
+@@ -3716,15 +3756,16 @@ copy_string_array(const char *array[], uint32 array_size, char **buf_ptr,
+ }
+ 
+ bool
+-wasm_runtime_init_wasi(WASMModuleInstanceCommon *module_inst,
+-                       const char *dir_list[], uint32 dir_count,
+-                       const char *map_dir_list[], uint32 map_dir_count,
+-                       const char *env[], uint32 env_count,
+-                       const char *addr_pool[], uint32 addr_pool_size,
+-                       const char *ns_lookup_pool[], uint32 ns_lookup_pool_size,
+-                       char *argv[], uint32 argc, os_raw_file_handle stdinfd,
+-                       os_raw_file_handle stdoutfd, os_raw_file_handle stderrfd,
+-                       char *error_buf, uint32 error_buf_size)
++wasm_runtime_init_wasi(
++    WASMModuleInstanceCommon *module_inst, const char *dir_list[],
++    uint32 dir_count, const char *map_dir_list[], uint32 map_dir_count,
++    const wasi_dir_perms_t dir_perms[], uint32 dir_perms_count,
++    const wasi_dir_perms_t map_dir_perms[], uint32 map_dir_perms_count,
++    const char *env[], uint32 env_count, const char *addr_pool[],
++    uint32 addr_pool_size, const char *ns_lookup_pool[],
++    uint32 ns_lookup_pool_size, char *argv[], uint32 argc,
++    os_raw_file_handle stdinfd, os_raw_file_handle stdoutfd,
++    os_raw_file_handle stderrfd, char *error_buf, uint32 error_buf_size)
+ {
+     WASIContext *wasi_ctx;
+     char *argv_buf = NULL;
+@@ -3851,7 +3892,9 @@ wasm_runtime_init_wasi(WASMModuleInstanceCommon *module_inst,
+             goto fail;
+         }
+ 
+-        if (!fd_table_insert_existing(curfds, wasm_fd, file_handle, false)) {
++        if (!fd_table_insert_preopen(
++                curfds, wasm_fd, file_handle,
++                wasi_dir_is_read_only(dir_perms, dir_perms_count, i))) {
+             if (error_buf)
+                 snprintf(error_buf, error_buf_size,
+                          "error inserting preopen fd %u (directory %s) into fd "
+@@ -3929,7 +3972,9 @@ wasm_runtime_init_wasi(WASMModuleInstanceCommon *module_inst,
+             goto fail;
+         }
+ 
+-        if (!fd_table_insert_existing(curfds, wasm_fd, file_handle, false)
++        if (!fd_table_insert_preopen(
++                curfds, wasm_fd, file_handle,
++                wasi_dir_is_read_only(map_dir_perms, map_dir_perms_count, i))
+             || !fd_prestats_insert(prestats, map_mapped, wasm_fd)) {
+             if (error_buf)
+                 snprintf(error_buf, error_buf_size,
+@@ -4090,15 +4135,16 @@ static uvwasi_mem_t uvwasi_allocator = {
+ /* clang-format on */
+ 
+ bool
+-wasm_runtime_init_wasi(WASMModuleInstanceCommon *module_inst,
+-                       const char *dir_list[], uint32 dir_count,
+-                       const char *map_dir_list[], uint32 map_dir_count,
+-                       const char *env[], uint32 env_count,
+-                       const char *addr_pool[], uint32 addr_pool_size,
+-                       const char *ns_lookup_pool[], uint32 ns_lookup_pool_size,
+-                       char *argv[], uint32 argc, os_raw_file_handle stdinfd,
+-                       os_raw_file_handle stdoutfd, os_raw_file_handle stderrfd,
+-                       char *error_buf, uint32 error_buf_size)
++wasm_runtime_init_wasi(
++    WASMModuleInstanceCommon *module_inst, const char *dir_list[],
++    uint32 dir_count, const char *map_dir_list[], uint32 map_dir_count,
++    const wasi_dir_perms_t dir_perms[], uint32 dir_perms_count,
++    const wasi_dir_perms_t map_dir_perms[], uint32 map_dir_perms_count,
++    const char *env[], uint32 env_count, const char *addr_pool[],
++    uint32 addr_pool_size, const char *ns_lookup_pool[],
++    uint32 ns_lookup_pool_size, char *argv[], uint32 argc,
++    os_raw_file_handle stdinfd, os_raw_file_handle stdoutfd,
++    os_raw_file_handle stderrfd, char *error_buf, uint32 error_buf_size)
+ {
+     WASIContext *ctx;
+     uvwasi_t *uvwasi;
+@@ -4108,6 +4154,15 @@ wasm_runtime_init_wasi(WASMModuleInstanceCommon *module_inst,
+     uint32 i;
+     bool ret = false;
+ 
++    for (i = 0; i < dir_count; i++) {
++        if (wasi_dir_is_read_only(dir_perms, dir_perms_count, i)
++            || wasi_dir_is_read_only(map_dir_perms, map_dir_perms_count, i)) {
++            set_error_buf(error_buf, error_buf_size,
++                          "uvwasi does not support read-only preopens");
++            return false;
++        }
++    }
++
+     ctx = runtime_malloc(sizeof(*ctx), module_inst, error_buf, error_buf_size);
+     if (!ctx)
+         return false;
+diff --git a/core/iwasm/common/wasm_runtime_common.h b/core/iwasm/common/wasm_runtime_common.h
+index 695ea5d..6609546 100644
+--- a/core/iwasm/common/wasm_runtime_common.h
++++ b/core/iwasm/common/wasm_runtime_common.h
+@@ -855,6 +855,13 @@ wasm_runtime_instantiation_args_set_wasi_ns_lookup_pool(
+     struct InstantiationArgs2 *p, const char *ns_lookup_pool[],
+     uint32 ns_lookup_pool_size);
+ 
++/* See wasm_export.h for description */
++WASM_RUNTIME_API_EXTERN void
++wasm_runtime_instantiation_args_set_wasi_dir_perms(
++    struct InstantiationArgs2 *p, const wasi_dir_perms_t dir_perms[],
++    uint32 dir_perms_count, const wasi_dir_perms_t map_dir_perms[],
++    uint32 map_dir_perms_count);
++
+ /* See wasm_export.h for description */
+ WASM_RUNTIME_API_EXTERN WASMModuleInstanceCommon *
+ wasm_runtime_instantiate_ex2(WASMModuleCommon *module,
+@@ -1244,15 +1251,16 @@ void
+ wasi_args_set_defaults(WASIArguments *args);
+ 
+ bool
+-wasm_runtime_init_wasi(WASMModuleInstanceCommon *module_inst,
+-                       const char *dir_list[], uint32 dir_count,
+-                       const char *map_dir_list[], uint32 map_dir_count,
+-                       const char *env[], uint32 env_count,
+-                       const char *addr_pool[], uint32 addr_pool_size,
+-                       const char *ns_lookup_pool[], uint32 ns_lookup_pool_size,
+-                       char *argv[], uint32 argc, os_raw_file_handle stdinfd,
+-                       os_raw_file_handle stdoutfd, os_raw_file_handle stderrfd,
+-                       char *error_buf, uint32 error_buf_size);
++wasm_runtime_init_wasi(
++    WASMModuleInstanceCommon *module_inst, const char *dir_list[],
++    uint32 dir_count, const char *map_dir_list[], uint32 map_dir_count,
++    const wasi_dir_perms_t dir_perms[], uint32 dir_perms_count,
++    const wasi_dir_perms_t map_dir_perms[], uint32 map_dir_perms_count,
++    const char *env[], uint32 env_count, const char *addr_pool[],
++    uint32 addr_pool_size, const char *ns_lookup_pool[],
++    uint32 ns_lookup_pool_size, char *argv[], uint32 argc,
++    os_raw_file_handle stdinfd, os_raw_file_handle stdoutfd,
++    os_raw_file_handle stderrfd, char *error_buf, uint32 error_buf_size);
+ 
+ void
+ wasm_runtime_destroy_wasi(WASMModuleInstanceCommon *module_inst);
+@@ -1272,6 +1280,13 @@ WASM_RUNTIME_API_EXTERN void
+ wasm_runtime_set_wasi_ns_lookup_pool(wasm_module_t module,
+                                      const char *ns_lookup_pool[],
+                                      uint32 ns_lookup_pool_size);
++
++WASM_RUNTIME_API_EXTERN void
++wasm_runtime_set_wasi_dir_perms(wasm_module_t module,
++                                const wasi_dir_perms_t dir_perms[],
++                                uint32 dir_perms_count,
++                                const wasi_dir_perms_t map_dir_perms[],
++                                uint32 map_dir_perms_count);
+ #endif /* end of WASM_ENABLE_LIBC_WASI */
+ 
+ #if WASM_ENABLE_GC != 0
+diff --git a/core/iwasm/include/wasm_export.h b/core/iwasm/include/wasm_export.h
+index 97ba239..6e47ac2 100644
+--- a/core/iwasm/include/wasm_export.h
++++ b/core/iwasm/include/wasm_export.h
+@@ -349,6 +349,11 @@ typedef enum {
+     WASM_LOG_LEVEL_VERBOSE = 4
+ } log_level_t;
+ 
++typedef enum {
++    WASI_DIR_PERMS_READ_WRITE = 0,
++    WASI_DIR_PERMS_READ_ONLY,
++} wasi_dir_perms_t;
++
+ typedef struct SharedHeapInitArgs {
+     uint32_t size;
+     void *pre_allocated_addr;
+@@ -715,6 +720,13 @@ wasm_runtime_set_wasi_ns_lookup_pool(wasm_module_t module,
+                                      const char *ns_lookup_pool[],
+                                      uint32_t ns_lookup_pool_size);
+ 
++WASM_RUNTIME_API_EXTERN void
++wasm_runtime_set_wasi_dir_perms(wasm_module_t module,
++                                const wasi_dir_perms_t dir_perms[],
++                                uint32_t dir_perms_count,
++                                const wasi_dir_perms_t map_dir_perms[],
++                                uint32_t map_dir_perms_count);
++
+ /**
+  * Instantiate a WASM module.
+  *
+@@ -800,6 +812,12 @@ wasm_runtime_instantiation_args_set_wasi_dir(struct InstantiationArgs2 *p,
+                                              const char *map_dir_list[],
+                                              uint32_t map_dir_count);
+ 
++WASM_RUNTIME_API_EXTERN void
++wasm_runtime_instantiation_args_set_wasi_dir_perms(
++    struct InstantiationArgs2 *p, const wasi_dir_perms_t dir_perms[],
++    uint32_t dir_perms_count, const wasi_dir_perms_t map_dir_perms[],
++    uint32_t map_dir_perms_count);
++
+ WASM_RUNTIME_API_EXTERN void
+ wasm_runtime_instantiation_args_set_wasi_stdio(struct InstantiationArgs2 *p,
+                                                int64_t stdinfd,
+diff --git a/core/iwasm/interpreter/wasm.h b/core/iwasm/interpreter/wasm.h
+index 161fc65..f75a590 100644
+--- a/core/iwasm/interpreter/wasm.h
++++ b/core/iwasm/interpreter/wasm.h
+@@ -12,6 +12,9 @@
+ #if WASM_ENABLE_GC != 0
+ #include "gc_export.h"
+ #endif
++#if WASM_ENABLE_LIBC_WASI != 0
++#include "wasm_export.h"
++#endif
+ 
+ #ifdef __cplusplus
+ extern "C" {
+@@ -838,6 +841,10 @@ typedef struct WASIArguments {
+     uint32 dir_count;
+     const char **map_dir_list;
+     uint32 map_dir_count;
++    const wasi_dir_perms_t *dir_perms;
++    uint32 dir_perms_count;
++    const wasi_dir_perms_t *map_dir_perms;
++    uint32 map_dir_perms_count;
+     const char **env;
+     uint32 env_count;
+     /* in CIDR notation */
+diff --git a/core/iwasm/interpreter/wasm_runtime.c b/core/iwasm/interpreter/wasm_runtime.c
+index 71ca00b..e2ca951 100644
+--- a/core/iwasm/interpreter/wasm_runtime.c
++++ b/core/iwasm/interpreter/wasm_runtime.c
+@@ -3301,12 +3301,14 @@ wasm_instantiate(WASMModule *module, WASMModuleInstance *parent,
+         if (!wasm_runtime_init_wasi(
+                 (WASMModuleInstanceCommon *)module_inst, wasi_args->dir_list,
+                 wasi_args->dir_count, wasi_args->map_dir_list,
+-                wasi_args->map_dir_count, wasi_args->env, wasi_args->env_count,
+-                wasi_args->addr_pool, wasi_args->addr_count,
+-                wasi_args->ns_lookup_pool, wasi_args->ns_lookup_count,
+-                wasi_args->argv, wasi_args->argc, wasi_args->stdio[0],
+-                wasi_args->stdio[1], wasi_args->stdio[2], error_buf,
+-                error_buf_size)) {
++                wasi_args->map_dir_count, wasi_args->dir_perms,
++                wasi_args->dir_perms_count, wasi_args->map_dir_perms,
++                wasi_args->map_dir_perms_count, wasi_args->env,
++                wasi_args->env_count, wasi_args->addr_pool,
++                wasi_args->addr_count, wasi_args->ns_lookup_pool,
++                wasi_args->ns_lookup_count, wasi_args->argv, wasi_args->argc,
++                wasi_args->stdio[0], wasi_args->stdio[1], wasi_args->stdio[2],
++                error_buf, error_buf_size)) {
+             goto fail;
+         }
+     }
+diff --git a/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/posix.c b/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/posix.c
+index b61ab4a..cddfe33 100644
+--- a/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/posix.c
++++ b/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/posix.c
+@@ -591,9 +591,10 @@ fd_object_release(wasm_exec_env_t env, struct fd_object *fo)
+ 
+ // Inserts an already existing file descriptor into the file descriptor
+ // table.
+-bool
+-fd_table_insert_existing(struct fd_table *ft, __wasi_fd_t in,
+-                         os_file_handle out, bool is_stdio)
++static bool
++fd_table_insert_existing_masked(struct fd_table *ft, __wasi_fd_t in,
++                                os_file_handle out, bool is_stdio,
++                                __wasi_rights_t rights_mask)
+ {
+     __wasi_filetype_t type = __WASI_FILETYPE_UNKNOWN;
+     __wasi_rights_t rights_base = 0, rights_inheriting = 0;
+@@ -635,11 +636,29 @@ fd_table_insert_existing(struct fd_table *ft, __wasi_fd_t in,
+         return false;
+     }
+ 
+-    fd_table_attach(ft, in, fo, rights_base, rights_inheriting);
++    fd_table_attach(ft, in, fo, rights_base & rights_mask,
++                    rights_inheriting & rights_mask);
+     rwlock_unlock(&ft->lock);
+     return true;
+ }
+ 
++bool
++fd_table_insert_existing(struct fd_table *ft, __wasi_fd_t in,
++                         os_file_handle out, bool is_stdio)
++{
++    return fd_table_insert_existing_masked(ft, in, out, is_stdio,
++                                           ~(__wasi_rights_t)0);
++}
++
++bool
++fd_table_insert_preopen(struct fd_table *ft, __wasi_fd_t in, os_file_handle out,
++                        bool read_only)
++{
++    return fd_table_insert_existing_masked(
++        ft, in, out, false,
++        read_only ? ~(__wasi_rights_t)RIGHTS_MUTATE : ~(__wasi_rights_t)0);
++}
++
+ // Picks an unused slot from the file descriptor table.
+ static __wasi_errno_t
+ fd_table_unused(struct fd_table *ft, __wasi_fd_t *out) REQUIRES_SHARED(ft->lock)
+diff --git a/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/posix.h b/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/posix.h
+index 75ed597..11b725f 100644
+--- a/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/posix.h
++++ b/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/posix.h
+@@ -63,6 +63,9 @@ bool
+ fd_table_insert_existing(struct fd_table *, __wasi_fd_t, os_file_handle,
+                          bool is_stdio);
+ bool
++fd_table_insert_preopen(struct fd_table *, __wasi_fd_t, os_file_handle,
++                        bool read_only);
++bool
+ fd_prestats_init(struct fd_prestats *);
+ bool
+ fd_prestats_insert(struct fd_prestats *, const char *, __wasi_fd_t);
+diff --git a/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/rights.h b/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/rights.h
+index 41ff56f..05f48f5 100644
+--- a/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/rights.h
++++ b/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/rights.h
+@@ -89,6 +89,18 @@
+    __WASI_RIGHT_FD_FILESTAT_SET_TIMES | __WASI_RIGHT_POLL_FD_READWRITE)
+ #define RIGHTS_REGULAR_FILE_INHERITING 0
+ 
++#define RIGHTS_MUTATE                                                  \
++  (__WASI_RIGHT_FD_DATASYNC | __WASI_RIGHT_FD_WRITE |                  \
++   __WASI_RIGHT_FD_ALLOCATE | __WASI_RIGHT_FD_FILESTAT_SET_SIZE |      \
++   __WASI_RIGHT_FD_FILESTAT_SET_TIMES |                                \
++   __WASI_RIGHT_PATH_CREATE_DIRECTORY |                                \
++   __WASI_RIGHT_PATH_CREATE_FILE | __WASI_RIGHT_PATH_LINK_SOURCE |     \
++   __WASI_RIGHT_PATH_LINK_TARGET | __WASI_RIGHT_PATH_RENAME_SOURCE |   \
++   __WASI_RIGHT_PATH_RENAME_TARGET |                                   \
++   __WASI_RIGHT_PATH_FILESTAT_SET_SIZE |                               \
++   __WASI_RIGHT_PATH_FILESTAT_SET_TIMES | __WASI_RIGHT_PATH_SYMLINK |  \
++   __WASI_RIGHT_PATH_UNLINK_FILE | __WASI_RIGHT_PATH_REMOVE_DIRECTORY)
++
+ // Operations that apply to sockets and socket pairs.
+ #define RIGHTS_SOCKET_BASE                                              \
+   (__WASI_RIGHT_FD_READ | __WASI_RIGHT_FD_FDSTAT_SET_FLAGS |            \

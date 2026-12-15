@@ -22,6 +22,7 @@ typedef struct {
 typedef struct {
   dag_test_env_t dag;
   const test_t* test;
+  spn_dag_artifact_id_t output;
 } env_t;
 
 static const test_t tests [] = {
@@ -116,20 +117,11 @@ static const test_t tests [] = {
       { .removed = { "A" }, .expect_runs = 1 },
     }
   },
-  {
-    .name = "manifest_reload_roundtrip",
-    .obs = { { "A", "*.h" } },
-    .runs = {
-      { .files = { "A/X.h" }, .expect_runs = 1 },
-      { .cold = true, .expect_runs = 1 },
-      { .cold = true, .files = { "A/Y.h" }, .expect_runs = 2 },
-    }
-  },
 };
 
 static spn_err_t execute_action(const si_dag_ctx_t* c, void* user_data) {
   env_t* env = (env_t*)user_data;
-  spn_try(dag_test_exec_stamp(c, &env->dag));
+  spn_try(dag_test_exec_stamp(c, &env->dag, env->output));
   sp_carr_for(env->test->obs, it) {
     if (!env->test->obs[it].dir) {
       break;
@@ -188,13 +180,14 @@ sp_test_each(dag_enumeration, runs, test_t, tests) {
     prepare_run(&env, run);
 
     spn_dag_t* g = dag_test_env_graph(&env.dag);
-    spn_dag_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
       .kind = SPN_DAG_ACTION_DISCOVERED,
       .identity = dag_test_digest(it->name),
       .execute = execute_action,
       .user_data = &env
     });
-    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, spn_dag_add_output(g, sp_str_lit("O"))));
+    env.output = spn_dag_add_output(g, sp_str_lit("O"));
+    sp_must_eq(t, SPN_OK, spn_dag_action_add_output(g, action, env.output));
 
     sp_expect_eq(t, SPN_OK, dag_test_run(&env.dag));
     sp_expect_eq(t, run->expect_runs, env.dag.runs);

@@ -518,9 +518,8 @@ static spn_toolchain_decl_t declare(sp_mem_t mem, const c8* name, spn_cc_driver_
     declared++;
   }
   if (declared) {
-    toolchain.targets = sp_da_new(mem, spn_toolchain_target_t);
     sp_for(at, declared) {
-      sp_da_push(toolchain.targets, fixture_target(targets[at]));
+      si_da_push(mem, toolchain.targets, fixture_target(targets[at]));
     }
   }
   toolchain.host_row = !declared;
@@ -528,8 +527,8 @@ static spn_toolchain_decl_t declare(sp_mem_t mem, const c8* name, spn_cc_driver_
 }
 
 static sp_err_t check_failure(sp_test_t* t, sp_mem_t mem, spn_toolchain_catalog_t* catalog, spn_toolchain_query_t query, const expect_t* expect) {
-  sp_da(spn_event_t) errs = spn_test_drain_errs(mem);
-  sp_must_eq(t, 1, sp_da_size(errs));
+  si_da(spn_event_t) errs = spn_test_drain_errs(mem);
+  sp_must_eq(t, 1, si_da_size(errs));
   sp_expect_eq(t, errs[0].err.kind, expect->err);
 
   if (expect->err == SPN_ERR_SANITIZER_UNSUPPORTED || expect->err == SPN_ERR_SANITIZER_STATIC) {
@@ -564,7 +563,7 @@ static sp_err_t check_failure(sp_test_t* t, sp_mem_t mem, spn_toolchain_catalog_
 
   u32 targets = 0;
   sp_carr_detect_len(expect->targets, targets, !fixture_triple_empty(expect->targets[targets]));
-  if (fixture_check_triples(t, err->targets, expect->targets, targets)) {
+  if (fixture_check_triples(t, err->targets, sp_da_size(err->targets), expect->targets, targets)) {
     return SP_ERR;
   }
 
@@ -633,8 +632,7 @@ sp_test_each(select, resolve, resolve_test_t, resolve_tests, .setup = spn_test_c
       toolchain.detect = SPN_TOOLCHAIN_DETECT_MSVC;
     }
     else if (!fixture_triple_empty(decl->only)) {
-      toolchain.hosts = sp_da_new(mem, spn_toolchain_host_t);
-      sp_da_push(toolchain.hosts, ((spn_toolchain_host_t) { .triple = decl->only }));
+      si_da_push(mem, toolchain.hosts, ((spn_toolchain_host_t) { .triple = decl->only }));
     }
     spn_toolchain_catalog_add(&catalog, toolchain);
   }
