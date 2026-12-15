@@ -187,28 +187,40 @@ static bool glob_compiles(sp_str_t pattern) {
   return ok;
 }
 
-static si_da(sp_str_t) lower_exclude(spn_toml_loader_t* ctx, spn_source_kind_t kind, sp_da(sp_str_t) patterns) {
-  si_da(sp_str_t) exclude = SP_NULLPTR;
-  if (kind == SPN_SOURCE_FILE && !sp_da_empty(patterns)) {
-    spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "exclude");
-    return exclude;
-  }
-  spn_toml_loader_push_key(ctx, "exclude");
-  sp_da_for(patterns, it) {
-    sp_str_t pattern = patterns[it];
-    spn_toml_loader_push_index(ctx, it);
-    if (lower_path(ctx, &pattern)) {
-      if (glob_compiles(pattern)) {
-        si_da_push(ctx->mem, exclude, pattern);
+static spn_gated_source_t lower_source(spn_toml_loader_t* ctx, sp_str_t path, spn_path_base_t base, sp_da(sp_str_t) exclude, spn_when_t when) {
+  spn_gated_source_t source = {
+    .kind = sp_glob_parse_meta(path).literal ? SPN_SOURCE_FILE : SPN_SOURCE_GLOB,
+    .path = path,
+    .base = base,
+    .when = when,
+  };
+  switch (source.kind) {
+    case SPN_SOURCE_FILE: {
+      if (!sp_da_empty(exclude)) {
+        spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "exclude");
       }
-      else {
-        spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_INVALID, pattern);
-      }
+      break;
     }
-    spn_toml_loader_pop(ctx);
+    case SPN_SOURCE_GLOB: {
+      spn_toml_loader_push_key(ctx, "exclude");
+      sp_da_for(exclude, it) {
+        sp_str_t pattern = exclude[it];
+        spn_toml_loader_push_index(ctx, it);
+        if (lower_path(ctx, &pattern)) {
+          if (glob_compiles(pattern)) {
+            si_da_push(ctx->mem, source.exclude, pattern);
+          }
+          else {
+            spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_INVALID, pattern);
+          }
+        }
+        spn_toml_loader_pop(ctx);
+      }
+      spn_toml_loader_pop(ctx);
+      break;
+    }
   }
-  spn_toml_loader_pop(ctx);
-  return exclude;
+  return source;
 }
 
 static void lower_gated_sources(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entry_t) entries, si_da(spn_gated_source_t)* values) {
@@ -217,12 +229,8 @@ static void lower_gated_sources(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entr
     sp_str_t path = entries[it].path;
     spn_path_base_t base = lower_base(&entries[it]);
     spn_toml_loader_push_index(ctx, it);
-    spn_gated_source_t source = { .base = base, .when = entries[it].when };
     if (lower_source_path(ctx, base, &path)) {
-      source.kind = sp_glob_parse_meta(path).literal ? SPN_SOURCE_FILE : SPN_SOURCE_GLOB;
-      source.path = path;
-      source.exclude = lower_exclude(ctx, source.kind, entries[it].exclude);
-      si_da_push(ctx->mem, *values, source);
+      si_da_push(ctx->mem, *values, lower_source(ctx, path, base, entries[it].exclude, entries[it].when));
     }
     spn_toml_loader_pop(ctx);
   }
@@ -234,14 +242,16 @@ static void lower_gated_dirs(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entry_t
   sp_da_for(entries, it) {
     sp_str_t path = entries[it].path;
     spn_path_base_t base = lower_base(&entries[it]);
-    if (sp_str_equal_cstr(path, ".")) {
-      si_da_push(ctx->mem, *values, ((spn_gated_path_t) { .path = sp_str_lit(""), .base = base, .when = entries[it].when }));
-      continue;
-    }
     spn_toml_loader_push_index(ctx, it);
-    bool ok = lower_tree_path(ctx, base, &path);
     if (!sp_da_empty(entries[it].exclude)) {
       spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "exclude");
+    }
+    bool ok = true;
+    if (sp_str_equal_cstr(path, ".")) {
+      path = sp_str_lit("");
+    }
+    else {
+      ok = lower_tree_path(ctx, base, &path);
     }
     spn_toml_loader_pop(ctx);
     if (!ok) {
@@ -296,21 +306,10 @@ static void lower_publish_root(spn_toml_loader_t* ctx, sp_da(spn_cg_publish_entr
       ok = lower_path(ctx, &to) && ok;
     }
     spn_toml_loader_pop(ctx);
-    spn_source_kind_t kind = sp_glob_parse_meta(from).literal ? SPN_SOURCE_FILE : SPN_SOURCE_GLOB;
-    si_da(sp_str_t) exclude = lower_exclude(ctx, kind, entry->exclude);
+    spn_gated_source_t source = lower_source(ctx, from, base, entry->exclude, entry->when);
     spn_toml_loader_pop(ctx);
     if (ok) {
-      si_da_push(ctx->mem, *publish, ((spn_gated_publish_t) {
-        .root = root,
-        .source = {
-          .kind = kind,
-          .path = from,
-          .exclude = exclude,
-          .base = base,
-          .when = entry->when,
-        },
-        .dest = to,
-      }));
+      si_da_push(ctx->mem, *publish, ((spn_gated_publish_t) { .root = root, .source = source, .dest = to }));
     }
   }
   spn_toml_loader_pop(ctx);
@@ -399,24 +398,16 @@ static void lower_settings(spn_toml_loader_t* ctx, const cg_settings_t* cg, sett
     if (!sp_opt_is_null(entry->dir) && sp_opt_get(entry->dir)) {
       path = sp_fs_join_path(ctx->mem, path, sp_str_lit("**"));
     }
-    sp_glob_meta_t glob = sp_glob_parse_meta(path);
-    spn_source_kind_t kind = glob.literal ? SPN_SOURCE_FILE : SPN_SOURCE_GLOB;
-    si_da(sp_str_t) exclude = lower_exclude(ctx, kind, entry->exclude);
+    spn_gated_source_t source = lower_source(ctx, path, base, entry->exclude, entry->when);
     spn_toml_loader_pop(ctx);
     if (!ok) {
       continue;
     }
     if (sp_str_empty(dest)) {
-      dest = glob.literal ? path : glob.dir;
+      dest = source.kind == SPN_SOURCE_FILE ? path : sp_glob_parse_meta(path).dir;
     }
     si_da_push(ctx->mem, settings->embed, ((spn_gated_embed_t) {
-      .source = {
-        .kind = kind,
-        .path = path,
-        .exclude = exclude,
-        .base = base,
-        .when = entry->when,
-      },
+      .source = source,
       .dest = dest,
       .types = { .data = entry->data_type, .size = entry->size_type },
     }));

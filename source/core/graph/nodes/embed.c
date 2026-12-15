@@ -16,6 +16,25 @@
 #include "triple/triple.h"
 #include "unit/unit.h"
 
+static spn_err_t embed_file(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* embed, spn_cc_embed_ctx_t* embedder, spn_embed_types_t types, spn_path_t path, sp_str_t dest) {
+  sp_str_t content = sp_zero;
+  if (sp_fs_read_at(embedder->mem, spn_path_at(c->roots, path), &content) != SP_OK) {
+    spn_event_buffer_push(spn.events, (spn_event_t) {
+      .kind = SPN_EVENT_EMBED_FAILED,
+      .embed_failed = { .subject = embed->subject, .path = spn_path_copy(spn.events->mem, path), .reason = SPN_EMBED_FAILURE_READ },
+    });
+    return SPN_ERR_DAG_ACTION;
+  }
+
+  sp_mem_buffer_t data = {
+    .data = (u8*)(uintptr_t)content.data,
+    .len = content.len,
+    .capacity = content.len,
+  };
+  spn_cc_embed_ctx_add(embedder, data, spn_cc_symbol_from_embedded_file(mem, dest), dest, types.data, types.size);
+  return SPN_OK;
+}
+
 static spn_err_t embed_files(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* embed, spn_cc_embed_ctx_t* embedder) {
   si_target_t* eval = embed->unit->target;
 
@@ -38,11 +57,10 @@ static spn_err_t embed_files(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* em
       types.size = sp_str_lit("unsigned long long");
     }
 
-    si_da(spn_dag_glob_match_t) files = SP_NULLPTR;
     switch (entry.source.kind) {
       case SPN_SOURCE_FILE: {
         si_dag_observe(c, (spn_dag_obs_t) { .kind = SPN_DAG_OBS_FILE, .path = entry.source.path });
-        si_da_push(mem, files, ((spn_dag_glob_match_t) { .path = entry.source.path }));
+        spn_try(embed_file(mem, c, embed, embedder, types, entry.source.path, entry.dest));
         break;
       }
       case SPN_SOURCE_GLOB: {
@@ -54,39 +72,22 @@ static spn_err_t embed_files(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* em
         if (err) {
           spn_event_buffer_push(spn.events, (spn_event_t) {
             .kind = SPN_EVENT_EMBED_FAILED,
-            .embed_failed = { .subject = embed->subject, .path = entry.source.path, .error = sp_str_lit("glob could not be expanded") },
+            .embed_failed = { .subject = embed->subject, .path = entry.source.path, .reason = SPN_EMBED_FAILURE_GLOB },
           });
           return SPN_ERR_DAG_ACTION;
         }
-        files = glob.matches;
+        si_da_for_value(glob.matches, match) {
+          spn_try(embed_file(mem, c, embed, embedder, types, match.path, sp_fs_join_path(mem, entry.dest, match.rel)));
+        }
         break;
       }
-    }
-
-    si_da_for_value(files, file) {
-      sp_str_t content = sp_zero;
-      if (sp_fs_read_at(embedder->mem, spn_path_at(c->roots, file.path), &content) != SP_OK) {
-        spn_event_buffer_push(spn.events, (spn_event_t) {
-          .kind = SPN_EVENT_EMBED_FAILED,
-          .embed_failed = { .subject = embed->subject, .path = spn_path_copy(spn.events->mem, file.path), .error = sp_str_lit("file not found") },
-        });
-        return SPN_ERR_DAG_ACTION;
-      }
-
-      sp_mem_buffer_t data = {
-        .data = (u8*)(uintptr_t)content.data,
-        .len = content.len,
-        .capacity = content.len,
-      };
-      sp_str_t dest = sp_fs_join_path(mem, entry.dest, file.rel);
-      spn_cc_embed_ctx_add(embedder, data, spn_cc_symbol_from_embedded_file(mem, dest), dest, types.data, types.size);
     }
   }
 
   if (spn_cc_embed_ctx_write(embedder, si_dag_output_at(c, embed->object), si_dag_output_at(c, embed->header))) {
     spn_event_buffer_push(spn.events, (spn_event_t) {
       .kind = SPN_EVENT_EMBED_FAILED,
-      .embed_failed = { .subject = embed->subject, .error = sp_str_lit("embed write failed") },
+      .embed_failed = { .subject = embed->subject, .reason = SPN_EMBED_FAILURE_WRITE },
     });
     return SPN_ERR_DAG_ACTION;
   }

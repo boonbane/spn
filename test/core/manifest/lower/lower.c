@@ -25,15 +25,13 @@ typedef struct {
   const c8* node;
 } gated_t;
 
-#define LOWER_TEST_MAX_EXCLUDE 3
-
 typedef struct {
   const c8* value;
   const c8* when;
   spn_tree_t tree;
   const c8* node;
   spn_source_kind_t kind;
-  const c8* exclude [LOWER_TEST_MAX_EXCLUDE];
+  const c8* exclude [3];
 } source_t;
 
 typedef struct {
@@ -44,7 +42,7 @@ typedef struct {
   const c8* node;
   spn_publish_root_t root;
   spn_source_kind_t kind;
-  const c8* exclude [LOWER_TEST_MAX_EXCLUDE];
+  const c8* exclude [3];
 } publish_t;
 
 typedef struct {
@@ -69,7 +67,7 @@ typedef struct {
   spn_tree_t tree;
   const c8* node;
   spn_source_kind_t kind;
-  const c8* exclude [LOWER_TEST_MAX_EXCLUDE];
+  const c8* exclude [3];
 } embed_t;
 
 typedef struct {
@@ -2410,20 +2408,19 @@ static sp_err_t check_base(sp_test_t* t, spn_path_base_t actual, spn_tree_t tree
   return SP_OK;
 }
 
-static sp_err_t check_exclude(sp_test_t* t, si_da(sp_str_t) actual, const c8* const* expected) {
-  u32 count = 0;
-  sp_for(it, LOWER_TEST_MAX_EXCLUDE) {
-    if (!expected[it]) {
-      break;
-    }
-    count++;
-  }
-  sp_must_eq(t, count, (u32)si_da_size(actual));
-  sp_for(it, count) {
+static sp_err_t check_exclude_list(sp_test_t* t, si_da(sp_str_t) actual, const c8* const* expected, u32 n) {
+  sp_must_eq(t, n, (u32)si_da_size(actual));
+  sp_for(it, n) {
     sp_expect_str_eq_c(t, actual[it], expected[it]);
   }
   return SP_OK;
 }
+
+#define check_exclude(t, actual, expected) do { \
+  u32 num_exclude = 0; \
+  sp_carr_detect_len(expected, num_exclude, (expected)[num_exclude]); \
+  sp_try(check_exclude_list(t, actual, expected, num_exclude)); \
+} while (0)
 
 static sp_err_t check_publish_list(sp_test_t* t, si_da(spn_gated_publish_t) actual, const publish_t* expected, u32 n) {
   sp_must_eq(t, n, (u32)si_da_size(actual));
@@ -2432,7 +2429,7 @@ static sp_err_t check_publish_list(sp_test_t* t, si_da(spn_gated_publish_t) actu
     sp_expect_eq(t, (u32)expected[it].kind, (u32)actual[it].source.kind);
     sp_try(check_base(t, actual[it].source.base, expected[it].tree, expected[it].node));
     sp_expect_str_eq_c(t, actual[it].source.path, expected[it].pattern);
-    sp_try(check_exclude(t, actual[it].source.exclude, expected[it].exclude));
+    check_exclude(t, actual[it].source.exclude, expected[it].exclude);
     sp_expect_str_eq_c(t, actual[it].dest, expected[it].dest);
     sp_expect_str_eq_c(t, spn_when_to_str(sp_test_arena(t), &actual[it].source.when), expected[it].when ? expected[it].when : "always");
   }
@@ -2517,7 +2514,7 @@ static sp_err_t check_gated_source_list(sp_test_t* t, si_da(spn_gated_source_t) 
   sp_for(it, n) {
     sp_expect_eq(t, (u32)expected[it].kind, (u32)actual[it].kind);
     sp_expect_str_eq_c(t, actual[it].path, expected[it].value);
-    sp_try(check_exclude(t, actual[it].exclude, expected[it].exclude));
+    check_exclude(t, actual[it].exclude, expected[it].exclude);
     sp_try(check_base(t, actual[it].base, expected[it].tree, expected[it].node));
     sp_expect_str_eq_c(t, spn_when_to_str(sp_test_arena(t), &actual[it].when), expected[it].when ? expected[it].when : "always");
   }
@@ -2586,7 +2583,7 @@ static sp_err_t check_targets(sp_test_t* t, si_pkg_info_t* pkg, const target_t* 
       spn_gated_embed_t* actual = &info->embed[e];
       sp_expect_eq(t, (u32)expected->kind, (u32)actual->source.kind);
       sp_expect_str_eq_c(t, actual->source.path, expected->path);
-      sp_try(check_exclude(t, actual->source.exclude, expected->exclude));
+      check_exclude(t, actual->source.exclude, expected->exclude);
       sp_try(check_base(t, actual->source.base, expected->tree, expected->node));
       sp_expect_str_eq_c(t, actual->dest, expected->dest);
       sp_expect_str_eq_c(t, actual->types.data, expected->data_type ? expected->data_type : "");

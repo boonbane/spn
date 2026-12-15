@@ -166,7 +166,7 @@
       "properties": {
         "subject": { "ref": "subject" },
         "path": { "metadata": { "extern": "path" } },
-        "error": { "type": "string" }
+        "reason": { "ref": "embed_failure" }
       }
     },
     "node_failed": {
@@ -259,6 +259,7 @@
   },
   "definitions": {
     "node_failure": { "enum": ["remove", "create", "unproduced", "copy"] },
+    "embed_failure": { "enum": ["read", "glob", "write"] },
     "publish_root": { "enum": ["include", "share"] },
     "file_lock": { "enum": ["repo", "toolchain"] },
     "sweep": {
