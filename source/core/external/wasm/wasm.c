@@ -135,7 +135,7 @@ static spn_err_t instantiate(spn_pkg_unit_t* unit, spn_path_t module, const spn_
   return SPN_OK;
 }
 
-spn_err_t spn_wasm_script_open(spn_pkg_unit_t* unit, spn_path_t module, spn_path_t work, spn_dag_obs_set_t* obs, spn_wasm_script_t* script) {
+spn_err_t si_wasm_script_open(spn_pkg_unit_t* unit, spn_path_t module, spn_path_t work, spn_dag_obs_set_t* obs, spn_wasm_script_t* script) {
   spn_wasi_mount_t mounts [SPN_WASM_MOUNT_ID_COUNT] = {
     [SPN_WASM_MOUNT_ID_WORK]     = { .guest = "/work",     .host = work, .writable = true },
     [SPN_WASM_MOUNT_ID_SOURCE]   = { .guest = "/source",   .host = unit->paths.roots.source },

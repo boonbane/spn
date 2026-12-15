@@ -18,7 +18,7 @@ spn_err_t si_on_user_node(const si_dag_ctx_t* c, void* user_data) {
 
   if (ctx->script.occupied) {
     spn_wasm_script_t script = sp_zero;
-    if (spn_wasm_script_open(node->unit, si_dag_resolve_input(c, ctx->script), si_dag_resolve_output(c, ctx->tree), c->obs, &script)) {
+    if (si_wasm_script_open(node->unit, si_dag_resolve_input(c, ctx->script), si_dag_resolve_output(c, ctx->tree), c->obs, &script)) {
       return SPN_ERR_DAG_ACTION;
     }
     spn_err_t err = spn_wasm_script_call(&script, node->fn, SP_NULLPTR, 0);
