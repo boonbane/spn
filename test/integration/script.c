@@ -629,6 +629,7 @@ static const command_test_t failures [] = {
   { .name = "name_separator_node", .project = "test/integration/fixtures/script/name_separator_node", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_NODE_TAG } },
   { .name = "duplicate_node", .project = "test/integration/fixtures/script/duplicate_node", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_NODE_DUPLICATE } },
   { .name = "missing_embed", .project = "test/integration/fixtures/script/missing_embed", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_DAG_MISSING_INPUT } },
+  { .name = "source_glob_empty", .project = "test/integration/fixtures/script/work_source_glob_empty", .args = { "build" }, .expect = { .rc = 1, .err = SPN_ERR_TARGET_SOURCE_EMPTY } },
 };
 
 sp_test_each(script, failure, command_test_t, failures) {
