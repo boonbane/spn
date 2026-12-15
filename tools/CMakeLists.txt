@@ -43,6 +43,7 @@ string(REGEX MATCH "^[^-]+" EMBED_ARCH ${TRIPLE})
 
 file(GLOB SPN_INIT_TEMPLATES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/assets/init/*)
 file(GLOB SPN_DOCS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/docs/content/*)
+file(GLOB_RECURSE SPN_EXAMPLES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/example/*)
 add_custom_command(
   OUTPUT ${EMBED_OBJ} ${EMBED_HDR}
   COMMAND $<TARGET_FILE:embed>
@@ -57,7 +58,8 @@ add_custom_command(
     ${CMAKE_SOURCE_DIR}/assets/zig/stub.c=zig/stub.c
     ${CMAKE_SOURCE_DIR}/assets/init=init
     ${CMAKE_SOURCE_DIR}/docs/content=docs
-  DEPENDS embed ${CMAKE_SOURCE_DIR}/include/spn.h ${CMAKE_SOURCE_DIR}/include/spn/guest.h ${GEN_DIR}/errors.guest.h ${CMAKE_SOURCE_DIR}/source/core/toolchain/toolchains.toml ${CMAKE_SOURCE_DIR}/assets/zig/stub.c ${SPN_INIT_TEMPLATES} ${SPN_DOCS}
+    ${CMAKE_SOURCE_DIR}/example=example
+  DEPENDS embed ${CMAKE_SOURCE_DIR}/include/spn.h ${CMAKE_SOURCE_DIR}/include/spn/guest.h ${GEN_DIR}/errors.guest.h ${CMAKE_SOURCE_DIR}/source/core/toolchain/toolchains.toml ${CMAKE_SOURCE_DIR}/assets/zig/stub.c ${SPN_INIT_TEMPLATES} ${SPN_DOCS} ${SPN_EXAMPLES}
   COMMENT "spn.embed.o"
   VERBATIM)
 add_custom_target(spn_embed ALL DEPENDS ${EMBED_OBJ} ${EMBED_HDR})

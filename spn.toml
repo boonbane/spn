@@ -141,7 +141,10 @@ source = ["source/cli/**/*.c"]
 include = ["include", "source/cli", "source/util"] # @spader removed the core include
 deps = ["spn"]
 flags = []
-embed = [{ path = "docs/content", dir = true, dest = "docs" }]
+embed = [
+  { path = "docs/content", dir = true, dest = "docs" },
+  { path = "example", dir = true, dest = "example" },
+]
 
 [[tool]]
 name = "installer"
