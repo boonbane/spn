@@ -23,6 +23,8 @@ typedef struct {
   const c8* dirs [DAG_TEST_MAX_INPUTS];
   const c8* nested_root;
   const c8* pattern;
+  const c8* exclude [DAG_TEST_MAX_INPUTS];
+  const c8* nested_exclude [DAG_TEST_MAX_INPUTS];
   expect_t expect;
 } test_t;
 
@@ -108,6 +110,56 @@ static const test_t tests [] = {
     }
   },
   {
+    .name = "exclude_file",
+    .files = { "A/X.h", "A/Y.h" },
+    .pattern = "A/*.h",
+    .exclude = { "A/Y.h" },
+    .expect = {
+      .enums = { { "A", "*.h" } },
+      .matches = { { "A/X.h", "X.h" } },
+    }
+  },
+  {
+    .name = "exclude_glob",
+    .files = { "A/X.h", "A/Y.c", "A/B/Z.c" },
+    .pattern = "A/**",
+    .exclude = { "**/*.c" },
+    .expect = {
+      .enums = { { "A", "**" }, { "A/B", "**" } },
+      .matches = { { "A/X.h", "X.h" } },
+    }
+  },
+  {
+    .name = "exclude_prunes_directory",
+    .files = { "A/X.h", "A/B/Y.h", "A/C/B/Z.h" },
+    .pattern = "A/**/*.h",
+    .exclude = { "**/B" },
+    .expect = {
+      .enums = { { "A", "*.h" }, { "A/C", "*.h" } },
+      .matches = { { "A/X.h", "X.h" } },
+    }
+  },
+  {
+    .name = "exclude_under_another_root",
+    .files = { "A/X.h", "A/Y.h" },
+    .nested_root = "A",
+    .pattern = "A/*.h",
+    .nested_exclude = { "Y.h" },
+    .expect = {
+      .enums = { { "A", "*.h" } },
+      .matches = { { "A/X.h", "X.h" } },
+    }
+  },
+  {
+    .name = "invalid_exclude_fails",
+    .files = { "X.h" },
+    .pattern = "*.h",
+    .exclude = { "[" },
+    .expect = {
+      .err = SPN_ERR_DAG_GLOB,
+    }
+  },
+  {
     .name = "missing_dir_still_observed",
     .files = { "X.h" },
     .pattern = "B/*.h",
@@ -170,9 +222,23 @@ sp_test_each(dag_glob, observe, test_t, tests) {
     spn_path_roots_set(&storage, mem, SPN_PATH_ROOT_STORAGE, sp_path_join(mem, sandbox, sp_cstr_as_str(it->nested_root)));
   }
 
+  si_da(spn_path_t) exclude = sp_zero;
+  sp_carr_for(it->exclude, xt) {
+    if (!it->exclude[xt]) {
+      break;
+    }
+    si_da_push(mem, exclude, ((spn_path_t) { .root = SPN_PATH_ROOT_PROJECT, .sub = sp_cstr_as_str(it->exclude[xt]) }));
+  }
+  sp_carr_for(it->nested_exclude, xt) {
+    if (!it->nested_exclude[xt]) {
+      break;
+    }
+    si_da_push(mem, exclude, ((spn_path_t) { .root = SPN_PATH_ROOT_STORAGE, .sub = sp_cstr_as_str(it->nested_exclude[xt]) }));
+  }
+
   spn_dag_glob_result_t glob = sp_zero;
   spn_path_t pattern = { .root = SPN_PATH_ROOT_PROJECT, .sub = sp_cstr_as_str(it->pattern) };
-  spn_err_t err = si_dag_glob(mem, roots, pattern, &glob);
+  spn_err_t err = si_dag_glob(mem, roots, pattern, exclude, &glob);
   sp_expect_eq(t, it->expect.err, err);
   if (err) {
     return SP_OK;

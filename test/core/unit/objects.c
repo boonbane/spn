@@ -9,6 +9,7 @@ typedef struct {
   spn_tree_t tree;
   spn_source_kind_t kind;
   const c8* node;
+  const c8* exclude;
 } source_t;
 
 typedef struct {
@@ -50,6 +51,12 @@ static const test_t tests [] = {
     .files = { "a.c", "b.c" },
     .source = { { "b.c", SPN_TREE_SOURCE }, { "*.c", SPN_TREE_SOURCE, SPN_SOURCE_GLOB } },
     .expect = { { "b.c.o" }, { "a.c.o" } },
+  },
+  {
+    .name = "glob_exclude_makes_no_object",
+    .files = { "a.c", "b.c" },
+    .source = { { "*.c", SPN_TREE_SOURCE, SPN_SOURCE_GLOB, .exclude = "b.c" } },
+    .expect = { { "a.c.o" } },
   },
   {
     .name = "object_keeps_the_node_its_source_names",
@@ -95,11 +102,16 @@ sp_test_each(unit_objects, create, test_t, tests, .setup = spn_test_ctx_setup, .
     spn_path_base_t base = source->node
       ? (spn_path_base_t) { .kind = SPN_PATH_BASE_NODE, .node = sp_cstr_as_str(source->node) }
       : (spn_path_base_t) { .tree = source->tree };
+    si_da(spn_path_t) exclude = sp_zero;
+    if (source->exclude) {
+      si_da_push(mem, exclude, si_tree_path(mem, &u->ctx.roots, pkg->paths.roots, base, sp_cstr_as_str(source->exclude)));
+    }
     si_da_push(mem, target->source, ((spn_source_t) {
       .kind = source->kind,
       .path = source->node || source->tree
         ? si_tree_path(mem, &u->ctx.roots, pkg->paths.roots, base, path)
         : spn_path_make(&u->ctx.roots, path),
+      .exclude = exclude,
       .base = base,
     }));
   }

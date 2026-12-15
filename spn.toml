@@ -143,7 +143,7 @@ deps = ["spn"]
 flags = []
 embed = [
   { path = "docs/content", dir = true, dest = "docs" },
-  { path = "example", dir = true, dest = "examples" },
+  { path = "example/**/*", dest = "examples", exclude = ["**/build", "**/.cache", "**/generated", "**/spn.lock", "**/compile_commands.json", "**/imgui.ini", "**/*.png"] },
 ]
 
 [[tool]]
@@ -338,8 +338,8 @@ include = ["include", "source/core", "source/util", "source/core/external", "tes
 deps = ["spn"]
 embed = [
   { path = "test/integration/fixtures", dir = true, dest = "test/integration/fixtures" },
-  { path = "example/kernel", dir = true, dest = "example/kernel" },
-  { path = "example/nolibc", dir = true, dest = "example/nolibc" },
+  { path = "example/kernel/**/*", dest = "example/kernel", exclude = ["**/build", "**/spn.lock", "**/compile_commands.json"] },
+  { path = "example/nolibc/**/*", dest = "example/nolibc", exclude = ["**/build", "**/spn.lock", "**/compile_commands.json"] },
   { path = "include/spn.h", dest = "include/spn.h" },
   { path = "include/spn/core.h", dest = "include/spn/core.h" },
   { path = "test/tools/lanes.toml", dest = "test/tools/lanes.toml" },

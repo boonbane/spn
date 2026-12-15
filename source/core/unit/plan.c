@@ -517,7 +517,7 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
           }
           case SPN_SOURCE_GLOB: {
             spn_dag_glob_result_t glob = sp_zero;
-            found = !si_dag_glob(scratch, &u->ctx->roots, source.path, &glob) && !si_da_empty(glob.matches);
+            found = !si_dag_glob(scratch, &u->ctx->roots, source.path, source.exclude, &glob) && !si_da_empty(glob.matches);
             break;
           }
         }
@@ -560,11 +560,11 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
         }
         case SPN_SOURCE_GLOB: {
           if (source.base.kind == SPN_PATH_BASE_NODE) {
-            si_da_push(u->mem, target->node_globs, ((si_node_glob_t) { .path = source.path, .base = source.base, .lang = lang }));
+            si_da_push(u->mem, target->node_globs, ((si_node_glob_t) { .path = source.path, .exclude = source.exclude, .base = source.base, .lang = lang }));
             break;
           }
           spn_dag_glob_result_t glob = sp_zero;
-          spn_err_t err = si_dag_glob(scratch, &u->ctx->roots, source.path, &glob);
+          spn_err_t err = si_dag_glob(scratch, &u->ctx->roots, source.path, source.exclude, &glob);
           if (err || si_da_empty(glob.matches)) {
             return spn_err_emit(u->ctx, (spn_err_union_t) {
               .kind = err ? SPN_ERR_TARGET_SOURCE_GLOB : SPN_ERR_TARGET_SOURCE_EMPTY,

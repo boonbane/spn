@@ -161,6 +161,12 @@
             "doc": "Tag of the build script node that writes `path`. `path` is then relative to that node's directory, and `tree` isn't allowed"
           }
         },
+        "exclude": {
+          "elements": { "type": "string" },
+          "metadata": {
+            "doc": "Globs, written like `path`, for what a glob `path` leaves out. One that matches a directory leaves out everything under it. Only allowed when `path` is a glob"
+          }
+        },
         "when": { "metadata": { "extern": "when", "include": "when/types.h" } }
       }
     },
@@ -250,6 +256,12 @@
           "metadata": {
             "default": "unsigned long long",
             "doc": "C type of the size symbol"
+          }
+        },
+        "exclude": {
+          "elements": { "type": "string" },
+          "metadata": {
+            "doc": "Globs, written like `path`, for what a glob `path` leaves out. One that matches a directory leaves out everything under it. Only allowed when `path` is a glob or `dir` is set"
           }
         },
         "when": { "metadata": { "extern": "when", "include": "when/types.h" } }
@@ -399,6 +411,12 @@
           "type": "string",
           "metadata": {
             "doc": "Subdirectory to copy into. A file keeps its name, and a glob match keeps its path below the glob's fixed prefix"
+          }
+        },
+        "exclude": {
+          "elements": { "type": "string" },
+          "metadata": {
+            "doc": "Globs, written like `from`, for what a glob `from` leaves out. One that matches a directory leaves out everything under it. Only allowed when `from` is a glob"
           }
         },
         "when": { "metadata": { "extern": "when", "include": "when/types.h" } }

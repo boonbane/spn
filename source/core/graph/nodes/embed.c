@@ -47,7 +47,7 @@ static spn_err_t embed_files(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* em
       }
       case SPN_SOURCE_GLOB: {
         spn_dag_glob_result_t glob = sp_zero;
-        spn_err_t err = si_dag_glob(mem, c->roots, entry.source.path, &glob);
+        spn_err_t err = si_dag_glob(mem, c->roots, entry.source.path, entry.source.exclude, &glob);
         si_da_for_value(glob.obs, obs) {
           si_dag_observe(c, obs);
         }

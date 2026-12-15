@@ -37,7 +37,7 @@
 static spn_dag_digest_t hash_embedding(const spn_path_roots_t* roots, spn_target_unit_t* unit) {
   spn_digest_ctx_t ctx = sp_zero;
   spn_digest_init(&ctx);
-  spn_dag_hash_str(&ctx, sp_str_lit("spn.build.embed.v10"));
+  spn_dag_hash_str(&ctx, sp_str_lit("spn.build.embed.v11"));
   spn_dag_hash_str(&ctx, unit->pkg->pkg.manifest->name.str);
   spn_dag_hash_str(&ctx, unit->target->info->name.str);
   spn_dag_hash_u8(&ctx, (u8)unit->target->info->kind);
@@ -49,6 +49,10 @@ static spn_dag_digest_t hash_embedding(const spn_path_roots_t* roots, spn_target
     spn_embed_t* embed = &unit->target->embed[it];
     spn_dag_hash_u8(&ctx, (u8)embed->source.kind);
     spn_dag_hash_path(&ctx, roots, embed->source.path);
+    spn_dag_hash_u64(&ctx, si_da_size(embed->source.exclude));
+    si_da_for_value(embed->source.exclude, exclude) {
+      spn_dag_hash_path(&ctx, roots, exclude);
+    }
     spn_dag_hash_str(&ctx, embed->dest);
     spn_dag_hash_str(&ctx, embed->types.data);
     spn_dag_hash_str(&ctx, embed->types.size);
@@ -84,6 +88,10 @@ static spn_event_subject_t target_unit_subject(const spn_target_unit_t* unit) {
 static void hash_publish(spn_digest_ctx_t* digest, const spn_path_roots_t* roots, const spn_publish_t* publish) {
   spn_dag_hash_u8(digest, (u8)publish->root);
   spn_dag_hash_path(digest, roots, publish->source.path);
+  spn_dag_hash_u64(digest, si_da_size(publish->source.exclude));
+  si_da_for_value(publish->source.exclude, exclude) {
+    spn_dag_hash_path(digest, roots, exclude);
+  }
   spn_dag_hash_str(digest, publish->dest);
 }
 
@@ -773,7 +781,7 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
 
     spn_digest_ctx_t digest = sp_zero;
     spn_digest_init(&digest);
-    spn_dag_hash_str(&digest, sp_str_lit("spn.build.publish.v2"));
+    spn_dag_hash_str(&digest, sp_str_lit("spn.build.publish.v3"));
     spn_dag_hash_str(&digest, pkg->pkg.manifest->name.str);
     hash_pin(&digest, &pkg->pin);
     si_da_for(publish->entries, it) {

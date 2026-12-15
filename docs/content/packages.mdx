@@ -128,6 +128,12 @@ Paths can be written as globs. `spn` implements shell-style globs, plus `**`. Th
 
 A glob has to end in one of the extensions above, so `src/*.c` is fine, but `src/*` and `src/*.{c,cpp}` are not. A glob that matches no files fails the build.
 
+An entry whose path is a glob can take `exclude`, a list of globs for what to leave out. They're written from the same place as the path, and one that matches a directory leaves out everything under it:
+
+```toml
+source = [{ path = "src/**/*.c", exclude = ["src/main.c", "**/test"] }]
+```
+
 ### Trees
 
 Sometimes, a file doesn't live in your repository. When packaging an upstream repository, you want to refer to `example/foo.c` from `libfoo`, but your repository only contains a manifest.

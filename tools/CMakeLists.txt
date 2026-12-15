@@ -50,6 +50,7 @@ add_custom_command(
     --header ${EMBED_HDR}
     --format ${EMBED_FORMAT}
     --arch ${EMBED_ARCH}
+    --exclude "examples/**/{build,.cache,generated,spn.lock,compile_commands.json,imgui.ini,*.png}"
     ${EMBED_OBJ}
     ${CMAKE_SOURCE_DIR}/include/spn.h=include/spn.h
     ${CMAKE_SOURCE_DIR}/include/spn/guest.h=include/spn/guest.h
@@ -140,9 +141,14 @@ add_custom_target(core_embed ALL DEPENDS ${CORE_EMBED_OBJ} ${CORE_EMBED_HDR})
 add_dependencies(core_embed spn_codegen_gen)
 
 function(spn_test_embed name)
+  cmake_parse_arguments(PARSE_ARGV 1 embed "" "EXCLUDE" "")
+  set(exclude "")
+  if(embed_EXCLUDE)
+    set(exclude --exclude ${embed_EXCLUDE})
+  endif()
   set(args "")
   set(deps "")
-  foreach(path ${ARGN})
+  foreach(path ${embed_UNPARSED_ARGUMENTS})
     list(APPEND args ${CMAKE_SOURCE_DIR}/${path}=${path})
     if(IS_DIRECTORY ${CMAKE_SOURCE_DIR}/${path})
       file(GLOB_RECURSE files CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/${path}/*)
@@ -157,6 +163,7 @@ function(spn_test_embed name)
       --header ${TEST_GEN_DIR}/${name}.embed.h
       --format ${EMBED_FORMAT}
       --arch ${EMBED_ARCH}
+      ${exclude}
       ${TEST_GEN_DIR}/${name}.embed.o
       ${args}
     DEPENDS embed ${deps}
@@ -169,6 +176,7 @@ spn_test_embed(resolver
   test/core/resolver/fixtures
   test/core/resolver/goldens)
 spn_test_embed(integration
+  EXCLUDE "example/**/{build,spn.lock,compile_commands.json}"
   test/integration/fixtures
   example/kernel
   example/nolibc

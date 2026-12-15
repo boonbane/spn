@@ -21,6 +21,7 @@ typedef enum {
 typedef struct {
   spn_source_kind_t kind;
   spn_path_t path;
+  si_da(spn_path_t) exclude;
   spn_path_base_t base;
 } spn_source_t;
 
@@ -32,6 +33,7 @@ typedef struct {
 typedef struct {
   spn_source_kind_t kind;
   sp_str_t path;
+  si_da(sp_str_t) exclude;
   spn_path_base_t base;
   spn_when_t when;
 } spn_gated_source_t;

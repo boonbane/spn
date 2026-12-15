@@ -1,0 +1,9 @@
+[package]
+name = "p"
+version = "1.0.0"
+publish.include = [{ from = "inc/*.h", exclude = ["inc/internal.h"] }]
+
+[[bin]]
+name = "t"
+source = [{ path = "src/*.c", exclude = ['src\win.c', "**/test"] }]
+embed = [{ path = "data", dir = true, exclude = ["**/build"] }]

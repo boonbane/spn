@@ -179,23 +179,52 @@ static void issue_missing_either(spn_toml_loader_t* ctx, const c8* key, const c8
   });
 }
 
+static bool glob_compiles(sp_str_t pattern) {
+  // @spader This is stupid but I need to fix sp_glob.h
+  sp_mem_arena_marker_t s = sp_mem_begin_scratch();
+  bool ok = sp_glob_new_str(s.mem, pattern) != SP_NULLPTR;
+  sp_mem_end_scratch(s);
+  return ok;
+}
+
+static si_da(sp_str_t) lower_exclude(spn_toml_loader_t* ctx, spn_source_kind_t kind, sp_da(sp_str_t) patterns) {
+  si_da(sp_str_t) exclude = SP_NULLPTR;
+  if (kind == SPN_SOURCE_FILE && !sp_da_empty(patterns)) {
+    spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "exclude");
+    return exclude;
+  }
+  spn_toml_loader_push_key(ctx, "exclude");
+  sp_da_for(patterns, it) {
+    sp_str_t pattern = patterns[it];
+    spn_toml_loader_push_index(ctx, it);
+    if (lower_path(ctx, &pattern)) {
+      if (glob_compiles(pattern)) {
+        si_da_push(ctx->mem, exclude, pattern);
+      }
+      else {
+        spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_INVALID, pattern);
+      }
+    }
+    spn_toml_loader_pop(ctx);
+  }
+  spn_toml_loader_pop(ctx);
+  return exclude;
+}
+
 static void lower_gated_sources(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entry_t) entries, si_da(spn_gated_source_t)* values) {
   spn_toml_loader_push_key(ctx, "source");
   sp_da_for(entries, it) {
     sp_str_t path = entries[it].path;
     spn_path_base_t base = lower_base(&entries[it]);
     spn_toml_loader_push_index(ctx, it);
-    bool ok = lower_source_path(ctx, base, &path);
-    spn_toml_loader_pop(ctx);
-    if (!ok) {
-      continue;
+    spn_gated_source_t source = { .base = base, .when = entries[it].when };
+    if (lower_source_path(ctx, base, &path)) {
+      source.kind = sp_glob_parse_meta(path).literal ? SPN_SOURCE_FILE : SPN_SOURCE_GLOB;
+      source.path = path;
+      source.exclude = lower_exclude(ctx, source.kind, entries[it].exclude);
+      si_da_push(ctx->mem, *values, source);
     }
-    si_da_push(ctx->mem, *values, ((spn_gated_source_t) {
-      .kind = sp_glob_parse_meta(path).literal ? SPN_SOURCE_FILE : SPN_SOURCE_GLOB,
-      .path = path,
-      .base = base,
-      .when = entries[it].when,
-    }));
+    spn_toml_loader_pop(ctx);
   }
   spn_toml_loader_pop(ctx);
 }
@@ -211,6 +240,9 @@ static void lower_gated_dirs(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entry_t
     }
     spn_toml_loader_push_index(ctx, it);
     bool ok = lower_tree_path(ctx, base, &path);
+    if (!sp_da_empty(entries[it].exclude)) {
+      spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "exclude");
+    }
     spn_toml_loader_pop(ctx);
     if (!ok) {
       continue;
@@ -244,14 +276,6 @@ static void lower_host_deps(sp_mem_t mem, sp_da(spn_cg_host_dep_entry_t) entries
   }
 }
 
-static bool glob_compiles(sp_str_t pattern) {
-  // @spader This is stupid but I need to fix sp_glob.h
-  sp_mem_arena_marker_t s = sp_mem_begin_scratch();
-  bool ok = sp_glob_new_str(s.mem, pattern) != SP_NULLPTR;
-  sp_mem_end_scratch(s);
-  return ok;
-}
-
 static void lower_publish_root(spn_toml_loader_t* ctx, sp_da(spn_cg_publish_entry_t) entries, spn_publish_root_t root, const c8* key, si_da(spn_gated_publish_t)* publish) {
   spn_toml_loader_push_key(ctx, key);
   sp_da_for(entries, it) {
@@ -272,13 +296,16 @@ static void lower_publish_root(spn_toml_loader_t* ctx, sp_da(spn_cg_publish_entr
       ok = lower_path(ctx, &to) && ok;
     }
     spn_toml_loader_pop(ctx);
+    spn_source_kind_t kind = sp_glob_parse_meta(from).literal ? SPN_SOURCE_FILE : SPN_SOURCE_GLOB;
+    si_da(sp_str_t) exclude = lower_exclude(ctx, kind, entry->exclude);
     spn_toml_loader_pop(ctx);
     if (ok) {
       si_da_push(ctx->mem, *publish, ((spn_gated_publish_t) {
         .root = root,
         .source = {
-          .kind = sp_glob_parse_meta(from).literal ? SPN_SOURCE_FILE : SPN_SOURCE_GLOB,
+          .kind = kind,
           .path = from,
+          .exclude = exclude,
           .base = base,
           .when = entry->when,
         },
@@ -348,6 +375,9 @@ static void lower_settings(spn_toml_loader_t* ctx, const cg_settings_t* cg, sett
     if (lower_tree_path(ctx, base, &path)) {
       si_da_push(ctx->mem, settings->linker_script, ((spn_gated_path_t) { .path = path, .base = base, .when = cg->linker_script[it].when }));
     }
+    if (!sp_da_empty(cg->linker_script[it].exclude)) {
+      spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "exclude");
+    }
     spn_toml_loader_pop(ctx);
   }
   spn_toml_loader_pop(ctx);
@@ -366,21 +396,24 @@ static void lower_settings(spn_toml_loader_t* ctx, const cg_settings_t* cg, sett
     if (!sp_str_empty(dest)) {
       ok = lower_path(ctx, &dest) && ok;
     }
-    spn_toml_loader_pop(ctx);
-    if (!ok) {
-      continue;
-    }
     if (!sp_opt_is_null(entry->dir) && sp_opt_get(entry->dir)) {
       path = sp_fs_join_path(ctx->mem, path, sp_str_lit("**"));
     }
     sp_glob_meta_t glob = sp_glob_parse_meta(path);
+    spn_source_kind_t kind = glob.literal ? SPN_SOURCE_FILE : SPN_SOURCE_GLOB;
+    si_da(sp_str_t) exclude = lower_exclude(ctx, kind, entry->exclude);
+    spn_toml_loader_pop(ctx);
+    if (!ok) {
+      continue;
+    }
     if (sp_str_empty(dest)) {
       dest = glob.literal ? path : glob.dir;
     }
     si_da_push(ctx->mem, settings->embed, ((spn_gated_embed_t) {
       .source = {
-        .kind = glob.literal ? SPN_SOURCE_FILE : SPN_SOURCE_GLOB,
+        .kind = kind,
         .path = path,
+        .exclude = exclude,
         .base = base,
         .when = entry->when,
       },

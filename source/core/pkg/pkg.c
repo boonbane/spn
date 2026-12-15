@@ -48,11 +48,15 @@ static si_da(spn_include_t) eval_includes(eval_ctx_t* ctx, spn_gated_path_list_t
 }
 
 static spn_source_t eval_source(eval_ctx_t* ctx, const spn_gated_source_t* entry) {
-  return (spn_source_t) {
+  spn_source_t source = {
     .kind = entry->kind,
     .path = si_tree_path(ctx->mem, ctx->roots, ctx->trees, entry->base, entry->path),
     .base = entry->base,
   };
+  si_da_for_value(entry->exclude, pattern) {
+    si_da_push(ctx->mem, source.exclude, si_tree_path(ctx->mem, ctx->roots, ctx->trees, entry->base, pattern));
+  }
+  return source;
 }
 
 static si_da(spn_source_t) eval_sources(eval_ctx_t* ctx, si_da(spn_gated_source_t) gated) {
