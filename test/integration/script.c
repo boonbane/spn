@@ -31,6 +31,7 @@ static const command_test_t work_trees [] = {
       .cc = { { .file = work_file("A/G/gen/a.c") }, { .file = work_file("A/G/gen/b.c") } },
     },
   },
+  { .name = "source_glob_listed", .project = "test/integration/fixtures/script/work_source_glob_listed", .args = { "build" }, .expect.exists = { exe("A") } },
 };
 
 sp_test_each(script, work_tree, command_test_t, work_trees) {
