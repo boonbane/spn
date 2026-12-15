@@ -455,7 +455,7 @@ err_t simulate(sp_mem_t mem, const scenario_t* scenario, si_da(u64)* points) {
               u64 pick = sp_fuzz_below(&schedule, n);
               spn_dag_action_id_t id = ids[pick];
               ids[pick] = ids[--n];
-              spn_dag_run_complete(&dag_run, id, spn_dag_run_step(&dag_run, id));
+              si_dag_run_complete(&dag_run, id, spn_dag_run_step(&dag_run, id));
             }
             run.err = spn_dag_run_end(&dag_run);
           }

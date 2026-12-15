@@ -48,7 +48,7 @@ sp_test_each(unit_lower_stage_rows, closure, test_t, tests, .setup = spn_test_ct
   sp_must_eq(t, SPN_OK, units_plan(u, targets));
 
   spn_op_t op = { .ctx = &u->ctx, .session = &u->session };
-  spn_dag_build_t* b = spn_dag_build_new(&op);
+  spn_dag_build_t* b = si_dag_build_new(&op);
   sp_must_eq(t, SPN_OK, si_dag_build_lower(b, &u->plan));
 
   u32 expected = 0;

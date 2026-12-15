@@ -222,9 +222,9 @@ spn_err_t spn_op_build(spn_op_t* op) {
 
   spn_build_plan_t plan = sp_zero;
   spn_try(spn_plan_new(&configure, SP_NULLPTR, SP_NULLPTR, &plan));
-  spn_dag_build_t* reactors = spn_dag_build_new(op);
+  spn_dag_build_t* reactors = si_dag_build_new(op);
   spn_try(si_dag_build_lower(reactors, &plan));
-  spn_try(spn_dag_build_run(reactors, spn_cpu_count()));
+  spn_try(si_dag_build_run(reactors, spn_cpu_count()));
   si_om_for_each(units.packages, pkg) {
     if (!pkg->reactor) {
       continue;
@@ -236,7 +236,7 @@ spn_err_t spn_op_build(spn_op_t* op) {
 
   spn_try(spn_plan_new(&units, root, targets, &session->plan));
 
-  spn_dag_build_t* b = spn_dag_build_new(op);
+  spn_dag_build_t* b = si_dag_build_new(op);
   spn_try(si_dag_build_lower(b, &session->plan));
 
   spn_event_buffer_push(ctx->events, (spn_event_t) {
@@ -253,7 +253,7 @@ spn_err_t spn_op_build(spn_op_t* op) {
 
   sp_tm_timer_t timer = sp_tm_start_timer();
   sp_atomic_ptr_store(&ctx->progress, &b->run.progress, SP_ATOMIC_SEQ_CST);
-  spn_err_t result = spn_dag_build_run(b, spn_cpu_count());
+  spn_err_t result = si_dag_build_run(b, spn_cpu_count());
   sp_atomic_ptr_store(&ctx->progress, SP_NULLPTR, SP_ATOMIC_SEQ_CST);
   u64 elapsed = sp_tm_read_timer(&timer);
 

@@ -809,7 +809,7 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
 /////////
 // RUN //
 /////////
-spn_dag_build_t* spn_dag_build_new(spn_op_t* op) {
+spn_dag_build_t* si_dag_build_new(spn_op_t* op) {
   spn_session_t* session = op->session;
   const spn_path_roots_t* roots = &op->ctx->roots;
   spn_dag_build_t* b = sp_alloc_type(session->mem, spn_dag_build_t);
@@ -838,7 +838,7 @@ spn_dag_build_t* spn_dag_build_new(spn_op_t* op) {
   return b;
 }
 
-spn_err_t spn_dag_build_run(spn_dag_build_t* b, u32 workers) {
+spn_err_t si_dag_build_run(spn_dag_build_t* b, u32 workers) {
   spn_thread_pool_t pool = sp_zero;
   spn_thread_pool_init(&pool, spn.mem, (spn_thread_pool_config_t) {
     .workers = sp_min(workers, (u32)si_da_size(b->graph->actions.entries)),

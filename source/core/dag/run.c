@@ -790,7 +790,7 @@ spn_dag_diag_t spn_dag_run_step(spn_dag_run_t* run, spn_dag_action_id_t id) {
   return diag;
 }
 
-void spn_dag_run_complete(spn_dag_run_t* run, spn_dag_action_id_t id, spn_dag_diag_t diag) {
+void si_dag_run_complete(spn_dag_run_t* run, spn_dag_action_id_t id, spn_dag_diag_t diag) {
   si_dag_run_state_t* state = run->state;
 
   if (run->diag.err) {
@@ -856,7 +856,7 @@ spn_err_t spn_dag_run(spn_dag_run_t* run, spn_thread_pool_t* pool) {
     }
     const job_t* job = (const job_t*)spn_thread_pool_poll(pool).data;
     running--;
-    spn_dag_run_complete(run, job->id, job->diag);
+    si_dag_run_complete(run, job->id, job->diag);
   }
 
   err = spn_dag_run_end(run);
