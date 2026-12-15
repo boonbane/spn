@@ -718,6 +718,7 @@ sp_test_each(pkg_eval, bases, base_test_t, base_tests, .setup = spn_test_ctx_set
   si_da_push(mem, exe->include, ((spn_gated_path_t) { .path = path, .base = base }));
   si_da_push(mem, exe->embed, ((spn_gated_embed_t) { .kind = SPN_EMBED_FILE, .path = path, .base = base, .dest = sp_str_lit("E") }));
   si_da_push(mem, manifest.include, ((spn_gated_path_t) { .path = path, .base = base }));
+  si_da_push(mem, manifest.publish.entries, ((spn_gated_publish_t) { .source = { .kind = SPN_SOURCE_FILE, .path = path, .base = base } }));
 
   spn_when_env_t env = make_env(mem, sp_zero_s(spn_when_facts_t));
   spn_path_roots_t roots = sp_zero;
@@ -737,6 +738,8 @@ sp_test_each(pkg_eval, bases, base_test_t, base_tests, .setup = spn_test_ctx_set
   sp_try(expect_base(t, target->embed[0].base, it->node));
   sp_must_eq(t, 1, (u32)si_da_size(pkg.include));
   sp_try(expect_base(t, pkg.include[0].base, it->node));
+  sp_must_eq(t, 1, (u32)si_da_size(pkg.publish.entries));
+  sp_try(expect_base(t, pkg.publish.entries[0].source.base, it->node));
   return SP_OK;
 }
 

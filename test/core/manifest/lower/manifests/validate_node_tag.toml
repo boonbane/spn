@@ -2,9 +2,11 @@
 name = "A"
 version = "1.0.0"
 include = [{ path = "I", node = "." }]
+publish.include = [{ from = "H.h", node = "." }]
 
 [[bin]]
 name = "B"
 source = [{ path = "C.c", node = "a/b" }]
 include = [{ path = "I", node = 'a\b' }]
 embed = [{ path = "E.txt", node = "a/b" }]
+publish.share = [{ from = "S.txt", node = "a/b" }]

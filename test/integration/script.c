@@ -21,6 +21,7 @@ static const command_test_t work_trees [] = {
   { .name = "include", .project = "test/integration/fixtures/script/work_include", .args = { "build" }, .expect.exists = { exe("A") } },
   { .name = "embed", .project = "test/integration/fixtures/script/work_embed", .args = { "build" }, .expect.exists = { exe("A") } },
   { .name = "embed_dir", .project = "test/integration/fixtures/script/work_embed_dir", .args = { "build" }, .expect.exists = { exe("A") } },
+  { .name = "publish_glob", .project = "test/integration/fixtures/script/work_publish_glob", .args = { "build" }, .expect.exists = { exe("A") } },
 };
 
 sp_test_each(script, work_tree, command_test_t, work_trees) {
@@ -275,7 +276,7 @@ static const rebuild_test_t reruns [] = {
       .args = { "build" },
       .expect = {
         .events = { { .event = SPN_EVENT_SCRIPT_USER_FN } },
-        .exists = { pkg_store_file("kit", "include/kit.h"), exe("main") },
+        .exists = { pkg_store_file("kit", "include/kit.h"), pkg_store_file("kit", "include/gen.h"), exe("main") },
       },
     },
     .rebuilds = {
@@ -288,7 +289,7 @@ static const rebuild_test_t reruns [] = {
               { .event = SPN_EVENT_SCRIPT_USER_FN, .absent = true },
               { .event = SPN_EVENT_TARGET_BUILD_PASSED, .absent = true },
             },
-            .exists = { pkg_store_file("kit", "include/kit.h"), exe("main") },
+            .exists = { pkg_store_file("kit", "include/kit.h"), pkg_store_file("kit", "include/gen.h"), exe("main") },
           },
         },
       },

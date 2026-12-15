@@ -47,17 +47,21 @@ static si_da(spn_include_t) eval_includes(eval_ctx_t* ctx, spn_gated_path_list_t
   return plain;
 }
 
+static spn_source_t eval_source(eval_ctx_t* ctx, const spn_gated_source_t* entry) {
+  return (spn_source_t) {
+    .kind = entry->kind,
+    .path = si_tree_path(ctx->mem, ctx->roots, ctx->trees, entry->base, entry->path),
+    .base = entry->base,
+  };
+}
+
 static si_da(spn_source_t) eval_sources(eval_ctx_t* ctx, si_da(spn_gated_source_t) gated) {
   si_da(spn_source_t) plain = SP_NULLPTR;
   si_da_for_ptr(gated, entry) {
     if (!spn_when_eval(&entry->when, ctx->env)) {
       continue;
     }
-    si_da_push(ctx->mem, plain, ((spn_source_t) {
-      .kind = entry->kind,
-      .path = si_tree_path(ctx->mem, ctx->roots, ctx->trees, entry->base, entry->path),
-      .base = entry->base,
-    }));
+    si_da_push(ctx->mem, plain, eval_source(ctx, entry));
   }
   return plain;
 }
@@ -70,10 +74,7 @@ static si_da(spn_publish_t) eval_publish(eval_ctx_t* ctx, si_da(spn_gated_publis
     }
     si_da_push(ctx->mem, plain, ((spn_publish_t) {
       .root = entry->root,
-      .source = {
-        .kind = entry->source.kind,
-        .path = si_tree_path(ctx->mem, ctx->roots, ctx->trees, entry->source.base, entry->source.path),
-      },
+      .source = eval_source(ctx, &entry->source),
       .dest = entry->dest,
     }));
   }

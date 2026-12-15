@@ -252,7 +252,7 @@ static void lower_publish_root(spn_toml_loader_t* ctx, sp_da(spn_cg_publish_entr
     sp_str_t to = entry->to;
     spn_toml_loader_push_index(ctx, it);
     spn_toml_loader_push_key(ctx, "from");
-    spn_path_base_t base = lower_tree(entry->tree);
+    spn_path_base_t base = lower_base(entry);
     bool ok = lower_tree_path(ctx, base, &from);
     if (ok) {
       // @spader This is stupid but I need to fix sp_glob.h
@@ -1445,6 +1445,23 @@ static void validate_entry_nodes(spn_toml_loader_t* ctx, sp_da(spn_cg_source_ent
   spn_toml_loader_pop(ctx);
 }
 
+static void validate_publish_entry_nodes(spn_toml_loader_t* ctx, sp_da(spn_cg_publish_entry_t) entries, const c8* key) {
+  spn_toml_loader_push_key(ctx, key);
+  sp_da_for(entries, it) {
+    spn_toml_loader_push_index(ctx, it);
+    validate_node(ctx, !sp_opt_is_null(entries[it].tree), entries[it].node);
+    spn_toml_loader_pop(ctx);
+  }
+  spn_toml_loader_pop(ctx);
+}
+
+static void validate_publish_nodes(spn_toml_loader_t* ctx, sp_da(spn_cg_publish_entry_t) include, sp_da(spn_cg_publish_entry_t) share) {
+  spn_toml_loader_push_key(ctx, "publish");
+  validate_publish_entry_nodes(ctx, include, "include");
+  validate_publish_entry_nodes(ctx, share, "share");
+  spn_toml_loader_pop(ctx);
+}
+
 static void validate_entries_no_node(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entry_t) entries, const c8* key) {
   spn_toml_loader_push_key(ctx, key);
   sp_da_for(entries, it) {
@@ -1496,6 +1513,7 @@ static void validate_nodes(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
       cg_settings_t settings = target_settings(target);
       spn_toml_loader_push_index(ctx, it);
       validate_settings_nodes(ctx, &settings);
+      validate_publish_nodes(ctx, target->publish.include, target->publish.share);
       spn_toml_loader_pop(ctx);
     }
     spn_toml_loader_pop(ctx);
@@ -1510,6 +1528,7 @@ static void validate_nodes(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
   spn_toml_loader_pop(ctx);
   spn_toml_loader_push_key(ctx, "package");
   validate_entry_nodes(ctx, cg->package.include, "include");
+  validate_publish_nodes(ctx, cg->package.publish.include, cg->package.publish.share);
   validate_script_nodes(ctx, &cg->package.build, "build");
   validate_script_nodes(ctx, &cg->package.configure, "configure");
   spn_toml_loader_pop(ctx);

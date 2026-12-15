@@ -38,6 +38,7 @@ typedef struct {
   const c8* dest;
   const c8* when;
   spn_tree_t tree;
+  const c8* node;
   spn_publish_root_t root;
   spn_source_kind_t kind;
 } publish_t;
@@ -1305,6 +1306,10 @@ static const test_t tests [] = {
     .name = "node",
     .manifest = "node",
     .include = { { "I", .node = "N" } },
+    .publish.entries = {
+      { "H.h", "", .node = "N" },
+      { "S/*", "", .node = "M", .root = SPN_PUBLISH_ROOT_SHARE, .kind = SPN_SOURCE_GLOB },
+    },
     .exes = {
       {
         .name = "B",
@@ -1341,22 +1346,28 @@ static const test_t tests [] = {
     .name = "validate_node_tree",
     .manifest = "validate_node_tree",
     .include = { { "I", .node = "N" } },
+    .publish.entries = { { "H.h", "", .node = "N" } },
     .issues = {
       { SPN_ERR_CODEGEN_INVALID, "bin[0].source[0].tree" },
       { SPN_ERR_CODEGEN_INVALID, "bin[0].include[0].tree" },
       { SPN_ERR_CODEGEN_INVALID, "bin[0].embed[0].tree" },
+      { SPN_ERR_CODEGEN_INVALID, "bin[0].publish.share[0].tree" },
       { SPN_ERR_CODEGEN_INVALID, "package.include[0].tree" },
+      { SPN_ERR_CODEGEN_INVALID, "package.publish.include[0].tree" },
     }
   },
   {
     .name = "validate_node_tag",
     .manifest = "validate_node_tag",
     .include = { { "I", .node = "." } },
+    .publish.entries = { { "H.h", "", .node = "." } },
     .issues = {
       { SPN_ERR_CODEGEN_INVALID, "bin[0].source[0].node" },
       { SPN_ERR_CODEGEN_INVALID, "bin[0].include[0].node" },
       { SPN_ERR_CODEGEN_INVALID, "bin[0].embed[0].node" },
+      { SPN_ERR_CODEGEN_INVALID, "bin[0].publish.share[0].node" },
       { SPN_ERR_CODEGEN_INVALID, "package.include[0].node" },
+      { SPN_ERR_CODEGEN_INVALID, "package.publish.include[0].node" },
     }
   },
   {
@@ -2371,7 +2382,7 @@ static sp_err_t check_publish_list(sp_test_t* t, si_da(spn_gated_publish_t) actu
   sp_for(it, n) {
     sp_expect_eq(t, (u32)expected[it].root, (u32)actual[it].root);
     sp_expect_eq(t, (u32)expected[it].kind, (u32)actual[it].source.kind);
-    sp_try(check_base(t, actual[it].source.base, expected[it].tree, SP_NULLPTR));
+    sp_try(check_base(t, actual[it].source.base, expected[it].tree, expected[it].node));
     sp_expect_str_eq_c(t, actual[it].source.path, expected[it].pattern);
     sp_expect_str_eq_c(t, actual[it].dest, expected[it].dest);
     sp_expect_str_eq_c(t, spn_when_to_str(sp_test_arena(t), &actual[it].source.when), expected[it].when ? expected[it].when : "always");

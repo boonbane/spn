@@ -496,6 +496,9 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
     si_da_for_value(pkg->pkg.include, include) {
       spn_try(check_base(u, pkg, include.base));
     }
+    si_da_for_value(publish.entries, entry) {
+      spn_try(check_base(u, pkg, entry.source.base));
+    }
   }
 
   si_om_for_each(u->targets, target) {

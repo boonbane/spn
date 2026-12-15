@@ -3,6 +3,10 @@ name = "A"
 version = "1.0.0"
 include = [{ path = "I", node = "N" }]
 
+[package.publish]
+include = [{ from = "H.h", node = "N" }]
+share = [{ from = "S/*", node = "M" }]
+
 [[bin]]
 name = "B"
 source = [{ path = "C.c", node = "N" }]

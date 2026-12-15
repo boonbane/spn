@@ -384,6 +384,12 @@
       },
       "optionalProperties": {
         "tree": { "ref": "tree", "metadata": { "default": "source" } },
+        "node": {
+          "type": "string",
+          "metadata": {
+            "doc": "Tag of the build script node that writes `from`. `from` is then relative to that node's directory, and `tree` isn't allowed"
+          }
+        },
         "to": {
           "type": "string",
           "metadata": {

@@ -181,6 +181,25 @@ static const test_t tests [] = {
     },
   },
   {
+    .name = "node_tree_orders_its_package_publish",
+    .graph.pkgs = {
+      {
+        .name = "P",
+        .publish.include = { "p.h" },
+        .targets = { { "A", static_only, .source = { "a.c" } } },
+        .nodes = { { "N" } },
+      },
+    },
+    .roots = { { "A", SPN_TARGET_KIND_LIB } },
+    .actions = {
+      { NODE_USER, .produces = { "build/debug/.spn/P/N" } },
+      { NODE_PUBLISH, .orders = { "build/debug/.spn/P/N" }, .produces = { "build/debug/store/P/include", "build/debug/store/P/share" } },
+      { NODE_COMPILE, .consumes = { "a.c" }, .orders = { "build/debug/.spn/P/N", "build/debug/store/P/include" }, .produces = { "a.c.o", "log.txt" } },
+      { NODE_ARCHIVE, .consumes = { "a.c.o" }, .produces = { "libA.a", "log.txt" } },
+      { NODE_PUBLISH_FILE, .consumes = { "libA.a" }, .produces = { "build/debug/store/P/lib/libA.a" } },
+    },
+  },
+  {
     .name = "shared_file_links_its_stub",
     .graph.pkgs = {
       { .name = "P", .deps = { { "B" } }, .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "main.c" } } } },

@@ -8,6 +8,7 @@ typedef enum {
   USE_EMBED,
   USE_INCLUDE,
   USE_PACKAGE_INCLUDE,
+  USE_PUBLISH,
   USE_STAGE,
 } use_t;
 
@@ -25,10 +26,12 @@ static const test_t tests [] = {
   { .name = "embed", .use = USE_EMBED, .node = "N" },
   { .name = "include", .use = USE_INCLUDE, .node = "N" },
   { .name = "package_include", .use = USE_PACKAGE_INCLUDE, .node = "N" },
+  { .name = "publish", .use = USE_PUBLISH, .node = "N" },
   { .name = "unknown_source", .use = USE_SOURCE, .node = "M", .expect.err = SPN_ERR_NODE_UNKNOWN },
   { .name = "unknown_embed", .use = USE_EMBED, .node = "M", .expect.err = SPN_ERR_NODE_UNKNOWN },
   { .name = "unknown_include", .use = USE_INCLUDE, .node = "M", .expect.err = SPN_ERR_NODE_UNKNOWN },
   { .name = "unknown_package_include", .use = USE_PACKAGE_INCLUDE, .node = "M", .expect.err = SPN_ERR_NODE_UNKNOWN },
+  { .name = "unknown_publish", .use = USE_PUBLISH, .node = "M", .expect.err = SPN_ERR_NODE_UNKNOWN },
   { .name = "unknown_stage", .use = USE_STAGE, .node = "M", .expect.err = SPN_ERR_NODE_UNKNOWN },
 };
 
@@ -78,6 +81,15 @@ sp_test_each(unit_nodes, plan, test_t, tests, .setup = spn_test_ctx_setup, .tear
       si_da_push(mem, pkg->pkg.include, ((spn_include_t) {
         .path = si_tree_path(mem, &u->ctx.roots, pkg->paths.roots, node, sp_str_lit("")),
         .base = node,
+      }));
+      break;
+    }
+    case USE_PUBLISH: {
+      si_da_push(mem, pkg->pkg.publish.entries, ((spn_publish_t) {
+        .source = {
+          .path = si_tree_path(mem, &u->ctx.roots, pkg->paths.roots, node, sp_str_lit("G.h")),
+          .base = node,
+        },
       }));
       break;
     }

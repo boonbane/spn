@@ -656,39 +656,6 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
     sp_ht_insert(b->ids.targets, target, ids);
   }
 
-  si_da_for(plan->publishes, i) {
-    spn_publish_plan_t* publish = &plan->publishes[i];
-    spn_pkg_unit_t* pkg = publish->pkg;
-
-    spn_digest_ctx_t digest = sp_zero;
-    spn_digest_init(&digest);
-    spn_dag_hash_str(&digest, sp_str_lit("spn.build.publish.v2"));
-    spn_dag_hash_str(&digest, pkg->pkg.manifest->name.str);
-    hash_pin(&digest, &pkg->pin);
-    si_da_for(publish->entries, it) {
-      hash_publish(&digest, g->roots, &publish->entries[it]);
-    }
-
-    si_publish_t* ctx = sp_alloc_type(b->mem, si_publish_t);
-    *ctx = (si_publish_t) {
-      .pkg = pkg->pkg.manifest->name.str,
-      .entries = publish->entries,
-      .include = spn_dag_add_tree(g, pkg->paths.include),
-      .share = spn_dag_add_tree(g, pkg->paths.share),
-    };
-    si_dag_pkg_ids_t* ids = si_om_get(b->ids.packages, pkg);
-    sp_assert(ids);
-    ids->include = ctx->include;
-    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
-      .kind = SPN_DAG_ACTION_DISCOVERED,
-      .identity = spn_dag_hash_final(&digest),
-      .execute = si_on_publish,
-      .user_data = ctx,
-    });
-    spn_try(spn_dag_action_add_output(g, action, ctx->include));
-    spn_try(spn_dag_action_add_output(g, action, ctx->share));
-  }
-
   si_da(spn_dag_action_id_t) nodes = sp_zero;
   si_da_for_value(plan->nodes, node) {
     spn_pkg_unit_t* pkg = node->unit;
@@ -741,6 +708,42 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
       si_dag_pkg_ids_t* linked = si_om_get(b->ids.packages, dep.pkg);
       sp_assert(linked);
       spn_dag_action_add_order(g, nodes[it], linked->nodes[dep.index]);
+    }
+  }
+
+  si_da_for(plan->publishes, i) {
+    spn_publish_plan_t* publish = &plan->publishes[i];
+    spn_pkg_unit_t* pkg = publish->pkg;
+
+    spn_digest_ctx_t digest = sp_zero;
+    spn_digest_init(&digest);
+    spn_dag_hash_str(&digest, sp_str_lit("spn.build.publish.v2"));
+    spn_dag_hash_str(&digest, pkg->pkg.manifest->name.str);
+    hash_pin(&digest, &pkg->pin);
+    si_da_for(publish->entries, it) {
+      hash_publish(&digest, g->roots, &publish->entries[it]);
+    }
+
+    si_publish_t* ctx = sp_alloc_type(b->mem, si_publish_t);
+    *ctx = (si_publish_t) {
+      .pkg = pkg->pkg.manifest->name.str,
+      .entries = publish->entries,
+      .include = spn_dag_add_tree(g, pkg->paths.include),
+      .share = spn_dag_add_tree(g, pkg->paths.share),
+    };
+    si_dag_pkg_ids_t* ids = si_om_get(b->ids.packages, pkg);
+    sp_assert(ids);
+    ids->include = ctx->include;
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+      .kind = SPN_DAG_ACTION_DISCOVERED,
+      .identity = spn_dag_hash_final(&digest),
+      .execute = si_on_publish,
+      .user_data = ctx,
+    });
+    spn_try(spn_dag_action_add_output(g, action, ctx->include));
+    spn_try(spn_dag_action_add_output(g, action, ctx->share));
+    si_da_for(ids->nodes, it) {
+      spn_dag_action_add_order(g, action, ids->nodes[it]);
     }
   }
 
