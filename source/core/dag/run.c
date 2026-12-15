@@ -4,6 +4,7 @@
 #include "dag/stamp.h"
 #include "dag/types.h"
 #include "core/core.h"
+#include "expand/expand.h"
 #include "paths/paths.h"
 #include "thread_pool/thread_pool.h"
 #include "hash/digest/digest.h"
@@ -799,6 +800,38 @@ void si_dag_run_complete(spn_dag_run_t* run, spn_dag_action_id_t id, spn_dag_dia
   if (diag.err) {
     run->diag = diag;
     return;
+  }
+
+  if (run->build) {
+    const spn_dag_t* g = run->g;
+    u64 artifacts = si_da_size(g->artifacts.entries);
+    u64 actions = si_da_size(g->actions.entries);
+
+    sp_mutex_lock(&run->mutex);
+    spn_err_t err = si_expand(run->build, id);
+    for (u64 it = artifacts; it < si_da_size(g->artifacts.entries); it++) {
+      si_da_push(run->mem, run->artifacts, sp_zero_s(spn_dag_artifact_state_t));
+    }
+    sp_mutex_unlock(&run->mutex);
+    if (err) {
+      run->diag = (spn_dag_diag_t) { .err = err, .action = id };
+      return;
+    }
+
+    for (u64 it = actions; it < si_da_size(g->actions.entries); it++) {
+      si_da_push(state->mem, state->pending, 0);
+    }
+    for (u64 it = artifacts; it < si_da_size(g->artifacts.entries); it++) {
+      si_da_for_value(g->artifacts.consumers[it], consumer) {
+        state->pending[consumer.index]++;
+      }
+    }
+    for (u64 it = actions; it < si_da_size(g->actions.entries); it++) {
+      if (!state->pending[it]) {
+        si_da_push(state->mem, state->ready, g->actions.entries[it].id);
+      }
+    }
+    sp_atomic_s32_add(&run->progress.total, (s32)(si_da_size(g->actions.entries) - actions), SP_ATOMIC_SEQ_CST);
   }
 
   state->completed++;

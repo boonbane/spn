@@ -888,6 +888,7 @@ spn_dag_build_t* si_dag_build_new(spn_op_t* op) {
     .children = &op->children,
     .wake = &op->ctx->wake,
     .force = session->force,
+    .build = b,
   };
 
   return b;
