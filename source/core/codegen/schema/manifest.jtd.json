@@ -433,7 +433,7 @@
         "use": {
           "elements": { "type": "string" },
           "metadata": {
-            "doc": "Names of `[config.<name>]` tables that every target uses. The metaprograms don't"
+            "doc": "Names of `[config.<name>]` tables that every target uses. The metaprograms don't, nor does a prebuilt `[[lib]]`"
           }
         },
         "macos": { "ref": "platform_macos" },
@@ -486,7 +486,7 @@
         "use": {
           "elements": { "type": "string" },
           "metadata": {
-            "doc": "Names of `[config.<name>]` tables to take settings from, after the ones in `use` in `[package]`. A name may appear once across both"
+            "doc": "Names of `[config.<name>]` tables to take settings from, after the ones in `use` in `[package]`. A name may appear once across both. Not allowed with `shared`"
           }
         },
         "source": {

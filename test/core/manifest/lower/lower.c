@@ -2239,6 +2239,16 @@ static const test_t tests [] = {
     },
   },
   {
+    .name = "config_skips_prebuilt_lib",
+    .manifest = "config_skips_prebuilt_lib",
+    .libs = {
+      { .name = "C", .linkages = { .shared = true }, .prebuilt = { { "libC.so" } } },
+    },
+    .exes = {
+      { .name = "D", .source = { { "B.c" } }, .define = { { "B" } }, .macos.min_os = { .major = 11 } },
+    },
+  },
+  {
     .name = "validate_use_unknown",
     .manifest = "validate_use_unknown",
     .issues = {
@@ -2278,6 +2288,13 @@ static const test_t tests [] = {
     .manifest = "validate_use_subsystem_conflict",
     .issues = {
       { SPN_ERR_CODEGEN_INVALID, "bin[0].use[1]" },
+    },
+  },
+  {
+    .name = "validate_use_on_prebuilt_lib",
+    .manifest = "validate_use_on_prebuilt_lib",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "lib[0].use" },
     },
   },
   {

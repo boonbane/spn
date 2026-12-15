@@ -615,7 +615,8 @@ static void lower_targets(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, c
         continue;
       }
       spn_toml_loader_push_index(ctx, it);
-      use_t use = use_configs(ctx, configs, &package, entry->use);
+      // A prebuilt lib is imported, not built; no config has anything to give it
+      use_t use = sp_da_empty(entry->shared) ? use_configs(ctx, configs, &package, entry->use) : none;
       lower_target(ctx, &use, entry, target);
       spn_toml_loader_pop(ctx);
     }
@@ -1309,6 +1310,9 @@ static void validate_lib_linkages(spn_toml_loader_t* ctx, const spn_cg_manifest_
     }
     if (prebuilt && !sp_da_empty(lib->kinds)) {
       spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "kinds");
+    }
+    if (prebuilt && !sp_da_empty(lib->use)) {
+      spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "use");
     }
     bool linked = lib_links(lib);
     if (!linked && !sp_da_empty(lib->link_flags)) {
