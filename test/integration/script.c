@@ -150,6 +150,57 @@ sp_test_each(script, embed, test_t, embeds) {
 
 static const rebuild_test_t reruns [] = {
   {
+    .name = "source_glob_cached",
+    .project = "test/integration/fixtures/script/work_source_glob",
+    .first = {
+      .args = { "build" },
+      .expect.events = { { .event = SPN_EVENT_TARGET_BUILD_PASSED } },
+    },
+    .rebuilds = {
+      {
+        .command = {
+          .args = { "build" },
+          .expect.events = { { .event = SPN_EVENT_TARGET_BUILD_PASSED, .absent = true } },
+        },
+      },
+    },
+  },
+  {
+    .name = "source_glob_rebuild_keeps_cc",
+    .project = "test/integration/fixtures/script/work_source_glob",
+    .first = {
+      .args = { "build" },
+    },
+    .rebuilds = {
+      {
+        .command = {
+          .args = { "build" },
+          .expect.cc = { { .file = work_file("A/G/gen/a.c") } },
+        },
+      },
+    },
+  },
+  {
+    .name = "source_glob_grows",
+    .project = "test/integration/fixtures/script/work_source_glob",
+    .first = {
+      .args = { "build" },
+      .expect.cc = { { .file = work_file("A/G/gen/c.c"), .absent = true } },
+    },
+    .rebuilds = {
+      {
+        .change.moves = { { .from = "tools/build.change.c", .to = "tools/build.c" } },
+        .command = {
+          .args = { "build" },
+          .expect = {
+            .exists = { exe("A") },
+            .cc = { { .file = work_file("A/G/gen/c.c") } },
+          },
+        },
+      },
+    },
+  },
+  {
     .name = "chained_nodes",
     .project = "test/integration/fixtures/script/chained_nodes",
     .copy = { "a.txt", "a.change.txt", "z.txt", "z.change.txt" },
