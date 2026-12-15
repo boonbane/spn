@@ -80,6 +80,7 @@ struct spn_dag_build_t {
     si_da(si_dag_stage_copy_t) checkout;
   } stages;
   si_da(spn_dag_log_t) logs;
+  si_om(spn_dag_action_id_t, si_expansion_t*) expansions;
   spn_dag_run_t run;
 };
 

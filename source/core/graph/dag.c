@@ -17,6 +17,8 @@
 #include "core/core.h"
 #include "enum/enum.h"
 #include "event/event.h"
+#include "expand/expand.h"
+#include "expand/types.h"
 #include "external/wasm/wasm.h"
 #include "external/zig.h"
 #include "op/op.h"
@@ -275,6 +277,35 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
   }
   if (embed.action.occupied) {
     si_da_push(b->mem, object_ids, embed.object);
+  }
+
+  si_expansion_t* expansion = SP_NULLPTR;
+  if (!si_da_empty(unit->node_globs)) {
+    expansion = sp_alloc_type(b->mem, si_expansion_t);
+    *expansion = (si_expansion_t) {
+      .mem = b->mem,
+      .target = unit,
+      .edges = { .libc = libc, .header = embed.header },
+      .output = spn_dag_add_output(g, sp_str_lit("sources.txt")),
+    };
+
+    spn_dag_action_id_t action = spn_dag_add_action(g, (spn_dag_action_config_t) {
+      .kind = SPN_DAG_ACTION_UNCACHEABLE,
+      .execute = si_on_expand,
+      .user_data = expansion,
+    });
+    if (libc.occupied) {
+      spn_dag_action_add_order(g, action, libc);
+    }
+    if (embed.header.occupied) {
+      spn_dag_action_add_order(g, action, embed.header);
+    }
+    si_da_for(needs, it) {
+      spn_dag_action_add_order(g, action, needs[it]);
+      si_da_push(b->mem, expansion->edges.needs, needs[it]);
+    }
+    spn_try(spn_dag_action_add_output(g, action, expansion->output));
+    si_om_insert(b->mem, b->expansions, action, expansion);
   }
 
   si_da(spn_dag_artifact_id_t) link_inputs = sp_zero;
