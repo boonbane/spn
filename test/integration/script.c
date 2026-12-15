@@ -22,6 +22,15 @@ static const command_test_t work_trees [] = {
   { .name = "embed", .project = "test/integration/fixtures/script/work_embed", .args = { "build" }, .expect.exists = { exe("A") } },
   { .name = "embed_dir", .project = "test/integration/fixtures/script/work_embed_dir", .args = { "build" }, .expect.exists = { exe("A") } },
   { .name = "publish_glob", .project = "test/integration/fixtures/script/work_publish_glob", .args = { "build" }, .expect.exists = { exe("A") } },
+  {
+    .name = "source_glob",
+    .project = "test/integration/fixtures/script/work_source_glob",
+    .args = { "build" },
+    .expect = {
+      .exists = { exe("A") },
+      .cc = { { .file = work_file("A/G/gen/a.c") }, { .file = work_file("A/G/gen/b.c") } },
+    },
+  },
 };
 
 sp_test_each(script, work_tree, command_test_t, work_trees) {
