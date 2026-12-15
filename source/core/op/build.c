@@ -121,7 +121,7 @@ static spn_err_t emit_warnings(spn_dag_build_t* b, u32* warned) {
   return SPN_OK;
 }
 
-spn_err_t spn_op_build(spn_op_t* op) {
+spn_err_t si_op_build(spn_op_t* op) {
   spn_session_t* session = op->session;
   spn_ctx_t* ctx = session->ctx;
   sp_mem_t mem = session->mem;
@@ -213,6 +213,14 @@ spn_err_t spn_op_build(spn_op_t* op) {
       }
     }
     if (!matched) {
+      si_om_for_each(root->pkg.manifest->targets, decl) {
+        if (decl->name.id == name->id && (session->selection.kinds & spn_target_kind_bit(decl->kind))) {
+          return spn_err_emit(ctx, (spn_err_union_t) {
+            .kind = SPN_ERR_TARGET_GATED,
+            .target = { .name = name->str },
+          });
+        }
+      }
       return spn_err_emit(ctx, (spn_err_union_t) {
         .kind = SPN_ERR_TARGET_SELECTION,
         .target = { .name = name->str },

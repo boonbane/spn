@@ -131,6 +131,7 @@ struct si_target_info {
   si_target_id_t id;
   sp_intern_str_t name;
   spn_target_kind_t kind;
+  spn_when_t when;
   spn_linkage_set_t linkages;
   bool no_link; // @spader A hack for libtcc1.a (building an unlinked library)
   spn_cxx_decl_t cxx;

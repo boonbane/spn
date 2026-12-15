@@ -798,3 +798,28 @@ sp_test_each(pkg_eval, has_scripts, scripts_test_t, scripts_tests, .setup = spn_
   sp_expect_eq(t, it->expect, scripts);
   return SP_OK;
 }
+
+typedef struct {
+  const c8* name;
+  spn_when_facts_t facts;
+  clause_t when;
+  bool expect;
+} gate_test_t;
+
+static const gate_test_t gate_tests [] = {
+  { .name = "when_holds", .facts = { .os = SPN_OS_LINUX }, .when = { "os", "linux" }, .expect = true },
+  { .name = "when_fails", .facts = { .os = SPN_OS_LINUX }, .when = { "os", "windows" } },
+};
+
+sp_test_each(pkg_eval, target_gates, gate_test_t, gate_tests, .setup = spn_test_ctx_setup) {
+  sp_mem_t mem = sp_test_arena(t);
+  si_pkg_info_t manifest = test_manifest_make(sp_str_lit("P"));
+  si_target_info_t* decl = test_manifest_target(mem, &manifest, sp_str_lit("A"), SPN_TARGET_KIND_EXE);
+  decl->when = make_when(mem, &it->when, 1);
+
+  spn_when_env_t env = make_env(mem, it->facts);
+  si_pkg_t pkg = eval(mem, &manifest, &env);
+  bool present = spn_pkg_get_target(&pkg, spn_intern_lit("A").id, SPN_TARGET_KIND_EXE);
+  sp_expect_eq(t, it->expect, present);
+  return SP_OK;
+}

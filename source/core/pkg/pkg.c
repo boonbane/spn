@@ -154,6 +154,9 @@ si_pkg_t si_evaluate_package(sp_mem_t mem, const si_pkg_info_t* manifest, const 
     si_da_push(mem, pkg.requires, require);
   }
   si_om_for_each(manifest->targets, decl) {
+    if (!spn_when_eval(&decl->when, env)) {
+      continue;
+    }
     si_om_insert(mem, pkg.targets, decl->id, eval_target(&ctx, decl));
   }
   si_om_for_each(manifest->options, option) {

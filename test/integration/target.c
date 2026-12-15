@@ -239,6 +239,23 @@ static const test_t tests [] = {
       { .kind = ACTION_VERIFY_NO_CC_ARG, .verify_cc_arg = { "-lmissing", "/DEFAULTLIB:missing" } },
     },
   },
+  {
+    .name = "gated_target_skipped",
+    .project = "test/integration/fixtures/target/gated",
+    .actions = {
+      { .kind = ACTION_RUN_CLI, .cli.cmd = "build" },
+      { .kind = ACTION_VERIFY_EXISTS, .exists = exe("B") },
+      { .kind = ACTION_VERIFY_NOT_EXISTS, .exists = pkg_store_exe("A", "C") },
+    },
+  },
+  {
+    .name = "gated_target_named",
+    .project = "test/integration/fixtures/target/gated",
+    .actions = {
+      { .kind = ACTION_RUN_CLI, .cli = { "build", .args = { "C" }, .rc = 1 } },
+      { .kind = ACTION_VERIFY_RESULT, .verify_result = { .err = SPN_ERR_TARGET_GATED } },
+    },
+  },
 };
 
 sp_test_each(target, cases, test_t, tests) {

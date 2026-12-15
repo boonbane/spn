@@ -88,6 +88,7 @@ typedef struct {
   gated_t frameworks [4];
   embed_t embed [6];
   spn_cxx_decl_t cxx;
+  const c8* when;
 } target_t;
 
 typedef struct {
@@ -377,6 +378,13 @@ static const test_t tests [] = {
     .manifest = "target_example",
     .examples = {
       { .name = "t" }
+    }
+  },
+  {
+    .name = "target_gated",
+    .manifest = "target_gated",
+    .exes = {
+      { .name = "A", .when = "os = \"linux\"" }
     }
   },
   {
@@ -699,6 +707,20 @@ static const test_t tests [] = {
     .manifest = "validate_link_on_test",
     .issues = {
       { SPN_ERR_CODEGEN_INVALID, "test[0].link" }
+    }
+  },
+  {
+    .name = "validate_when_on_lib",
+    .manifest = "validate_when_on_lib",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "lib[0].when" }
+    }
+  },
+  {
+    .name = "validate_target_when",
+    .manifest = "validate_target_when",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "bin[0].when.os" }
     }
   },
   {
@@ -2544,6 +2566,7 @@ static sp_err_t check_targets(sp_test_t* t, si_pkg_info_t* pkg, const target_t* 
     const si_target_info_t* info = get_target(pkg, sp_cstr_as_str(arr[i].name), kind);
     sp_must(t, info);
     sp_expect_eq(t, (u32)kind, (u32)info->kind);
+    sp_expect_str_eq_c(t, spn_when_to_str(sp_test_arena(t), &info->when), arr[i].when ? arr[i].when : "always");
     sp_expect_eq(t, arr[i].linkages.shared, info->linkages.shared);
     sp_expect_eq(t, arr[i].linkages.static_lib, info->linkages.static_lib);
     sp_expect_eq(t, arr[i].no_link, info->no_link);

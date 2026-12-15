@@ -1,0 +1,7 @@
+[package]
+name = "P"
+version = "1.0.0"
+
+[[bin]]
+name = "A"
+when = { os = "linux" }

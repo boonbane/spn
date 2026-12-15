@@ -50,6 +50,7 @@ readme: false
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `name` | `string` | yes | | |
+| `when` | [`when`](#extern-types) | | | Not allowed on `[[lib]]`. The target is part of a build only where this holds |
 | `kinds` | `string[]` | | `["static"]` | `[[lib]]` only. Any of `static` and `shared` |
 | `use` | `string[]` | | | Names of `[config.<name>]` tables to take settings from, after the ones in `use` in `[package]`. A name may appear once across both. Not allowed with `shared` |
 | `source` | ([`source_entry`](#source_entry) \| `string`)`[]` | | | Files and globs to compile. The language comes from each file's extension |

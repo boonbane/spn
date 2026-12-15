@@ -1905,6 +1905,15 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
           );
           break;
         }
+        case SPN_ERR_TARGET_GATED: {
+          sp_tty_fmt(
+            &w,
+            "Target {.yellow} is left out of this build by its {.cyan}",
+            sp_fmt_str(event->err.target.name),
+            sp_fmt_cstr("when")
+          );
+          break;
+        }
         case SPN_ERR_TOOL_MISSING: {
           sp_tty_fmt(
             &w,

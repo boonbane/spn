@@ -135,6 +135,7 @@
     "target_duplicate": { "ref": "target" },
     "target_reserved": { "ref": "target" },
     "target_selection": { "ref": "target" },
+    "target_gated": { "ref": "target" },
     "tool_missing": { "ref": "target" },
     "target_collision": { "ref": "collision" },
     "stage_unproduced": { "ref": "dag" },

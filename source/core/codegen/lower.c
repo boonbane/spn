@@ -484,6 +484,7 @@ static void lower_target(spn_toml_loader_t* ctx, configs_t configs, si_da(const 
     .id = target->id,
     .name = target->name,
     .kind = target->kind,
+    .when = cg->when,
     .no_link = sp_opt_is_null(cg->link) ? false : !sp_opt_get(cg->link),
     .cxx = lower_cxx_options(&cg->cxx),
     .source = settings.source,
@@ -1300,6 +1301,11 @@ static void validate_whens(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
       const spn_cg_target_t* target = si_str_om_at(collection->targets, it);
       cg_settings_t settings = target_settings(target);
       spn_toml_loader_push_index(ctx, it);
+      if (collection->kind != SPN_TARGET_KIND_LIB) {
+        validate_when(ctx, &target->when, out);
+      } else if (spn_codegen_when_present(&target->when)) {
+        spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "when");
+      }
       validate_settings_whens(ctx, &settings, out);
       validate_publish_whens(ctx, target->publish.include, target->publish.share, out);
       spn_toml_loader_push_key(ctx, "shared");

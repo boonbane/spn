@@ -33,7 +33,7 @@ deps = [
 
 A `when` is a table on an entry. Each key is either a [build fact](/docs/conditions#fact-keys) or one of the package's own [options](/docs/conditions#options), and each value is a string, a bool, or `{ not = value }`. Keys are `AND`ed together.
 
-There's no `when` on a target itself, either; gate its sources instead.
+A `[[bin]]`, `[[test]]`, `[[example]]`, or `[[tool]]` can take a `when` of its own, which decides whether the target is part of the build at all. A `[[lib]]` can't.
 
 Two places see fewer keys. A [profile](/docs/building#profiles) is what decides most of the facts, so a `when` inside one can only use `os` and `arch`. A [metaprogram](/docs/metaprograms) can use any fact, but not options.
 
