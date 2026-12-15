@@ -65,6 +65,7 @@ typedef struct {
 typedef struct {
   spn_rsp_style_t style;
   si_da(spn_dag_artifact_id_t) objects;
+  const si_expansion_t* expansion;
   spn_dag_artifact_id_t output;
 } si_rsp_t;
 

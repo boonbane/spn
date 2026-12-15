@@ -24,7 +24,7 @@ static spn_err_t run_linker(sp_mem_t mem, const si_dag_ctx_t* c, si_link_t* link
   }
   switch (link->objects.kind) {
     case SPN_DAG_BUILD_OBJECTS_DIRECT: {
-      files.objects = si_dag_build_paths(mem, c, link->objects.ids);
+      files.objects = si_dag_build_object_paths(mem, c, link->objects.ids, link->objects.expansion);
       break;
     }
     case SPN_DAG_BUILD_OBJECTS_RSP: {

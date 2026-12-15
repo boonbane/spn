@@ -320,12 +320,13 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
   si_da_for(object_ids, it) {
     si_da_push(mem, link_inputs, object_ids[it]);
   }
-  spn_dag_build_objects_t link_objects = { .kind = SPN_DAG_BUILD_OBJECTS_DIRECT, .ids = object_ids };
+  spn_dag_build_objects_t link_objects = { .kind = SPN_DAG_BUILD_OBJECTS_DIRECT, .ids = object_ids, .expansion = expansion };
   if (spn.host.os == SPN_OS_WINDOWS) {
     si_rsp_t* rsp = sp_alloc_type(b->mem, si_rsp_t);
     *rsp = (si_rsp_t) {
       .style = spn_rsp_style(toolchain->cc.driver),
       .objects = object_ids,
+      .expansion = expansion,
     };
 
     spn_digest_ctx_t digest = sp_zero;

@@ -37,7 +37,7 @@ static spn_err_t write_exports(sp_mem_t mem, const si_dag_ctx_t* c, si_exports_t
   spn_cc_archive_files_t files = { .cwd = c->scratch, .output = archive };
   switch (exports->objects.kind) {
     case SPN_DAG_BUILD_OBJECTS_DIRECT: {
-      files.objects = si_dag_build_paths(mem, c, exports->objects.ids);
+      files.objects = si_dag_build_object_paths(mem, c, exports->objects.ids, exports->objects.expansion);
       break;
     }
     case SPN_DAG_BUILD_OBJECTS_RSP: {

@@ -13,7 +13,7 @@ static spn_err_t run_archiver(sp_mem_t mem, const si_dag_ctx_t* c, si_archive_t*
   spn_cc_archive_files_t files = { .cwd = c->scratch, .output = si_dag_resolve_output(c, archive->output) };
   switch (archive->objects.kind) {
     case SPN_DAG_BUILD_OBJECTS_DIRECT: {
-      files.objects = si_dag_build_paths(mem, c, archive->objects.ids);
+      files.objects = si_dag_build_object_paths(mem, c, archive->objects.ids, archive->objects.expansion);
       break;
     }
     case SPN_DAG_BUILD_OBJECTS_RSP: {
