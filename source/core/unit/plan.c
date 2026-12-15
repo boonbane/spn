@@ -566,6 +566,10 @@ static spn_err_t plan_new(spn_units_t* u, sp_mem_t scratch, spn_pkg_unit_t* root
           break;
         }
         case SPN_SOURCE_GLOB: {
+          if (source.base.kind == SPN_PATH_BASE_NODE) {
+            si_da_push(u->mem, target->node_globs, ((si_node_glob_t) { .path = source.path, .base = source.base, .lang = lang }));
+            break;
+          }
           u64 first = si_da_size(target->objects);
           bool matched = false;
           spn_dag_glob_it_t glob = spn_dag_glob_it_new(scratch, &u->ctx->roots, source.path);

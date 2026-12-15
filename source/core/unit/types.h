@@ -121,6 +121,12 @@ typedef struct {
   spn_path_base_t base;
 } spn_compile_unit_t;
 
+typedef struct {
+  spn_path_t path;
+  spn_path_base_t base;
+  spn_lang_t lang;
+} si_node_glob_t;
+
 typedef enum {
   SPN_LINK_ROLE_ARCHIVE,
   SPN_LINK_ROLE_SHARED,
@@ -176,6 +182,7 @@ struct spn_target_unit {
   bool langs [SPN_LANG_COUNT];
   spn_cc_compile_plan_t compile [SPN_LANG_COUNT];
   si_da(spn_compile_unit_t*) objects;
+  si_da(si_node_glob_t) node_globs;
   si_da(spn_requirement_t) requires;
   spn_link_plan_t link;
   spn_target_emit_t emit;

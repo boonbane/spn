@@ -56,6 +56,11 @@ static const test_t tests [] = {
     .source = { { "a.c", SPN_TREE_SOURCE }, { "G.c", .node = "N" } },
     .expect = { { "a.c.o" }, { "G.c.o", .node = "N" } },
   },
+  {
+    .name = "node_glob_makes_no_object",
+    .source = { { "a.c", SPN_TREE_SOURCE }, { "*.c", .kind = SPN_SOURCE_GLOB, .node = "N" } },
+    .expect = { { "a.c.o" } },
+  },
 };
 
 static const graph_t graph = { .pkgs = { { .name = "A", .nodes = { { "N" } } } } };
