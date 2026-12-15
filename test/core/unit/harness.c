@@ -106,9 +106,10 @@ static si_da(spn_gated_embed_t) gated_embeds(sp_mem_t mem, const c8* const* item
       break;
     }
     si_da_push(mem, list, ((spn_gated_embed_t) {
-      .kind = SPN_EMBED_FILE,
-      .path = sp_cstr_as_str(items[it]),
-      .base = { .tree = SPN_TREE_SOURCE },
+      .source = {
+        .path = sp_cstr_as_str(items[it]),
+        .base = { .tree = SPN_TREE_SOURCE },
+      },
       .dest = sp_cstr_as_str(items[it]),
     }));
   }

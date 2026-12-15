@@ -50,21 +50,6 @@ typedef struct {
 } spn_dag_glob_result_t;
 
 typedef struct {
-  sp_str_t rel;
-  sp_fs_kind_t kind;
-} spn_dag_glob_entry_t;
-
-typedef struct {
-  struct sp_glob_t* glob;
-  spn_path_t base;
-  bool recursive;
-  sp_sys_dir_t dir;
-  sp_fs_it_t fs;
-  spn_dag_glob_entry_t entry;
-  spn_err_t err;
-} spn_dag_glob_it_t;
-
-typedef struct {
   u32 index;
   u32 graph;
   u32 occupied;

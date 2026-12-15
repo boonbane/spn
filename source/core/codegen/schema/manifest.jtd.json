@@ -210,7 +210,12 @@
 
     "embed_entry": {
       "properties": {
-        "path": { "type": "string" }
+        "path": {
+          "type": "string",
+          "metadata": {
+            "doc": "A file or a glob"
+          }
+        }
       },
       "optionalProperties": {
         "tree": { "ref": "tree", "metadata": { "default": "source" } },
@@ -224,13 +229,13 @@
           "type": "boolean",
           "metadata": {
             "default": false,
-            "doc": "Embed every file under `path`"
+            "doc": "Embed every file under `path`, as the glob `path/**` does"
           }
         },
         "dest": {
           "type": "string",
           "metadata": {
-            "doc": "Path the file is embedded as, which also names its symbol. Defaults to `path`"
+            "doc": "Path the file is embedded as, which also names its symbol. Defaults to `path`. For a glob it's a directory instead: a match keeps its path below the glob's fixed prefix, and the default is that prefix"
           }
         },
         "data_type": {

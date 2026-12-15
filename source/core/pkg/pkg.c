@@ -117,16 +117,14 @@ static si_target_t eval_target(eval_ctx_t* ctx, const si_target_info_t* decl) {
     }
     si_da_push(ctx->mem, target.deps, dep.name);
   }
-  si_da_for_value(decl->embed, embed) {
-    if (!spn_when_eval(&embed.when, ctx->env)) {
+  si_da_for_ptr(decl->embed, embed) {
+    if (!spn_when_eval(&embed->source.when, ctx->env)) {
       continue;
     }
     spn_target_add_embed(ctx->mem, &target, (spn_embed_t) {
-      .kind = embed.kind,
-      .path = si_tree_path(ctx->mem, ctx->roots, ctx->trees, embed.base, embed.path),
-      .base = embed.base,
-      .dest = embed.dest,
-      .types = embed.types,
+      .source = eval_source(ctx, &embed->source),
+      .dest = embed->dest,
+      .types = embed->types,
     });
   }
   return target;

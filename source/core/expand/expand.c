@@ -26,7 +26,7 @@ static spn_err_t expand(sp_mem_t mem, const si_dag_ctx_t* c, si_expansion_t* exp
 
   si_da_for_value(target->node_globs, source) {
     spn_dag_glob_result_t glob = sp_zero;
-    spn_err_t err = spn_dag_glob(mem, c->roots, source.path, &glob);
+    spn_err_t err = si_dag_glob(mem, c->roots, source.path, &glob);
     if (err || si_da_empty(glob.matches)) {
       spn_err_emit(&spn, (spn_err_union_t) {
         .kind = err ? SPN_ERR_TARGET_SOURCE_GLOB : SPN_ERR_TARGET_SOURCE_EMPTY,

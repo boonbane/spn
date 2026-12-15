@@ -263,11 +263,11 @@ A prebuilt shared library. At most one entry may match a build.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `path` | `string` | yes | | |
+| `path` | `string` | yes | | A file or a glob |
 | `tree` | `manifest` \| `source` | | `source` | |
 | `node` | `string` | | | Tag of the build script node that writes `path`. `path` is then relative to that node's directory, and `tree` isn't allowed |
-| `dir` | `bool` | | `false` | Embed every file under `path` |
-| `dest` | `string` | | | Path the file is embedded as, which also names its symbol. Defaults to `path` |
+| `dir` | `bool` | | `false` | Embed every file under `path`, as the glob `path/**` does |
+| `dest` | `string` | | | Path the file is embedded as, which also names its symbol. Defaults to `path`. For a glob it's a directory instead: a match keeps its path below the glob's fixed prefix, and the default is that prefix |
 | `data_type` | `string` | | `unsigned char` | C type of the array's elements |
 | `size_type` | `string` | | `unsigned long long` | C type of the size symbol |
 | `when` | [`when`](#extern-types) | | | |

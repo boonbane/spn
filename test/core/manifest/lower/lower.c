@@ -64,7 +64,7 @@ typedef struct {
   const c8* when;
   spn_tree_t tree;
   const c8* node;
-  bool dir;
+  spn_source_kind_t kind;
 } embed_t;
 
 typedef struct {
@@ -83,7 +83,7 @@ typedef struct {
   gated_t host_deps [4];
   gated_t deps [4];
   gated_t frameworks [4];
-  embed_t embed [4];
+  embed_t embed [6];
   spn_cxx_decl_t cxx;
 } target_t;
 
@@ -1283,7 +1283,9 @@ static const test_t tests [] = {
         .embed = {
           { "a.txt", .dest = "a.txt" },
           { "b.txt", .dest = "c/b.txt", .tree = SPN_TREE_MANIFEST, .data_type = "u8", .size_type = "u64", .when = "os = \"linux\"" },
-          { "d", .dest = "e", .dir = true },
+          { "d/**", .dest = "e", .kind = SPN_SOURCE_GLOB },
+          { "f/*.txt", .dest = "f", .kind = SPN_SOURCE_GLOB },
+          { "*.bin", .dest = "", .kind = SPN_SOURCE_GLOB },
         },
       }
     }
@@ -1317,7 +1319,7 @@ static const test_t tests [] = {
         .include = { { "I", .node = "N" }, { "", .node = "M" } },
         .embed = {
           { "E.txt", .dest = "E.txt", .node = "N" },
-          { "D", .dest = "D", .node = "M", .dir = true },
+          { "D/**", .dest = "D", .node = "M", .kind = SPN_SOURCE_GLOB },
         },
       }
     }
@@ -1968,6 +1970,13 @@ static const test_t tests [] = {
     },
   },
   {
+    .name = "validate_embed_glob",
+    .manifest = "validate_embed_glob",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "bin[0].embed[0]" },
+    },
+  },
+  {
     .name = "validate_publish_from_glob",
     .manifest = "validate_publish_from_glob",
     .issues = {
@@ -2527,13 +2536,13 @@ static sp_err_t check_targets(sp_test_t* t, si_pkg_info_t* pkg, const target_t* 
     sp_for(e, num_embeds) {
       const embed_t* expected = &arr[i].embed[e];
       spn_gated_embed_t* actual = &info->embed[e];
-      sp_expect_eq(t, (u32)(expected->dir ? SPN_EMBED_DIR : SPN_EMBED_FILE), (u32)actual->kind);
-      sp_expect_str_eq_c(t, actual->path, expected->path);
-      sp_try(check_base(t, actual->base, expected->tree, expected->node));
+      sp_expect_eq(t, (u32)expected->kind, (u32)actual->source.kind);
+      sp_expect_str_eq_c(t, actual->source.path, expected->path);
+      sp_try(check_base(t, actual->source.base, expected->tree, expected->node));
       sp_expect_str_eq_c(t, actual->dest, expected->dest);
       sp_expect_str_eq_c(t, actual->types.data, expected->data_type ? expected->data_type : "");
       sp_expect_str_eq_c(t, actual->types.size, expected->size_type ? expected->size_type : "");
-      sp_expect_str_eq_c(t, spn_when_to_str(sp_test_arena(t), &actual->when), expected->when ? expected->when : "always");
+      sp_expect_str_eq_c(t, spn_when_to_str(sp_test_arena(t), &actual->source.when), expected->when ? expected->when : "always");
     }
     sp_expect_eq(t, (u32)arr[i].cxx.standard, (u32)info->cxx.standard);
     sp_expect_eq(t, (u32)arr[i].cxx.exceptions, (u32)info->cxx.exceptions);

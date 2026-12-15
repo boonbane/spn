@@ -339,7 +339,7 @@ Embedded files are specified in TOML. `spn` creates:
 - An object file containing the literal bytes
 - A header file with metadata for use in your program
 
-Each entry names a file (or, with `dir = true`, every file under a directory) and the path it is embedded as; the symbol is that path with `/`, `\\`, `.`, and `-` replaced by `_`. For example, this configuration:
+Each entry names a file, a [glob](#globs), or, with `dir = true`, every file under a directory, and the path it is embedded as; the symbol is that path with `/`, `\\`, `.`, and `-` replaced by `_`. For example, this configuration:
 
 ```toml
 [[bin]]

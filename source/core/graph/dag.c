@@ -37,7 +37,7 @@
 static spn_dag_digest_t hash_embedding(const spn_path_roots_t* roots, spn_target_unit_t* unit) {
   spn_digest_ctx_t ctx = sp_zero;
   spn_digest_init(&ctx);
-  spn_dag_hash_str(&ctx, sp_str_lit("spn.build.embed.v9"));
+  spn_dag_hash_str(&ctx, sp_str_lit("spn.build.embed.v10"));
   spn_dag_hash_str(&ctx, unit->pkg->pkg.manifest->name.str);
   spn_dag_hash_str(&ctx, unit->target->info->name.str);
   spn_dag_hash_u8(&ctx, (u8)unit->target->info->kind);
@@ -47,8 +47,8 @@ static spn_dag_digest_t hash_embedding(const spn_path_roots_t* roots, spn_target
   spn_dag_hash_u8(&ctx, (u8)profile->target.abi);
   si_da_for(unit->target->embed, it) {
     spn_embed_t* embed = &unit->target->embed[it];
-    spn_dag_hash_u8(&ctx, (u8)embed->kind);
-    spn_dag_hash_path(&ctx, roots, embed->path);
+    spn_dag_hash_u8(&ctx, (u8)embed->source.kind);
+    spn_dag_hash_path(&ctx, roots, embed->source.path);
     spn_dag_hash_str(&ctx, embed->dest);
     spn_dag_hash_str(&ctx, embed->types.data);
     spn_dag_hash_str(&ctx, embed->types.size);
@@ -269,8 +269,8 @@ static spn_err_t add_target(spn_dag_build_t* b, sp_mem_t mem, spn_target_unit_t*
     }
     si_da_for(unit->target->embed, it) {
       spn_embed_t* entry = &unit->target->embed[it];
-      if (entry->kind == SPN_EMBED_FILE && entry->base.kind != SPN_PATH_BASE_NODE) {
-        spn_dag_action_add_input(g, embed.action, spn_dag_add_file(g, entry->path));
+      if (entry->source.kind == SPN_SOURCE_FILE && entry->source.base.kind != SPN_PATH_BASE_NODE) {
+        spn_dag_action_add_input(g, embed.action, spn_dag_add_file(g, entry->source.path));
       }
     }
   }
