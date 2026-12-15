@@ -16,6 +16,7 @@ readme: false
 | `[[tool]]` | [`target[]`](#target) | | Executables built only on request, by name or with `--tool`. They link `[deps.tool]`, not `[deps.package]` |
 | `[[test]]` | [`target[]`](#target) | | Executables that `spn test` runs. They also link `[deps.test]` |
 | `[[example]]` | [`target[]`](#target) | | Executables built into `example/` in the build directory |
+| `[config.<name>]` | map of [`target_config`](#target_config) | | Settings for targets to share. A target gets the ones it names in `use` |
 | `[[toolchain]]` | [`toolchain_decl[]`](#toolchain_decl) | | Compilers to add to the built in ones. Read from the root package only |
 | `[[index]]` | [`index[]`](#index) | | Package indexes, searched before the user config's. Read from the root package only |
 | `[profile.<name>]` | map of [`profile`](#profile) | | Build settings, selected with `--profile`. `default` is the base of every other profile. Read from the root package only |
@@ -38,6 +39,7 @@ readme: false
 | `define` | ([`value_entry`](#value_entry) \| `string`)`[]` | | Preprocessor definitions for every target. Dependents don't get them; see `publish` |
 | `system_deps` | ([`system_dep_entry`](#system_dep_entry) \| `string`)`[]` | | System libraries for every target |
 | `host_deps` | ([`host_dep_entry`](#host_dep_entry) \| `string`)`[]` | | Libraries installed on the build machine, for every target. An error when cross compiling, and with a toolchain that doesn't link against the machine's own libraries, like the bundled zig |
+| `use` | `string[]` | | Names of `[config.<name>]` tables that every target uses. The metaprograms don't, nor does a prebuilt `[[lib]]` |
 | `macos` | [`platform_macos`](#platform_macos) | | |
 | `build` | [`build_script`](#build_script) | | The build metaprogram, holding the functions that nodes call. It links `[deps.build]` |
 | `configure` | [`build_script`](#build_script) | | The configure metaprogram, which runs on every build and declares nodes. It links no dependencies |
@@ -49,6 +51,7 @@ readme: false
 |---|---|---|---|---|
 | `name` | `string` | yes | | |
 | `kinds` | `string[]` | | `["static"]` | `[[lib]]` only. Any of `static` and `shared` |
+| `use` | `string[]` | | | Names of `[config.<name>]` tables to take settings from, after the ones in `use` in `[package]`. A name may appear once across both. Not allowed with `shared` |
 | `source` | ([`source_entry`](#source_entry) \| `string`)`[]` | | | Files and globs to compile. The language comes from each file's extension |
 | `include` | ([`source_entry`](#source_entry) \| `string`)`[]` | | | Include directories. Dependents don't get them |
 | `define` | ([`value_entry`](#value_entry) \| `string`)`[]` | | | Preprocessor definitions, spelled for whichever compiler is in use. Dependents don't get them |
@@ -65,6 +68,24 @@ readme: false
 | `macos` | [`platform_macos`](#platform_macos) | | | |
 | `windows` | [`platform_windows`](#platform_windows) | | | |
 | `publish` | [`target_publish`](#target_publish) | | | |
+
+## target_config
+
+The fields of a target
+
+| Field | Type | Description |
+|---|---|---|
+| `when` | [`when`](#extern-types) | Added to the `when` of every entry |
+| `source` | ([`source_entry`](#source_entry) \| `string`)`[]` | |
+| `include` | ([`source_entry`](#source_entry) \| `string`)`[]` | |
+| `define` | ([`value_entry`](#value_entry) \| `string`)`[]` | |
+| `flags` | ([`value_entry`](#value_entry) \| `string`)`[]` | |
+| `link_flags` | ([`value_entry`](#value_entry) \| `string`)`[]` | |
+| `linker_script` | ([`source_entry`](#source_entry) \| `string`)`[]` | |
+| `system_deps` | ([`system_dep_entry`](#system_dep_entry) \| `string`)`[]` | |
+| `host_deps` | ([`host_dep_entry`](#host_dep_entry) \| `string`)`[]` | |
+| `deps` | ([`target_dep_entry`](#target_dep_entry) \| `string`)`[]` | |
+| `embed` | ([`embed_entry`](#embed_entry) \| `string`)`[]` | |
 
 ## toolchain_decl
 

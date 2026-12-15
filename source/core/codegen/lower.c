@@ -31,6 +31,33 @@ typedef struct {
   collection_t items [5];
 } collections_t;
 
+typedef struct {
+  sp_da(spn_cg_source_entry_t) source;
+  sp_da(spn_cg_source_entry_t) include;
+  sp_da(spn_cg_value_entry_t) define;
+  sp_da(spn_cg_value_entry_t) flags;
+  sp_da(spn_cg_value_entry_t) link_flags;
+  sp_da(spn_cg_source_entry_t) linker_script;
+  sp_da(spn_cg_system_dep_entry_t) system_deps;
+  sp_da(spn_cg_host_dep_entry_t) host_deps;
+  sp_da(spn_cg_target_dep_entry_t) deps;
+  sp_da(spn_cg_embed_entry_t) embed;
+} cg_settings_t;
+
+typedef struct {
+  si_da(spn_gated_source_t) source;
+  spn_gated_path_list_t include;
+  spn_gated_list_t define;
+  spn_gated_list_t flags;
+  spn_gated_list_t link_flags;
+  spn_gated_path_list_t linker_script;
+  si_da(spn_gated_requirement_t) requires;
+  si_da(spn_gated_dep_t) deps;
+  si_da(spn_gated_embed_t) embed;
+} settings_t;
+
+typedef si_om(sp_intern_id_t, settings_t) configs_t;
+
 static void validate_name(spn_toml_loader_t* ctx, sp_str_t key, sp_str_t name) {
   if (sp_str_contains(name, sp_str_lit("/"))) {
     spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, sp_str_to_cstr(ctx->mem, key));
@@ -40,24 +67,6 @@ static void validate_name(spn_toml_loader_t* ctx, sp_str_t key, sp_str_t name) {
 static sp_intern_str_t lower_pkg_name(spn_toml_loader_t* ctx, sp_str_t name) {
   validate_name(ctx, name, name);
   return sp_intern(ctx->intern, name);
-}
-
-static spn_linkage_set_t lower_linkages(const spn_cg_target_t* lib) {
-  if (!sp_da_empty(lib->shared)) {
-    return (spn_linkage_set_t) { .shared = true };
-  }
-  if (sp_da_empty(lib->kinds)) {
-    return (spn_linkage_set_t) { .static_lib = true };
-  }
-  spn_linkage_set_t set = sp_zero;
-  sp_da_for(lib->kinds, k) {
-    switch (spn_linkage_from_str(lib->kinds[k])) {
-      case SPN_LIB_KIND_SHARED: set.shared = true; break;
-      case SPN_LIB_KIND_STATIC: set.static_lib = true; break;
-      case SPN_LIB_KIND_NONE: break;
-    }
-  }
-  return set;
 }
 
 static spn_linkage_set_t lower_emit(sp_da(spn_linkage_t) kinds) {
@@ -81,6 +90,47 @@ static spn_cxx_decl_t lower_cxx_options(const spn_cg_cxx_options_t* cg) {
 }
 
 #define lower_tree(tree) (sp_opt_is_null(tree) ? SPN_TREE_SOURCE : sp_opt_get(tree))
+
+static cg_settings_t target_settings(const spn_cg_target_t* cg) {
+  return (cg_settings_t) {
+    .source = cg->source,
+    .include = cg->include,
+    .define = cg->define,
+    .flags = cg->flags,
+    .link_flags = cg->link_flags,
+    .linker_script = cg->linker_script,
+    .system_deps = cg->system_deps,
+    .host_deps = cg->host_deps,
+    .deps = cg->deps,
+    .embed = cg->embed,
+  };
+}
+
+static cg_settings_t config_settings(const spn_cg_target_config_t* cg) {
+  return (cg_settings_t) {
+    .source = cg->source,
+    .include = cg->include,
+    .define = cg->define,
+    .flags = cg->flags,
+    .link_flags = cg->link_flags,
+    .linker_script = cg->linker_script,
+    .system_deps = cg->system_deps,
+    .host_deps = cg->host_deps,
+    .deps = cg->deps,
+    .embed = cg->embed,
+  };
+}
+
+static spn_when_t when_all(sp_mem_t mem, const spn_when_t* gate, const spn_when_t* when) {
+  spn_when_t all = sp_zero;
+  si_da_for(gate->clauses, it) {
+    si_da_push(mem, all.clauses, gate->clauses[it]);
+  }
+  si_da_for(when->clauses, it) {
+    si_da_push(mem, all.clauses, when->clauses[it]);
+  }
+  return all;
+}
 
 static bool lower_path(spn_toml_loader_t* ctx, sp_str_t* path) {
   if (sp_str_contains(*path, sp_str_lit("\\"))) {
@@ -112,45 +162,39 @@ static void push_gated_path(sp_mem_t mem, spn_gated_path_list_t* values, const s
   }));
 }
 
-static si_da(spn_gated_source_t) lower_gated_sources(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entry_t) entries) {
-  si_da(spn_gated_source_t) values = SP_NULLPTR;
+static void lower_gated_sources(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entry_t) entries, si_da(spn_gated_source_t)* values) {
   sp_da_for(entries, it) {
     sp_str_t path = entries[it].path;
     if (!lower_path(ctx, &path)) {
       continue;
     }
-    si_da_push(ctx->mem, values, ((spn_gated_source_t) {
+    si_da_push(ctx->mem, *values, ((spn_gated_source_t) {
       .kind = sp_glob_parse_meta(path).literal ? SPN_SOURCE_FILE : SPN_SOURCE_GLOB,
       .path = path,
       .tree = lower_tree(entries[it].tree),
       .when = entries[it].when,
     }));
   }
-  return values;
 }
 
-static spn_gated_path_list_t lower_gated_dirs(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entry_t) entries) {
-  spn_gated_path_list_t values = SP_NULLPTR;
+static void lower_gated_dirs(spn_toml_loader_t* ctx, sp_da(spn_cg_source_entry_t) entries, spn_gated_path_list_t* values) {
   sp_da_for(entries, it) {
     if (sp_str_equal_cstr(entries[it].path, ".")) {
-      push_gated_path(ctx->mem, &values, &entries[it], sp_str_lit(""));
+      push_gated_path(ctx->mem, values, &entries[it], sp_str_lit(""));
       continue;
     }
     sp_str_t path = entries[it].path;
     if (!lower_path(ctx, &path)) {
       continue;
     }
-    push_gated_path(ctx->mem, &values, &entries[it], path);
+    push_gated_path(ctx->mem, values, &entries[it], path);
   }
-  return values;
 }
 
-static spn_gated_list_t lower_gated_values(spn_toml_loader_t* ctx, sp_da(spn_cg_value_entry_t) entries) {
-  spn_gated_list_t values = SP_NULLPTR;
+static void lower_gated_values(sp_mem_t mem, sp_da(spn_cg_value_entry_t) entries, spn_gated_list_t* values) {
   sp_da_for(entries, it) {
-    si_da_push(ctx->mem, values, ((spn_gated_str_t) { .value = entries[it].value, .when = entries[it].when }));
+    si_da_push(mem, *values, ((spn_gated_str_t) { .value = entries[it].value, .when = entries[it].when }));
   }
-  return values;
 }
 
 static void lower_system_deps(sp_mem_t mem, sp_da(spn_cg_system_dep_entry_t) entries, si_da(spn_gated_requirement_t)* requires) {
@@ -248,61 +292,26 @@ static void lower_stage(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, si_
   spn_toml_loader_pop(ctx);
 }
 
-static void lower_target(spn_toml_loader_t* ctx, const spn_cg_target_t* cg, si_target_info_t* target) {
-  *target = (si_target_info_t) {
-    .id = target->id,
-    .name = target->name,
-    .kind = target->kind,
-    .linkages = target->kind == SPN_TARGET_KIND_LIB ? lower_linkages(cg) : sp_zero_s(spn_linkage_set_t),
-    .no_link = sp_opt_is_null(cg->link) ? false : !sp_opt_get(cg->link),
-    .cxx = lower_cxx_options(&cg->cxx),
-    .source = lower_gated_sources(ctx, cg->source),
-    .publish = lower_publish(ctx, cg->publish.include, cg->publish.share),
-    .include = lower_gated_dirs(ctx, cg->include),
-    .define = lower_gated_values(ctx, cg->define),
-    .flags = lower_gated_values(ctx, cg->flags),
-    .link_flags = lower_gated_values(ctx, cg->link_flags),
-    .macos = {
-      .min_os = cg->macos.min_os,
-    },
-    .windows = {
-      .subsystem = sp_opt_is_null(cg->windows.subsystem) ? SPN_WIN_SUBSYSTEM_NONE : sp_opt_get(cg->windows.subsystem),
-    },
-  };
-  lower_system_deps(ctx->mem, cg->system_deps, &target->requires);
-  lower_host_deps(ctx->mem, cg->host_deps, &target->requires);
+static void lower_gated_deps(spn_toml_loader_t* ctx, sp_da(spn_cg_target_dep_entry_t) entries, si_da(spn_gated_dep_t)* deps) {
+  sp_da_for(entries, it) {
+    si_da_push(ctx->mem, *deps, ((spn_gated_dep_t) { .name = sp_intern(ctx->intern, entries[it].lib), .when = entries[it].when }));
+  }
+}
+
+static void lower_settings(spn_toml_loader_t* ctx, const cg_settings_t* cg, settings_t* settings) {
+  lower_gated_sources(ctx, cg->source, &settings->source);
+  lower_gated_dirs(ctx, cg->include, &settings->include);
+  lower_gated_values(ctx->mem, cg->define, &settings->define);
+  lower_gated_values(ctx->mem, cg->flags, &settings->flags);
+  lower_gated_values(ctx->mem, cg->link_flags, &settings->link_flags);
+  lower_gated_deps(ctx, cg->deps, &settings->deps);
+  lower_system_deps(ctx->mem, cg->system_deps, &settings->requires);
+  lower_host_deps(ctx->mem, cg->host_deps, &settings->requires);
   sp_da_for(cg->linker_script, it) {
     sp_str_t path = cg->linker_script[it].path;
     if (lower_path(ctx, &path)) {
-      push_gated_path(ctx->mem, &target->linker_script, &cg->linker_script[it], path);
+      push_gated_path(ctx->mem, &settings->linker_script, &cg->linker_script[it], path);
     }
-  }
-  spn_toml_loader_push_key(ctx, "shared");
-  sp_da_for(cg->shared, it) {
-    const spn_cg_shared_entry_t* entry = &cg->shared[it];
-    sp_str_t path = entry->path;
-    sp_str_t stub = entry->stub;
-    spn_toml_loader_push_index(ctx, it);
-    spn_toml_loader_push_key(ctx, "path");
-    bool ok = sp_str_empty(path) || lower_path(ctx, &path);
-    spn_toml_loader_pop(ctx);
-    spn_toml_loader_push_key(ctx, "stub");
-    ok = (sp_str_empty(stub) || lower_path(ctx, &stub)) && ok;
-    spn_toml_loader_pop(ctx);
-    spn_toml_loader_pop(ctx);
-    if (!ok) {
-      continue;
-    }
-    si_da_push(ctx->mem, target->prebuilt, ((spn_gated_prebuilt_t) {
-      .path = path,
-      .stub = stub,
-      .tree = lower_tree(entry->tree),
-      .when = entry->when,
-    }));
-  }
-  spn_toml_loader_pop(ctx);
-  sp_da_for(cg->deps, it) {
-    si_da_push(ctx->mem, target->deps, ((spn_gated_dep_t) { .name = sp_intern(ctx->intern, cg->deps[it].lib), .when = cg->deps[it].when }));
   }
   sp_da_for(cg->embed, it) {
     const spn_cg_embed_entry_t* entry = &cg->embed[it];
@@ -311,7 +320,7 @@ static void lower_target(spn_toml_loader_t* ctx, const spn_cg_target_t* cg, si_t
     if (!lower_path(ctx, &path) || !lower_path(ctx, &dest)) {
       continue;
     }
-    si_da_push(ctx->mem, target->embed, ((spn_gated_embed_t) {
+    si_da_push(ctx->mem, settings->embed, ((spn_gated_embed_t) {
       .kind = !sp_opt_is_null(entry->dir) && sp_opt_get(entry->dir) ? SPN_EMBED_DIR : SPN_EMBED_FILE,
       .path = path,
       .tree = lower_tree(entry->tree),
@@ -320,6 +329,96 @@ static void lower_target(spn_toml_loader_t* ctx, const spn_cg_target_t* cg, si_t
       .when = entry->when,
     }));
   }
+}
+
+static void append_settings(sp_mem_t mem, settings_t* settings, const settings_t* config) {
+  si_da_for(config->source, it) {
+    si_da_push(mem, settings->source, config->source[it]);
+  }
+  si_da_for(config->include, it) {
+    si_da_push(mem, settings->include, config->include[it]);
+  }
+  si_da_for(config->define, it) {
+    si_da_push(mem, settings->define, config->define[it]);
+  }
+  si_da_for(config->flags, it) {
+    si_da_push(mem, settings->flags, config->flags[it]);
+  }
+  si_da_for(config->link_flags, it) {
+    si_da_push(mem, settings->link_flags, config->link_flags[it]);
+  }
+  si_da_for(config->linker_script, it) {
+    si_da_push(mem, settings->linker_script, config->linker_script[it]);
+  }
+  si_da_for(config->requires, it) {
+    si_da_push(mem, settings->requires, config->requires[it]);
+  }
+  si_da_for(config->deps, it) {
+    si_da_push(mem, settings->deps, config->deps[it]);
+  }
+  si_da_for(config->embed, it) {
+    si_da_push(mem, settings->embed, config->embed[it]);
+  }
+}
+
+static const settings_t* lower_use(spn_toml_loader_t* ctx, configs_t configs, si_da(const settings_t*) package, sp_da(sp_str_t) names, u32 index) {
+  sp_intern_id_t name = sp_intern(ctx->intern, names[index]).id;
+  const settings_t* config = si_om_get(configs, name);
+  bool repeated = false;
+  si_da_for(package, it) {
+    repeated = repeated || package[it] == config;
+  }
+  sp_for(it, index) {
+    repeated = repeated || sp_str_equal(names[it], names[index]);
+  }
+  spn_toml_loader_push_index(ctx, index);
+  if (!config) {
+    spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_USE_UNKNOWN, names[index]);
+  } else if (repeated) {
+    spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_DUPLICATE_KEY, names[index]);
+  }
+  spn_toml_loader_pop(ctx);
+  return repeated ? SP_NULLPTR : config;
+}
+
+static void lower_target(spn_toml_loader_t* ctx, configs_t configs, si_da(const settings_t*) package, const spn_cg_target_t* cg, si_target_info_t* target) {
+  cg_settings_t decl = target_settings(cg);
+  settings_t settings = sp_zero;
+  si_da_for(package, it) {
+    append_settings(ctx->mem, &settings, package[it]);
+  }
+  spn_toml_loader_push_key(ctx, "use");
+  sp_da_for(cg->use, it) {
+    const settings_t* config = lower_use(ctx, configs, package, cg->use, it);
+    if (config) {
+      append_settings(ctx->mem, &settings, config);
+    }
+  }
+  spn_toml_loader_pop(ctx);
+  lower_settings(ctx, &decl, &settings);
+  *target = (si_target_info_t) {
+    .id = target->id,
+    .name = target->name,
+    .kind = target->kind,
+    .no_link = sp_opt_is_null(cg->link) ? false : !sp_opt_get(cg->link),
+    .cxx = lower_cxx_options(&cg->cxx),
+    .source = settings.source,
+    .publish = lower_publish(ctx, cg->publish.include, cg->publish.share),
+    .include = settings.include,
+    .define = settings.define,
+    .flags = settings.flags,
+    .link_flags = settings.link_flags,
+    .linker_script = settings.linker_script,
+    .requires = settings.requires,
+    .deps = settings.deps,
+    .embed = settings.embed,
+    .macos = {
+      .min_os = cg->macos.min_os,
+    },
+    .windows = {
+      .subsystem = sp_opt_is_null(cg->windows.subsystem) ? SPN_WIN_SUBSYSTEM_NONE : sp_opt_get(cg->windows.subsystem),
+    },
+  };
 }
 
 static spn_err_t add_target(sp_mem_t mem, si_pkg_info_t* manifest, sp_str_t name, spn_target_kind_t kind, si_target_info_t** decl) {
@@ -344,10 +443,10 @@ static void lower_metaprogram(spn_toml_loader_t* ctx, const spn_cg_build_script_
   }
   si_target_info_t* target = SP_NULLPTR;
   add_target(ctx->mem, out, name, kind, &target);
-  target->source = lower_gated_sources(ctx, cg->source);
-  target->include = lower_gated_dirs(ctx, cg->include);
-  target->define = lower_gated_values(ctx, cg->define);
-  target->flags = lower_gated_values(ctx, cg->flags);
+  lower_gated_sources(ctx, cg->source, &target->source);
+  lower_gated_dirs(ctx, cg->include, &target->include);
+  lower_gated_values(ctx->mem, cg->define, &target->define);
+  lower_gated_values(ctx->mem, cg->flags, &target->flags);
 }
 
 static void lower_dep(spn_toml_loader_t* ctx, sp_str_t name, const spn_cg_dep_t* cg, spn_dep_kind_t kind, si_da(spn_requested_dep_t)* deps) {
@@ -405,21 +504,74 @@ static void lower_package(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, s
     spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "version");
     spn_toml_loader_pop(ctx);
   }
-  info->include = lower_gated_dirs(ctx, p->include);
-  info->define = lower_gated_values(ctx, p->define);
+  lower_gated_dirs(ctx, p->include, &info->include);
+  lower_gated_values(ctx->mem, p->define, &info->define);
   lower_system_deps(ctx->mem, p->system_deps, &info->requires);
   lower_host_deps(ctx->mem, p->host_deps, &info->requires);
   info->macos.min_os = p->macos.min_os;
   spn_toml_loader_push_key(ctx, "package");
   info->publish.entries = lower_publish(ctx, p->publish.include, p->publish.share);
   spn_toml_loader_pop(ctx);
-  info->publish.define = lower_gated_values(ctx, p->publish.define);
+  lower_gated_values(ctx->mem, p->publish.define, &info->publish.define);
   lower_system_deps(ctx->mem, p->publish.system_deps, &info->publish.requires);
   lower_metaprogram(ctx, &p->build, sp_str_lit("build"), SPN_TARGET_KIND_BUILD_METAPROGRAM, info);
   lower_metaprogram(ctx, &p->configure, sp_str_lit("configure"), SPN_TARGET_KIND_CONFIGURE_METAPROGRAM, info);
 }
 
-static void lower_targets(spn_toml_loader_t* ctx, const collections_t* collections, si_pkg_info_t* out) {
+static void lower_targets(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, const collections_t* collections, si_pkg_info_t* out) {
+  configs_t configs = sp_zero;
+  spn_toml_loader_push_key(ctx, "config");
+  sp_da_for(cg->config, it) {
+    const spn_cg_target_config_t* config = &cg->config[it].value;
+    sp_intern_id_t name = sp_intern(ctx->intern, cg->config[it].key).id;
+    cg_settings_t decl = config_settings(config);
+    settings_t settings = sp_zero;
+    spn_toml_loader_push_index(ctx, it);
+    lower_settings(ctx, &decl, &settings);
+    spn_toml_loader_pop(ctx);
+    si_da_for(settings.source, jt) {
+      settings.source[jt].when = when_all(ctx->mem, &config->when, &settings.source[jt].when);
+    }
+    si_da_for(settings.include, jt) {
+      settings.include[jt].when = when_all(ctx->mem, &config->when, &settings.include[jt].when);
+    }
+    si_da_for(settings.define, jt) {
+      settings.define[jt].when = when_all(ctx->mem, &config->when, &settings.define[jt].when);
+    }
+    si_da_for(settings.flags, jt) {
+      settings.flags[jt].when = when_all(ctx->mem, &config->when, &settings.flags[jt].when);
+    }
+    si_da_for(settings.link_flags, jt) {
+      settings.link_flags[jt].when = when_all(ctx->mem, &config->when, &settings.link_flags[jt].when);
+    }
+    si_da_for(settings.linker_script, jt) {
+      settings.linker_script[jt].when = when_all(ctx->mem, &config->when, &settings.linker_script[jt].when);
+    }
+    si_da_for(settings.requires, jt) {
+      settings.requires[jt].when = when_all(ctx->mem, &config->when, &settings.requires[jt].when);
+    }
+    si_da_for(settings.deps, jt) {
+      settings.deps[jt].when = when_all(ctx->mem, &config->when, &settings.deps[jt].when);
+    }
+    si_da_for(settings.embed, jt) {
+      settings.embed[jt].when = when_all(ctx->mem, &config->when, &settings.embed[jt].when);
+    }
+    si_om_insert(ctx->mem, configs, name, settings);
+  }
+  spn_toml_loader_pop(ctx);
+
+  si_da(const settings_t*) package = SP_NULLPTR;
+  spn_toml_loader_push_key(ctx, "package");
+  spn_toml_loader_push_key(ctx, "use");
+  sp_da_for(cg->package.use, it) {
+    const settings_t* config = lower_use(ctx, configs, SP_NULLPTR, cg->package.use, it);
+    if (config) {
+      si_da_push(ctx->mem, package, config);
+    }
+  }
+  spn_toml_loader_pop(ctx);
+  spn_toml_loader_pop(ctx);
+
   sp_carr_for(collections->items, ct) {
     const collection_t* collection = &collections->items[ct];
     spn_toml_loader_push_key(ctx, collection->key);
@@ -433,7 +585,102 @@ static void lower_targets(spn_toml_loader_t* ctx, const collections_t* collectio
         continue;
       }
       spn_toml_loader_push_index(ctx, it);
-      lower_target(ctx, entry, target);
+      if (collection->kind != SPN_TARGET_KIND_LIB) {
+        lower_target(ctx, configs, package, entry, target);
+      } else if (sp_da_empty(entry->shared)) {
+        lower_target(ctx, configs, package, entry, target);
+        target->linkages.static_lib = sp_da_empty(entry->kinds);
+        spn_toml_loader_push_key(ctx, "kinds");
+        sp_da_for(entry->kinds, kt) {
+          switch (spn_linkage_from_str(entry->kinds[kt])) {
+            case SPN_LIB_KIND_SHARED: {
+              target->linkages.shared = true;
+              break;
+            }
+            case SPN_LIB_KIND_STATIC: {
+              target->linkages.static_lib = true;
+              break;
+            }
+            case SPN_LIB_KIND_NONE: {
+              spn_toml_loader_push_index(ctx, kt);
+              spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_INVALID, entry->kinds[kt]);
+              spn_toml_loader_pop(ctx);
+              break;
+            }
+          }
+        }
+        spn_toml_loader_pop(ctx);
+        if (sp_da_empty(entry->source) && si_da_empty(target->source)) {
+          spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_MISSING_KEY, "source");
+        }
+        if (!target->linkages.shared && !sp_da_empty(entry->link_flags)) {
+          spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "link_flags");
+        }
+        if (!target->linkages.shared && !sp_da_empty(entry->linker_script)) {
+          spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "linker_script");
+        }
+      } else {
+        *target = (si_target_info_t) {
+          .id = target->id,
+          .name = target->name,
+          .kind = target->kind,
+          .linkages = { .shared = true },
+          .no_link = sp_opt_is_null(entry->link) ? false : !sp_opt_get(entry->link),
+          .publish = lower_publish(ctx, entry->publish.include, entry->publish.share),
+          .macos = {
+            .min_os = entry->macos.min_os,
+          },
+        };
+        lower_gated_deps(ctx, entry->deps, &target->deps);
+        spn_toml_loader_push_key(ctx, "shared");
+        sp_da_for(entry->shared, st) {
+          const spn_cg_shared_entry_t* shared = &entry->shared[st];
+          sp_str_t path = shared->path;
+          sp_str_t stub = shared->stub;
+          spn_toml_loader_push_index(ctx, st);
+          spn_toml_loader_push_key(ctx, "path");
+          bool ok = sp_str_empty(path) || lower_path(ctx, &path);
+          spn_toml_loader_pop(ctx);
+          spn_toml_loader_push_key(ctx, "stub");
+          ok = (sp_str_empty(stub) || lower_path(ctx, &stub)) && ok;
+          spn_toml_loader_pop(ctx);
+          if (sp_str_empty(shared->path) && sp_str_empty(shared->stub)) {
+            issue_missing_either(ctx, "path", "stub");
+          }
+          if (!sp_glob_parse_meta(shared->path).literal) {
+            spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "path");
+          }
+          if (!sp_glob_parse_meta(shared->stub).literal) {
+            spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "stub");
+          }
+          spn_toml_loader_pop(ctx);
+          if (!ok) {
+            continue;
+          }
+          si_da_push(ctx->mem, target->prebuilt, ((spn_gated_prebuilt_t) {
+            .path = path,
+            .stub = stub,
+            .tree = lower_tree(shared->tree),
+            .when = shared->when,
+          }));
+        }
+        spn_toml_loader_pop(ctx);
+        if (!sp_da_empty(entry->source)) {
+          spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "source");
+        }
+        if (!sp_da_empty(entry->kinds)) {
+          spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "kinds");
+        }
+        if (!sp_da_empty(entry->use)) {
+          spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "use");
+        }
+        if (!sp_da_empty(entry->link_flags)) {
+          spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "link_flags");
+        }
+        if (!sp_da_empty(entry->linker_script)) {
+          spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "linker_script");
+        }
+      }
       spn_toml_loader_pop(ctx);
     }
     spn_toml_loader_pop(ctx);
@@ -456,14 +703,6 @@ static void lower_profiles(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
       .name = name,
       .os = sp_opt_is_null(p->os) ? SPN_OS_NONE : sp_opt_get(p->os),
       .arch = sp_opt_is_null(p->arch) ? SPN_ARCH_NONE : sp_opt_get(p->arch),
-      .toolchain = lower_gated_values(ctx, p->toolchain),
-      .abi = lower_gated_values(ctx, p->abi),
-      .runtime = lower_gated_values(ctx, p->runtime),
-      .libc = lower_gated_values(ctx, p->libc),
-      .standard = lower_gated_values(ctx, p->standard),
-      .mode = lower_gated_values(ctx, p->mode),
-      .opt = lower_gated_values(ctx, p->opt),
-      .strip = lower_gated_values(ctx, p->strip),
       .sanitizers = spn_sanitizer_set_from_list(p->sanitize),
       .sanitizers_set = p->sanitize != SP_NULLPTR,
       .emit = lower_emit(p->emit),
@@ -476,19 +715,27 @@ static void lower_profiles(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
         .sdk = p->msvc.sdk,
       },
     };
+    lower_gated_values(ctx->mem, p->toolchain, &decl.toolchain);
+    lower_gated_values(ctx->mem, p->abi, &decl.abi);
+    lower_gated_values(ctx->mem, p->runtime, &decl.runtime);
+    lower_gated_values(ctx->mem, p->libc, &decl.libc);
+    lower_gated_values(ctx->mem, p->standard, &decl.standard);
+    lower_gated_values(ctx->mem, p->mode, &decl.mode);
+    lower_gated_values(ctx->mem, p->opt, &decl.opt);
+    lower_gated_values(ctx->mem, p->strip, &decl.strip);
     sp_da_for(p->deps, it) {
       sp_intern_str_t dep = sp_intern(ctx->intern, p->deps[it].key);
-      spn_pkg_config_t config = {
+      spn_profile_dep_t entry = {
         .name = dep,
         .options = p->deps[it].value.options,
       };
       if (!sp_opt_is_null(p->deps[it].value.kind)) {
-        sp_opt_set(config.kind, sp_opt_get(p->deps[it].value.kind));
+        sp_opt_set(entry.kind, sp_opt_get(p->deps[it].value.kind));
       }
       if (!sp_opt_is_null(p->deps[it].value.defaults)) {
-        sp_opt_set(config.defaults, sp_opt_get(p->deps[it].value.defaults));
+        sp_opt_set(entry.defaults, sp_opt_get(p->deps[it].value.defaults));
       }
-      si_om_insert(ctx->mem, decl.config, dep.id, config);
+      si_om_insert(ctx->mem, decl.deps, dep.id, entry);
     }
     si_om_insert(ctx->mem, project->profiles, decl.id, decl);
   }
@@ -859,9 +1106,6 @@ static void validate_option_set(spn_toml_loader_t* ctx, const spn_when_t* set) {
   spn_toml_loader_pop(ctx);
 }
 
-// Profiles set the root's own options, so both names and values check against
-// this manifest's declarations; config sets other packages' options, whose
-// declarations only exist once those manifests load, so values wait for merge
 static void validate_option_sets(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, const spn_project_t* project) {
   spn_toml_loader_push_key(ctx, "profile");
   sp_da_for(cg->profile, it) {
@@ -933,6 +1177,31 @@ static void validate_options(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg
   spn_toml_loader_pop(ctx);
 }
 
+static void validate_settings_whens(spn_toml_loader_t* ctx, const cg_settings_t* cg, si_pkg_info_t* out) {
+  validate_source_whens(ctx, cg->source, "source", out);
+  validate_source_whens(ctx, cg->include, "include", out);
+  validate_value_whens(ctx, cg->define, "define", out);
+  validate_value_whens(ctx, cg->flags, "flags", out);
+  validate_value_whens(ctx, cg->link_flags, "link_flags", out);
+  validate_source_whens(ctx, cg->linker_script, "linker_script", out);
+  validate_system_dep_whens(ctx, cg->system_deps, out);
+  validate_host_dep_whens(ctx, cg->host_deps, out);
+  spn_toml_loader_push_key(ctx, "deps");
+  sp_da_for(cg->deps, it) {
+    spn_toml_loader_push_index(ctx, it);
+    validate_when(ctx, &cg->deps[it].when, out);
+    spn_toml_loader_pop(ctx);
+  }
+  spn_toml_loader_pop(ctx);
+  spn_toml_loader_push_key(ctx, "embed");
+  sp_da_for(cg->embed, it) {
+    spn_toml_loader_push_index(ctx, it);
+    validate_when(ctx, &cg->embed[it].when, out);
+    spn_toml_loader_pop(ctx);
+  }
+  spn_toml_loader_pop(ctx);
+}
+
 static void validate_whens(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, const collections_t* collections, si_pkg_info_t* out) {
   validate_dep_whens(ctx, out->deps, out);
   sp_carr_for(collections->items, ct) {
@@ -940,14 +1209,10 @@ static void validate_whens(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
     spn_toml_loader_push_key(ctx, collection->key);
     sp_om_for(collection->targets, it) {
       const spn_cg_target_t* target = sp_str_om_at(collection->targets, it);
+      cg_settings_t settings = target_settings(target);
       spn_toml_loader_push_index(ctx, it);
-      validate_source_whens(ctx, target->source, "source", out);
+      validate_settings_whens(ctx, &settings, out);
       validate_publish_whens(ctx, target->publish.include, target->publish.share, out);
-      validate_source_whens(ctx, target->include, "include", out);
-      validate_value_whens(ctx, target->define, "define", out);
-      validate_value_whens(ctx, target->flags, "flags", out);
-      validate_value_whens(ctx, target->link_flags, "link_flags", out);
-      validate_source_whens(ctx, target->linker_script, "linker_script", out);
       spn_toml_loader_push_key(ctx, "shared");
       sp_da_for(target->shared, jt) {
         spn_toml_loader_push_index(ctx, jt);
@@ -955,26 +1220,20 @@ static void validate_whens(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
         spn_toml_loader_pop(ctx);
       }
       spn_toml_loader_pop(ctx);
-      validate_system_dep_whens(ctx, target->system_deps, out);
-      validate_host_dep_whens(ctx, target->host_deps, out);
-      spn_toml_loader_push_key(ctx, "deps");
-      sp_da_for(target->deps, jt) {
-        spn_toml_loader_push_index(ctx, jt);
-        validate_when(ctx, &target->deps[jt].when, out);
-        spn_toml_loader_pop(ctx);
-      }
-      spn_toml_loader_pop(ctx);
-      spn_toml_loader_push_key(ctx, "embed");
-      sp_da_for(target->embed, jt) {
-        spn_toml_loader_push_index(ctx, jt);
-        validate_when(ctx, &target->embed[jt].when, out);
-        spn_toml_loader_pop(ctx);
-      }
-      spn_toml_loader_pop(ctx);
       spn_toml_loader_pop(ctx);
     }
     spn_toml_loader_pop(ctx);
   }
+  spn_toml_loader_push_key(ctx, "config");
+  sp_da_for(cg->config, it) {
+    const spn_cg_target_config_t* config = &cg->config[it].value;
+    cg_settings_t settings = config_settings(config);
+    spn_toml_loader_push_index(ctx, it);
+    validate_when(ctx, &config->when, out);
+    validate_settings_whens(ctx, &settings, out);
+    spn_toml_loader_pop(ctx);
+  }
+  spn_toml_loader_pop(ctx);
   validate_pkg_whens(ctx, cg, out);
   validate_metaprogram_whens(ctx, cg);
 }
@@ -1082,59 +1341,6 @@ static void validate_profiles(spn_toml_loader_t* ctx, const spn_cg_manifest_t* c
   spn_toml_loader_pop(ctx);
 }
 
-static void validate_lib_linkages(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg) {
-  spn_toml_loader_push_key(ctx, "lib");
-  sp_om_for(cg->lib, it) {
-    const spn_cg_target_t* lib = sp_str_om_at(cg->lib, it);
-    spn_linkage_set_t set = lower_linkages(lib);
-    spn_toml_loader_push_index(ctx, it);
-    spn_toml_loader_push_key(ctx, "kinds");
-    sp_da_for(lib->kinds, kt) {
-      if (spn_linkage_from_str(lib->kinds[kt]) == SPN_LIB_KIND_NONE) {
-        spn_toml_loader_push_index(ctx, kt);
-        spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_INVALID, lib->kinds[kt]);
-        spn_toml_loader_pop(ctx);
-      }
-    }
-    spn_toml_loader_pop(ctx);
-    bool prebuilt = !sp_da_empty(lib->shared);
-    spn_toml_loader_push_key(ctx, "shared");
-    sp_da_for(lib->shared, st) {
-      const spn_cg_shared_entry_t* entry = &lib->shared[st];
-      spn_toml_loader_push_index(ctx, st);
-      if (sp_str_empty(entry->path) && sp_str_empty(entry->stub)) {
-        issue_missing_either(ctx, "path", "stub");
-      }
-      if (!sp_glob_parse_meta(entry->path).literal) {
-        spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "path");
-      }
-      if (!sp_glob_parse_meta(entry->stub).literal) {
-        spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "stub");
-      }
-      spn_toml_loader_pop(ctx);
-    }
-    spn_toml_loader_pop(ctx);
-    if (!prebuilt && sp_da_empty(lib->source)) {
-      spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_MISSING_KEY, "source");
-    }
-    if (prebuilt && !sp_da_empty(lib->source)) {
-      spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "source");
-    }
-    if (prebuilt && !sp_da_empty(lib->kinds)) {
-      spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "kinds");
-    }
-    bool linked = set.shared && !prebuilt;
-    if (!linked && !sp_da_empty(lib->link_flags)) {
-      spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "link_flags");
-    }
-    if (!linked && !sp_da_empty(lib->linker_script)) {
-      spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "linker_script");
-    }
-    spn_toml_loader_pop(ctx);
-  }
-  spn_toml_loader_pop(ctx);
-}
-
 static void validate_lib_only(spn_toml_loader_t* ctx, const collections_t* collections) {
   sp_carr_for(collections->items, ct) {
     const collection_t* collection = &collections->items[ct];
@@ -1208,25 +1414,30 @@ static void validate_script_trees(spn_toml_loader_t* ctx, const spn_cg_build_scr
   spn_toml_loader_pop(ctx);
 }
 
+static void validate_settings_trees(spn_toml_loader_t* ctx, const cg_settings_t* cg) {
+  spn_toml_loader_push_key(ctx, "source");
+  sp_da_for(cg->source, it) {
+    const spn_cg_source_entry_t* source = &cg->source[it];
+    if (!sp_opt_is_null(source->tree) && sp_opt_get(source->tree) == SPN_TREE_WORK && !sp_glob_parse_meta(source->path).literal) {
+      spn_toml_loader_push_index(ctx, it);
+      spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "path");
+      spn_toml_loader_pop(ctx);
+    }
+  }
+  spn_toml_loader_pop(ctx);
+  validate_entry_trees_no_work(ctx, cg->linker_script, "linker_script");
+}
+
 static void validate_trees(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, const collections_t* collections) {
   sp_carr_for(collections->items, ct) {
     const collection_t* collection = &collections->items[ct];
     spn_toml_loader_push_key(ctx, collection->key);
     sp_om_for(collection->targets, it) {
       const spn_cg_target_t* target = sp_str_om_at(collection->targets, it);
+      cg_settings_t settings = target_settings(target);
       spn_toml_loader_push_index(ctx, it);
-      spn_toml_loader_push_key(ctx, "source");
-      sp_da_for(target->source, jt) {
-        const spn_cg_source_entry_t* source = &target->source[jt];
-        if (!sp_opt_is_null(source->tree) && sp_opt_get(source->tree) == SPN_TREE_WORK && !sp_glob_parse_meta(source->path).literal) {
-          spn_toml_loader_push_index(ctx, jt);
-          spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "path");
-          spn_toml_loader_pop(ctx);
-        }
-      }
-      spn_toml_loader_pop(ctx);
+      validate_settings_trees(ctx, &settings);
       validate_publish_trees(ctx, target->publish.include, target->publish.share);
-      validate_entry_trees_no_work(ctx, target->linker_script, "linker_script");
       spn_toml_loader_push_key(ctx, "shared");
       sp_da_for(target->shared, jt) {
         if (lower_tree(target->shared[jt].tree) == SPN_TREE_WORK) {
@@ -1240,6 +1451,14 @@ static void validate_trees(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
     }
     spn_toml_loader_pop(ctx);
   }
+  spn_toml_loader_push_key(ctx, "config");
+  sp_da_for(cg->config, it) {
+    cg_settings_t settings = config_settings(&cg->config[it].value);
+    spn_toml_loader_push_index(ctx, it);
+    validate_settings_trees(ctx, &settings);
+    spn_toml_loader_pop(ctx);
+  }
+  spn_toml_loader_pop(ctx);
   spn_toml_loader_push_key(ctx, "package");
   validate_publish_trees(ctx, cg->package.publish.include, cg->package.publish.share);
   validate_script_trees(ctx, &cg->package.build, "build");
@@ -1307,6 +1526,14 @@ static void validate_system_deps(spn_toml_loader_t* ctx, const spn_cg_manifest_t
     spn_toml_loader_pop(ctx);
   }
 
+  spn_toml_loader_push_key(ctx, "config");
+  sp_da_for(cg->config, it) {
+    spn_toml_loader_push_index(ctx, it);
+    validate_system_dep_entries(ctx, cg->config[it].value.system_deps);
+    spn_toml_loader_pop(ctx);
+  }
+  spn_toml_loader_pop(ctx);
+
   spn_toml_loader_push_key(ctx, "package");
   validate_system_dep_entries(ctx, cg->package.system_deps);
   spn_toml_loader_push_key(ctx, "publish");
@@ -1366,29 +1593,39 @@ static void validate_names(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, 
   validate_staged_names(ctx, cg, collections);
 }
 
+static void validate_dep_entries(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, sp_da(spn_cg_target_dep_entry_t) entries) {
+  spn_toml_loader_push_key(ctx, "deps");
+  sp_da_for(entries, it) {
+    if (!sp_str_om_has(cg->lib, entries[it].lib)) {
+      spn_toml_loader_push_index(ctx, it);
+      spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_INVALID, entries[it].lib);
+      spn_toml_loader_pop(ctx);
+    }
+  }
+  spn_toml_loader_pop(ctx);
+}
+
 static void validate_target_deps(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, const collections_t* collections) {
   sp_carr_for(collections->items, ct) {
     const collection_t* collection = &collections->items[ct];
     spn_toml_loader_push_key(ctx, collection->key);
     sp_om_for(collection->targets, it) {
-      const spn_cg_target_t* target = sp_str_om_at(collection->targets, it);
       spn_toml_loader_push_index(ctx, it);
-      spn_toml_loader_push_key(ctx, "deps");
-      sp_da_for(target->deps, jt) {
-        if (!sp_str_om_has(cg->lib, target->deps[jt].lib)) {
-          spn_toml_loader_push_index(ctx, jt);
-          spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_INVALID, target->deps[jt].lib);
-          spn_toml_loader_pop(ctx);
-        }
-      }
-      spn_toml_loader_pop(ctx);
+      validate_dep_entries(ctx, cg, sp_str_om_at(collection->targets, it)->deps);
       spn_toml_loader_pop(ctx);
     }
     spn_toml_loader_pop(ctx);
   }
+  spn_toml_loader_push_key(ctx, "config");
+  sp_da_for(cg->config, it) {
+    spn_toml_loader_push_index(ctx, it);
+    validate_dep_entries(ctx, cg, cg->config[it].value.deps);
+    spn_toml_loader_pop(ctx);
+  }
+  spn_toml_loader_pop(ctx);
 }
 
-void spn_manifest_lower(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, si_pkg_info_t* pkg) {
+void si_manifest_lower(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, si_pkg_info_t* pkg) {
   collections_t collections = {
     .items = {
       { .key = "lib", .kind = SPN_TARGET_KIND_LIB, .targets = cg->lib },
@@ -1400,14 +1637,13 @@ void spn_manifest_lower(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, si_
   };
 
   lower_package(ctx, cg, pkg);
-  lower_targets(ctx, &collections, pkg);
+  lower_targets(ctx, cg, &collections, pkg);
   lower_deps(ctx, cg, pkg);
   lower_options(ctx, cg, pkg);
   lower_stage(ctx, cg, pkg);
 
   validate_names(ctx, cg, &collections);
   validate_target_deps(ctx, cg, &collections);
-  validate_lib_linkages(ctx, cg);
   validate_trees(ctx, cg, &collections);
   validate_lib_only(ctx, &collections);
   validate_c_only_scripts(ctx, cg);
@@ -1418,7 +1654,7 @@ void spn_manifest_lower(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, si_
 }
 
 void si_project_lower(spn_toml_loader_t* ctx, const spn_cg_manifest_t* cg, spn_project_t* project) {
-  spn_manifest_lower(ctx, cg, &project->package);
+  si_manifest_lower(ctx, cg, &project->package);
 
   si_da(spn_requested_dep_t) deps = sp_zero;
   sp_da_for(cg->deps.test, it) {

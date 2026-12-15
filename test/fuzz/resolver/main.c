@@ -204,15 +204,15 @@ static fz_result_t fz_execute(sp_mem_t mem, fz_universe_t* u, sp_intern_t* inter
 
   spn_index_cache_t cache = sp_zero;
 
-  spn_pkg_config_map_t config = sp_zero;
+  spn_profile_dep_map_t deps = sp_zero;
   sp_da_for(u->pkgs, it) {
-    if (!u->pkgs[it].has_config) {
+    if (!u->pkgs[it].has_kind) {
       continue;
     }
     sp_intern_str_t name = sp_intern(intern, fz_pkg_name((u32)it));
-    spn_pkg_config_t entry = { .name = name };
-    sp_opt_set(entry.kind, u->pkgs[it].config);
-    si_om_insert(mem, config, name.id, entry);
+    spn_profile_dep_t entry = { .name = name };
+    sp_opt_set(entry.kind, u->pkgs[it].kind);
+    si_om_insert(mem, deps, name.id, entry);
   }
 
   spn_resolver_t resolver = {
@@ -221,7 +221,7 @@ static fz_result_t fz_execute(sp_mem_t mem, fz_universe_t* u, sp_intern_t* inter
     .roots = &roots,
     .index = &cache,
     .registry = &registry,
-    .profile = { .target = { SPN_ARCH_X64, SPN_OS_LINUX, SPN_ABI_GNU }, .linking.linkage = u->profile.linkage, .config = config },
+    .profile = { .target = { SPN_ARCH_X64, SPN_OS_LINUX, SPN_ABI_GNU }, .linking.linkage = u->profile.linkage, .deps = deps },
     .preferences = sp_da_new(mem, spn_pin_t),
     .budget = u->profile.budget,
   };

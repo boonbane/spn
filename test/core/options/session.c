@@ -13,7 +13,7 @@ typedef struct {
 
 typedef struct {
   const c8* name;
-  const c8* config;
+  const c8* dep;
   bool direct_dep;
   bool gated_dep;
   u32 resolves;
@@ -37,7 +37,7 @@ static const session_test_t tests [] = {
   },
   {
     .name = "unknown_config_package",
-    .config = "spum",
+    .dep = "spum",
     .expect = {
       .err = SPN_ERR_OPTION_UNKNOWN_PKG,
       .pkg = "spum",
@@ -45,7 +45,7 @@ static const session_test_t tests [] = {
   },
   {
     .name = "absent_direct_dependency_config_package",
-    .config = "spum",
+    .dep = "spum",
     .direct_dep = true,
   },
 };
@@ -85,9 +85,9 @@ sp_test_each(options_session, apply, session_test_t, tests, .setup = spn_test_ct
   spn_build_unit_t program = {
     .profile = { .target.os = SPN_OS_LINUX },
   };
-  if (it->config) {
-    sp_intern_str_t name = spn_intern_cstr(it->config);
-    si_om_insert(mem, program.profile.config, name.id, ((spn_pkg_config_t) { .name = name }));
+  if (it->dep) {
+    sp_intern_str_t name = spn_intern_cstr(it->dep);
+    si_om_insert(mem, program.profile.deps, name.id, ((spn_profile_dep_t) { .name = name }));
   }
   spn_session_t session = {
     .ctx = &spn,

@@ -23,12 +23,12 @@ typedef struct {
 
 typedef struct {
   clause_t options [OVERLAY_MAX_CLAUSES];
-  entry_t config [OVERLAY_MAX_ENTRIES];
+  entry_t deps [OVERLAY_MAX_ENTRIES];
 } profile_t;
 
 typedef struct {
   clause_t options [OVERLAY_MAX_CLAUSES];
-  entry_t config [OVERLAY_MAX_ENTRIES];
+  entry_t deps [OVERLAY_MAX_ENTRIES];
 } expect_t;
 
 typedef struct {
@@ -58,44 +58,44 @@ static const test_t tests [] = {
   },
   {
     .name = "config_base_entry_survives",
-    .base = { .config = { { "A", SPN_LIB_KIND_STATIC } } },
-    .expect = { .config = { { "A", SPN_LIB_KIND_STATIC } } },
+    .base = { .deps = { { "A", SPN_LIB_KIND_STATIC } } },
+    .expect = { .deps = { { "A", SPN_LIB_KIND_STATIC } } },
   },
   {
     .name = "config_over_adds_package",
-    .base = { .config = { { "A", SPN_LIB_KIND_STATIC } } },
-    .over = { .config = { { "B", SPN_LIB_KIND_SHARED } } },
-    .expect = { .config = { { "A", SPN_LIB_KIND_STATIC }, { "B", SPN_LIB_KIND_SHARED } } },
+    .base = { .deps = { { "A", SPN_LIB_KIND_STATIC } } },
+    .over = { .deps = { { "B", SPN_LIB_KIND_SHARED } } },
+    .expect = { .deps = { { "A", SPN_LIB_KIND_STATIC }, { "B", SPN_LIB_KIND_SHARED } } },
   },
   {
     .name = "config_over_kind_wins",
-    .base = { .config = { { "A", SPN_LIB_KIND_STATIC } } },
-    .over = { .config = { { "A", SPN_LIB_KIND_SHARED } } },
-    .expect = { .config = { { "A", SPN_LIB_KIND_SHARED } } },
+    .base = { .deps = { { "A", SPN_LIB_KIND_STATIC } } },
+    .over = { .deps = { { "A", SPN_LIB_KIND_SHARED } } },
+    .expect = { .deps = { { "A", SPN_LIB_KIND_SHARED } } },
   },
   {
     .name = "config_unset_kind_inherits",
-    .base = { .config = { { "A", SPN_LIB_KIND_SHARED } } },
-    .over = { .config = { { "A", .defaults = sp_opt_some(false) } } },
-    .expect = { .config = { { "A", SPN_LIB_KIND_SHARED, .defaults = sp_opt_some(false) } } },
+    .base = { .deps = { { "A", SPN_LIB_KIND_SHARED } } },
+    .over = { .deps = { { "A", .defaults = sp_opt_some(false) } } },
+    .expect = { .deps = { { "A", SPN_LIB_KIND_SHARED, .defaults = sp_opt_some(false) } } },
   },
   {
     .name = "config_over_defaults_wins",
-    .base = { .config = { { "A", .defaults = sp_opt_some(false) } } },
-    .over = { .config = { { "A", .defaults = sp_opt_some(true) } } },
-    .expect = { .config = { { "A", .defaults = sp_opt_some(true) } } },
+    .base = { .deps = { { "A", .defaults = sp_opt_some(false) } } },
+    .over = { .deps = { { "A", .defaults = sp_opt_some(true) } } },
+    .expect = { .deps = { { "A", .defaults = sp_opt_some(true) } } },
   },
   {
     .name = "config_unset_defaults_inherits",
-    .base = { .config = { { "A", .defaults = sp_opt_some(false) } } },
-    .over = { .config = { { "A", SPN_LIB_KIND_SHARED } } },
-    .expect = { .config = { { "A", SPN_LIB_KIND_SHARED, .defaults = sp_opt_some(false) } } },
+    .base = { .deps = { { "A", .defaults = sp_opt_some(false) } } },
+    .over = { .deps = { { "A", SPN_LIB_KIND_SHARED } } },
+    .expect = { .deps = { { "A", SPN_LIB_KIND_SHARED, .defaults = sp_opt_some(false) } } },
   },
   {
     .name = "config_options_overlay_by_key",
-    .base = { .config = { { "A", .options = { { "B", "X" } } } } },
-    .over = { .config = { { "A", .options = { { "C", "Y" } } } } },
-    .expect = { .config = { { "A", .options = { { "B", "X" }, { "C", "Y" } } } } },
+    .base = { .deps = { { "A", .options = { { "B", "X" } } } } },
+    .over = { .deps = { { "A", .options = { { "C", "Y" } } } } },
+    .expect = { .deps = { { "A", .options = { { "B", "X" }, { "C", "Y" } } } } },
   },
 };
 
@@ -121,22 +121,22 @@ static spn_profile_decl_t make_decl(sp_mem_t mem, const c8* name, const profile_
     .options = make_options(mem, profile->options),
   };
   sp_for(it, OVERLAY_MAX_ENTRIES) {
-    const entry_t* entry = &profile->config[it];
+    const entry_t* entry = &profile->deps[it];
     if (!entry->pkg) {
       break;
     }
     sp_intern_str_t pkg = spn_intern_cstr(entry->pkg);
-    spn_pkg_config_t config = {
+    spn_profile_dep_t dep = {
       .name = pkg,
       .options = make_options(mem, entry->options),
     };
     if (entry->kind) {
-      sp_opt_set(config.kind, entry->kind);
+      sp_opt_set(dep.kind, entry->kind);
     }
     if (!sp_opt_is_null(entry->defaults)) {
-      sp_opt_set(config.defaults, sp_opt_get(entry->defaults));
+      sp_opt_set(dep.defaults, sp_opt_get(entry->defaults));
     }
-    si_om_insert(mem, decl.config, pkg.id, config);
+    si_om_insert(mem, decl.deps, pkg.id, dep);
   }
   return decl;
 }
@@ -169,11 +169,11 @@ sp_test_each(profile_overlay, resolve, test_t, tests, .setup = spn_test_ctx_setu
   sp_try(expect_options(t, merged.options, it->expect.options, options));
 
   u32 count = 0;
-  sp_carr_detect_len(it->expect.config, count, it->expect.config[count].pkg);
-  sp_must_eq(t, count, (u32)si_om_size(merged.config));
+  sp_carr_detect_len(it->expect.deps, count, it->expect.deps[count].pkg);
+  sp_must_eq(t, count, (u32)si_om_size(merged.deps));
   sp_for(at, count) {
-    const entry_t* expected = &it->expect.config[at];
-    const spn_pkg_config_t* entry = si_om_at(merged.config, at);
+    const entry_t* expected = &it->expect.deps[at];
+    const spn_profile_dep_t* entry = si_om_at(merged.deps, at);
     sp_expect_str_eq_c(t, entry->name.str, expected->pkg);
     sp_expect_eq(t, (u32)expected->kind, sp_opt_is_null(entry->kind) ? (u32)SPN_LIB_KIND_NONE : (u32)sp_opt_get(entry->kind));
     sp_expect_eq(t, (u32)expected->defaults.some, (u32)entry->defaults.some);

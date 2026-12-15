@@ -206,8 +206,8 @@ static spn_err_union_t load_file_pkg(spn_resolver_t* resolver, spn_resolve_run_t
     return spn_err_about(err, request->name.str);
   }
 
-  // Option requests, config keys, and edge lookups all route by the name the
-  // edge requested; a manifest declaring some other name would strand them
+  // Option requests, profile dep keys, and edge lookups all route by the name
+  // the edge requested; a manifest declaring some other name would strand them
   if (manifest->name.id != request->name.id) {
     return (spn_err_union_t) {
       .kind = SPN_ERR_PKG_MISMATCH,
@@ -236,9 +236,9 @@ static bool node_is_shared(spn_resolver_t* resolver, spn_resolved_pkg_t* node) {
     .linkage = resolver->profile.linking.linkage,
     .loader = spn_ld_loader(resolver->profile.target, resolver->profile.linking),
   };
-  spn_pkg_config_t* config = si_om_get(resolver->profile.config, node->name.id);
-  if (config && !sp_opt_is_null(config->kind)) {
-    sp_opt_set(query.config, config->kind.value);
+  spn_profile_dep_t* entry = si_om_get(resolver->profile.deps, node->name.id);
+  if (entry && !sp_opt_is_null(entry->kind)) {
+    sp_opt_set(query.kind, entry->kind.value);
   }
 
   switch (node->source) {
@@ -642,7 +642,7 @@ static spn_err_union_t solve_node(spn_resolver_t* resolver, spn_resolve_run_t* r
   }
   spn_option_subject_t subject = { .name = node->name, .is_root = node->source == SPN_PKG_SOURCE_ROOT, .options = node->options.decls };
   spn_merged_options_t merged = sp_zero;
-  si_options_merge(resolver->mem, subject, seeds ? *seeds : SP_NULLPTR, spn_profile_facts(&resolver->profile), &resolver->profile.options, resolver->profile.config, &merged);
+  si_options_merge(resolver->mem, subject, seeds ? *seeds : SP_NULLPTR, spn_profile_facts(&resolver->profile), &resolver->profile.options, resolver->profile.deps, &merged);
   spn_when_env_t env = sp_zero;
   spn_profile_env(resolver->mem, &resolver->profile, &env);
   spn_options_env_set(&env, &merged.options);

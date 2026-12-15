@@ -1,0 +1,14 @@
+[package]
+name = "A"
+version = "0.1.0"
+
+[deps.package]
+B = { path = "packages/B" }
+
+[config.C]
+define = ["C=1"]
+
+[[bin]]
+name = "A"
+source = ["main.c"]
+use = ["C"]

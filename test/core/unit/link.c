@@ -447,7 +447,7 @@ static const test_t tests [] = {
     .name = "config_pin_links_shared",
     .graph.pkgs = {
       { .name = "P", .deps = { { "B" } }, .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "main.c" } } } },
-      { .name = "B", .config = SPN_LIB_KIND_SHARED, .targets = { { "B", both_kinds, .source = { "a.c" } } } },
+      { .name = "B", .kind = SPN_LIB_KIND_SHARED, .targets = { { "B", both_kinds, .source = { "a.c" } } } },
     },
     .root = { "A", SPN_TARGET_KIND_EXE },
     .expect = {
@@ -462,7 +462,7 @@ static const test_t tests [] = {
       .libc = SPN_RUNTIME_STATIC,
       .pkgs = {
         { .name = "P", .deps = { { "B" } }, .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "main.c" } } } },
-        { .name = "B", .config = SPN_LIB_KIND_SHARED, .targets = { { "B", both_kinds, .source = { "a.c" } } } },
+        { .name = "B", .kind = SPN_LIB_KIND_SHARED, .targets = { { "B", both_kinds, .source = { "a.c" } } } },
       },
     },
     .root = { "A", SPN_TARGET_KIND_EXE },

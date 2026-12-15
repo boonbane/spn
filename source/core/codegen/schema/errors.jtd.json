@@ -52,6 +52,7 @@
     "codegen_path": { "properties": {} },
     "codegen_unrooted": { "properties": {} },
     "codegen_absolute": { "properties": {} },
+    "codegen_use_unknown": { "properties": {} },
     "http_init_failed": { "properties": {} },
     "cert_untrusted": { "ref": "cert" },
     "wasm_init_failed": { "ref": "wasm" },

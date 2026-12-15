@@ -1,0 +1,15 @@
+[package]
+name = "A"
+version = "1.0.0"
+use = ["B"]
+
+[config.B]
+source = ["B.c"]
+define = ["B"]
+
+[[lib]]
+name = "C"
+shared = ["libC.so"]
+
+[[bin]]
+name = "D"

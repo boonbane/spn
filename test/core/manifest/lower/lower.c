@@ -150,7 +150,7 @@ typedef struct {
   spn_linkage_t kind;
   const c8* options;
   bool defaults_declined;
-} config_t;
+} profile_dep_t;
 
 typedef struct {
   const c8* name;
@@ -169,7 +169,7 @@ typedef struct {
   spn_os_t os;
   spn_arch_t arch;
   const c8* options;
-  config_t config [2];
+  profile_dep_t deps [2];
   struct {
     const c8* toolset;
     const c8* sdk;
@@ -1550,7 +1550,7 @@ static const test_t tests [] = {
     .name = "profile_deps",
     .manifest = "profile_deps",
     .profiles = {
-      { .name = "default", .config = { { .key = "foo", .kind = SPN_LIB_KIND_STATIC } } },
+      { .name = "default", .deps = { { .key = "foo", .kind = SPN_LIB_KIND_STATIC } } },
     },
   },
   {
@@ -1662,7 +1662,7 @@ static const test_t tests [] = {
       {
         .name = "full",
         .options = "audio = true",
-        .config = { { .key = "codec", .options = "audio = true", .defaults_declined = true } },
+        .deps = { { .key = "codec", .options = "audio = true", .defaults_declined = true } },
       },
     },
   },
@@ -2080,6 +2080,194 @@ static const test_t tests [] = {
       { SPN_ERR_CODEGEN_INVALID, "options.tls.default[0].whne" }
     },
   },
+  {
+    .name = "config_all_fields",
+    .manifest = "config_all_fields",
+    .exes = {
+      {
+        .name = "N",
+        .source = { { "C.c" } },
+        .include = { { "D" } },
+        .define = { { "E" } },
+        .flags = { { "-F" } },
+        .link_flags = { { "-G" } },
+        .linker_script = { { "H.ld" } },
+        .system_deps = { { "I" } },
+        .host_deps = { { "K" } },
+        .deps = { { "L" } },
+        .frameworks = { { "J" } },
+        .embed = { { "M", .dest = "M" } },
+      },
+    },
+  },
+  {
+    .name = "config_use_per_target",
+    .manifest = "config_use_per_target",
+    .libs = {
+      { .name = "E", .linkages = { .static_lib = true }, .source = { { "E.c" } }, .define = { { "B" } } },
+    },
+    .exes = {
+      { .name = "F", .define = { { "B" }, { "C" } } },
+    },
+    .tools = {
+      { .name = "G", .define = { { "C" } } },
+    },
+    .tests = {
+      { .name = "H", .define = { { "C" } } },
+    },
+    .examples = {
+      { .name = "I" },
+    },
+  },
+  {
+    .name = "config_use_order",
+    .manifest = "config_use_order",
+    .exes = {
+      { .name = "E", .define = { { "B" }, { "D" }, { "C" }, { "E" } } },
+    },
+  },
+  {
+    .name = "config_package_use",
+    .manifest = "config_package_use",
+    .build_source = { { "C.c" } },
+    .libs = {
+      { .name = "D", .linkages = { .static_lib = true }, .source = { { "D.c" } }, .define = { { "B" } } },
+    },
+    .exes = {
+      { .name = "E", .define = { { "B" } } },
+    },
+    .tools = {
+      { .name = "F", .define = { { "B" } } },
+    },
+    .tests = {
+      { .name = "G", .define = { { "B" } } },
+    },
+    .examples = {
+      { .name = "H", .define = { { "B" } } },
+    },
+  },
+  {
+    .name = "config_when_gated",
+    .manifest = "config_when_gated",
+    .exes = {
+      {
+        .name = "O",
+        .source = { { "C.c", "mode = \"debug\"" } },
+        .include = { { "D", "mode = \"debug\"" } },
+        .define = { { "E", "mode = \"debug\"" }, { "F", "mode = \"debug\", os = \"linux\"" } },
+        .flags = { { "-G", "mode = \"debug\"" } },
+        .link_flags = { { "-H", "mode = \"debug\"" } },
+        .linker_script = { { "I.ld", "mode = \"debug\"" } },
+        .system_deps = { { "J", "mode = \"debug\"" } },
+        .host_deps = { { "L", "mode = \"debug\"" } },
+        .deps = { { "M", "mode = \"debug\"" } },
+        .frameworks = { { "K", "mode = \"debug\"" } },
+        .embed = { { "N", .dest = "N", .when = "mode = \"debug\"" } },
+      },
+    },
+  },
+  {
+    .name = "config_source_satisfies_lib",
+    .manifest = "config_source_satisfies_lib",
+    .libs = {
+      { .name = "C", .linkages = { .static_lib = true }, .source = { { "B.c" } } },
+    },
+  },
+  {
+    .name = "config_link_inputs_on_static_lib",
+    .manifest = "config_link_inputs_on_static_lib",
+    .libs = {
+      {
+        .name = "C",
+        .linkages = { .static_lib = true },
+        .source = { { "C.c" } },
+        .link_flags = { { "-B" } },
+        .linker_script = { { "B.ld" } },
+      },
+    },
+  },
+  {
+    .name = "config_skips_prebuilt_lib",
+    .manifest = "config_skips_prebuilt_lib",
+    .libs = {
+      { .name = "C", .linkages = { .shared = true }, .prebuilt = { { "libC.so" } } },
+    },
+    .exes = {
+      { .name = "D", .source = { { "B.c" } }, .define = { { "B" } } },
+    },
+  },
+  {
+    .name = "validate_use_unknown",
+    .manifest = "validate_use_unknown",
+    .issues = {
+      { SPN_ERR_CODEGEN_USE_UNKNOWN, "bin[0].use[0]" },
+    },
+  },
+  {
+    .name = "validate_package_use_unknown",
+    .manifest = "validate_package_use_unknown",
+    .issues = {
+      { SPN_ERR_CODEGEN_USE_UNKNOWN, "package.use[0]" },
+    },
+  },
+  {
+    .name = "validate_use_duplicate",
+    .manifest = "validate_use_duplicate",
+    .issues = {
+      { SPN_ERR_CODEGEN_DUPLICATE_KEY, "bin[0].use[1]" },
+    },
+  },
+  {
+    .name = "validate_use_repeats_package_use",
+    .manifest = "validate_use_repeats_package_use",
+    .issues = {
+      { SPN_ERR_CODEGEN_DUPLICATE_KEY, "bin[0].use[0]" },
+    },
+  },
+  {
+    .name = "validate_use_on_prebuilt_lib",
+    .manifest = "validate_use_on_prebuilt_lib",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "lib[0].use" },
+    },
+  },
+  {
+    .name = "validate_config_target_only_keys",
+    .manifest = "validate_config_target_only_keys",
+    .issues = {
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "config.B" },
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "config.B" },
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "config.B" },
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "config.B" },
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "config.B" },
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "config.B" },
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "config.B" },
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "config.B" },
+      { SPN_ERR_CODEGEN_UNKNOWN_KEY, "config.B" },
+    },
+  },
+  {
+    .name = "validate_config_when",
+    .manifest = "validate_config_when",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "config[0].when.os" },
+      { SPN_ERR_CODEGEN_INVALID, "config[1].when.os" },
+    },
+  },
+  {
+    .name = "validate_config_entry_when",
+    .manifest = "validate_config_entry_when",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "config[0].define[0].when.os" },
+    },
+  },
+  {
+    .name = "validate_config_dep_not_lib",
+    .manifest = "validate_config_dep_not_lib",
+    .issues = {
+      { SPN_ERR_CODEGEN_INVALID, "config[0].deps[0]" },
+    },
+  },
 };
 
 //////////////
@@ -2471,18 +2659,18 @@ sp_test_each(lower, cases, test_t, tests, .setup = spn_test_ctx_setup) {
     sp_expect_str_eq_c(t, p->msvc.sdk, expected.msvc.sdk);
     if (expected.options) sp_expect_str_eq_c(t, spn_when_to_str(mem, &p->options), expected.options);
 
-    sp_carr_for(expected.config, ct) {
-      config_t entry = expected.config[ct];
+    sp_carr_for(expected.deps, ct) {
+      profile_dep_t entry = expected.deps[ct];
       if (!entry.key) break;
 
-      spn_pkg_config_t* config = si_om_get(p->config, sp_intern(interner, sp_cstr_as_str(entry.key)).id);
-      sp_must(t, config);
+      spn_profile_dep_t* dep = si_om_get(p->deps, sp_intern(interner, sp_cstr_as_str(entry.key)).id);
+      sp_must(t, dep);
       if (entry.kind) {
-        sp_must(t, !sp_opt_is_null(config->kind));
-        sp_expect_eq(t, (u32)entry.kind, (u32)sp_opt_get(config->kind));
+        sp_must(t, !sp_opt_is_null(dep->kind));
+        sp_expect_eq(t, (u32)entry.kind, (u32)sp_opt_get(dep->kind));
       }
-      if (entry.options) sp_expect_str_eq_c(t, spn_when_to_str(mem, &config->options), entry.options);
-      sp_expect_eq(t, entry.defaults_declined, !sp_opt_is_null(config->defaults) && !sp_opt_get(config->defaults));
+      if (entry.options) sp_expect_str_eq_c(t, spn_when_to_str(mem, &dep->options), entry.options);
+      sp_expect_eq(t, entry.defaults_declined, !sp_opt_is_null(dep->defaults) && !sp_opt_get(dep->defaults));
     }
   }
 

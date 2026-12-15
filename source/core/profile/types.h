@@ -14,9 +14,9 @@ typedef struct {
   sp_opt(spn_linkage_t) kind;
   spn_when_t options;
   sp_opt(bool) defaults;
-} spn_pkg_config_t;
+} spn_profile_dep_t;
 
-typedef si_om(sp_intern_id_t, spn_pkg_config_t) spn_pkg_config_map_t;
+typedef si_om(sp_intern_id_t, spn_profile_dep_t) spn_profile_dep_map_t;
 
 struct spn_profile_info {
   spn_profile_id_t id;
@@ -39,7 +39,7 @@ struct spn_profile_info {
   bool static_deps;
   bool static_deps_set;
   spn_when_t options;
-  spn_pkg_config_map_t config;
+  spn_profile_dep_map_t deps;
   bool targeted;
   spn_sdk_t sdk;
   sp_str_t spelling;
@@ -69,7 +69,7 @@ typedef struct {
   bool static_deps;
   bool static_deps_set;
   spn_when_t options;
-  spn_pkg_config_map_t config;
+  spn_profile_dep_map_t deps;
   spn_msvc_request_t msvc;
 } spn_profile_decl_t;
 

@@ -187,8 +187,8 @@ sp_hash_t spn_unit_fingerprint(spn_units_t* u, spn_build_unit_t* build, const sp
   fingerprint.strip = build->profile.strip;
   fingerprint.sanitizers = build->profile.sanitizers;
   fingerprint.linking = build->profile.linking;
-  if (resolved->config && !sp_opt_is_null(resolved->config->kind)) {
-    fingerprint.linking.linkage = resolved->config->kind.value;
+  if (resolved->profile_dep && !sp_opt_is_null(resolved->profile_dep->kind)) {
+    fingerprint.linking.linkage = resolved->profile_dep->kind.value;
   }
   fingerprint.standard = build->profile.standard;
   fingerprint.target = build->profile.target;

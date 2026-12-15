@@ -61,10 +61,10 @@ void si_options_merge(
   spn_option_requests_t requests,
   spn_when_facts_t facts,
   const spn_when_t* profile_options,
-  spn_pkg_config_map_t config,
+  spn_profile_dep_map_t deps,
   spn_merged_options_t* merged
 ) {
-  spn_pkg_config_t* entry = si_om_get(config, subject.name.id);
+  spn_profile_dep_t* entry = si_om_get(deps, subject.name.id);
   const spn_when_t* set = subject.is_root ? profile_options : entry ? &entry->options : SP_NULLPTR;
   spn_option_setter_t setter = { .kind = subject.is_root ? SPN_OPTION_SETTER_PROFILE : SPN_OPTION_SETTER_ROOT_MANIFEST };
   bool defaults_declined = entry && !sp_opt_is_null(entry->defaults) && !sp_opt_get(entry->defaults);

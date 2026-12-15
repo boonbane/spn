@@ -1,0 +1,11 @@
+[package]
+name = "A"
+version = "1.0.0"
+use = ["B"]
+
+[config.B]
+define = ["B"]
+
+[[bin]]
+name = "C"
+use = ["B"]

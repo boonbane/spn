@@ -1,0 +1,15 @@
+[package]
+name = "A"
+version = "0.1.0"
+use = ["B"]
+
+[config.B]
+source = ["B.c"]
+
+[[lib]]
+name = "D"
+shared = [{ path = "C/libD.so", stub = "C/libD.lib" }]
+
+[[bin]]
+name = "A"
+source = ["main.c"]

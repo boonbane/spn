@@ -1,0 +1,14 @@
+[package]
+name = "A"
+version = "1.0.0"
+
+[config.B]
+define = [{ value = "B", when = { os = "banana" } }]
+
+[[bin]]
+name = "C"
+use = ["B"]
+
+[[bin]]
+name = "D"
+use = ["B"]

@@ -1,0 +1,9 @@
+[package]
+name = "A"
+version = "1.0.0"
+
+[config.B]
+deps = ["C"]
+
+[[bin]]
+name = "C"

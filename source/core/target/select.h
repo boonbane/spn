@@ -7,7 +7,7 @@
 #include "target/types.h"
 
 typedef struct {
-  sp_opt_spn_linkage_t config;
+  sp_opt_spn_linkage_t kind;
   spn_linkage_t linkage;
   bool loader;
 } spn_kind_query_t;
