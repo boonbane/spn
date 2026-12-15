@@ -120,6 +120,7 @@ spn_cc_compile_plan_t spn_msvc_render_compile(sp_mem_t mem, const spn_cc_t* tool
   spn_cc_compile_plan_t plan = {
     .driver = toolchain->driver,
     .depfile = lang == SPN_LANG_ASM ? SPN_CC_DEPFILE_NONE : SPN_CC_DEPFILE_REQUIRED,
+    .prefix_map = lang != SPN_LANG_ASM,
   };
   spn_invocation_t* invocation = &plan.base;
   if (lang == SPN_LANG_ASM) {
@@ -186,7 +187,7 @@ void spn_msvc_render_compile_locations(sp_mem_t mem, const spn_cc_compile_plan_t
     spn_cc_push_c(mem, invocation, "/sourceDependencies");
     spn_cc_push_path(mem, invocation, files->depfile);
   }
-  if (!spn_path_empty(files->cwd)) {
+  if (plan->prefix_map && !spn_path_empty(files->cwd)) {
     spn_cc_push(mem, invocation, (spn_arg_t) {
       .prefix = sp_str_lit("/pathmap:"),
       .path = files->cwd,

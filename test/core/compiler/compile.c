@@ -277,6 +277,21 @@ static const test_t tests [] = {
     },
   },
   {
+    .name = "msvc_asm_gets_no_pathmap",
+    .driver = SPN_CC_DRIVER_MSVC,
+    .compiler = "vc/bin/cl.exe",
+    .lang = SPN_LANG_ASM,
+    .profile = {
+      .target = { SPN_ARCH_X64, SPN_OS_WINDOWS, SPN_ABI_MSVC },
+    },
+    .cwd = "/W",
+    .expect = {
+      .command = "vc/bin/ml64.exe",
+      .args = { "/nologo", "/c", "/Fomain.o", "main.c" },
+      .echo = " Assembling: ",
+    },
+  },
+  {
     .name = "msvc_asm_arm64_uses_sdk_bin",
     .driver = SPN_CC_DRIVER_MSVC,
     .compiler = "vc/bin/cl.exe",
