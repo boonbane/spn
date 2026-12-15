@@ -432,6 +432,16 @@ static void add_nodes(spn_pkg_unit_t* unit, const graph_pkg_t* spec) {
       break;
     }
     spn_user_node_t made = { .unit = unit, .tag = sp_cstr_as_str(node->tag) };
+    sp_carr_for(node->links, lt) {
+      if (!node->links[lt]) {
+        break;
+      }
+      si_da_for(unit->user_nodes, it) {
+        if (sp_str_equal_cstr(unit->user_nodes[it].tag, node->links[lt])) {
+          si_da_push(unit->units->mem, made.deps, ((spn_node_ref_t) { .pkg = unit, .index = (u32)it }));
+        }
+      }
+    }
     si_da_push(unit->units->mem, unit->user_nodes, made);
   }
 }

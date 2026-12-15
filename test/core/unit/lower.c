@@ -145,6 +145,24 @@ static const test_t tests [] = {
     },
   },
   {
+    .name = "node_link_orders_the_linking_node",
+    .graph.pkgs = {
+      {
+        .name = "P",
+        .targets = { { "A", .kind = SPN_TARGET_KIND_EXE, .source = { "main.c" } } },
+        .nodes = { { "N" }, { "M", .links = { "N" } } },
+      },
+    },
+    .roots = { { "A", SPN_TARGET_KIND_EXE } },
+    .actions = {
+      { NODE_USER, .produces = { "build/debug/.spn/P/N" } },
+      { NODE_USER, .orders = { "build/debug/.spn/P/N" }, .produces = { "build/debug/.spn/P/M" } },
+      { NODE_COMPILE, .consumes = { "main.c" }, .orders = { "build/debug/.spn/P/N", "build/debug/.spn/P/M" }, .produces = { "main.c.o", "log.txt" } },
+      { NODE_LINK, .consumes = { "main.c.o" }, .produces = { "A", "log.txt" } },
+      { NODE_PUBLISH_FILE, .consumes = { "A" }, .produces = { "build/debug/store/P/bin/A" } },
+    },
+  },
+  {
     .name = "node_tree_orders_its_package_embed",
     .graph.pkgs = {
       {

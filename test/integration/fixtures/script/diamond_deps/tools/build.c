@@ -32,7 +32,7 @@ s32 gen_a(spn_t* spn) {
 
 SPN_EXPORT
 s32 gen_l(spn_t* spn) {
-  s32 a = read_value("/work/A.h");
+  s32 a = read_value("/link/A/A.h");
   if (a < 0) {
     return 1;
   }
@@ -41,7 +41,7 @@ s32 gen_l(spn_t* spn) {
 
 SPN_EXPORT
 s32 gen_r(spn_t* spn) {
-  s32 a = read_value("/work/A.h");
+  s32 a = read_value("/link/A/A.h");
   if (a < 0) {
     return 1;
   }
@@ -50,8 +50,8 @@ s32 gen_r(spn_t* spn) {
 
 SPN_EXPORT
 s32 gen_f(spn_t* spn) {
-  s32 l = read_value("/work/L.h");
-  s32 r = read_value("/work/R.h");
+  s32 l = read_value("/link/L/L.h");
+  s32 r = read_value("/link/R/R.h");
   if (l < 0 || r < 0) {
     return 1;
   }

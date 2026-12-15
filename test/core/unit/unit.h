@@ -60,6 +60,7 @@ typedef struct {
 
 typedef struct {
   const c8* tag;
+  const c8* links [UNIT_TEST_MAX_NODES];
 } graph_node_t;
 
 typedef struct {

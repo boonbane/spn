@@ -90,11 +90,11 @@ static spn_err_t instantiate(spn_pkg_unit_t* unit, spn_path_t module, const spn_
     });
   }
 
-  const c8* preopens [SPN_WASM_MOUNT_ID_COUNT] = sp_zero;
-  wasi_dir_perms_t perms [SPN_WASM_MOUNT_ID_COUNT] = sp_zero;
+  si_da(const c8*) preopens = sp_zero;
+  si_da(wasi_dir_perms_t) perms = sp_zero;
   sp_for(it, count) {
-    preopens[it] = sp_fmt_mem_cstr(mem, "{}::{}", sp_fmt_cstr(mounts[it].guest), sp_fmt_str(spn_path_str(roots, mem, mounts[it].host)));
-    perms[it] = mounts[it].writable ? WASI_DIR_PERMS_READ_WRITE : WASI_DIR_PERMS_READ_ONLY;
+    si_da_push(mem, preopens, sp_fmt_mem_cstr(mem, "{}::{}", sp_fmt_cstr(mounts[it].guest), sp_fmt_str(spn_path_str(roots, mem, mounts[it].host))));
+    si_da_push(mem, perms, mounts[it].writable ? WASI_DIR_PERMS_READ_WRITE : WASI_DIR_PERMS_READ_ONLY);
   }
   wasm_runtime_set_wasi_args(
     script->module,
@@ -135,13 +135,30 @@ static spn_err_t instantiate(spn_pkg_unit_t* unit, spn_path_t module, const spn_
   return SPN_OK;
 }
 
-spn_err_t si_wasm_script_open(spn_pkg_unit_t* unit, spn_path_t module, spn_path_t work, spn_dag_obs_set_t* obs, spn_wasm_script_t* script) {
-  spn_wasi_mount_t mounts [SPN_WASM_MOUNT_ID_COUNT] = {
+spn_err_t si_wasm_script_open(spn_user_node_t* node, spn_path_t module, spn_path_t work, spn_dag_obs_set_t* obs, spn_wasm_script_t* script) {
+  spn_pkg_unit_t* unit = node->unit;
+  spn_wasi_mount_t fixed [SPN_WASM_MOUNT_ID_COUNT] = {
     [SPN_WASM_MOUNT_ID_WORK]     = { .guest = "/work",     .host = work, .writable = true },
     [SPN_WASM_MOUNT_ID_SOURCE]   = { .guest = "/source",   .host = unit->paths.roots.source },
     [SPN_WASM_MOUNT_ID_MANIFEST] = { .guest = "/manifest", .host = unit->paths.roots.recipe },
   };
-  return instantiate(unit, module, mounts, sp_carr_len(mounts), obs, script);
+
+  sp_mem_arena_marker_t s = sp_mem_begin_scratch();
+  si_da(spn_wasi_mount_t) mounts = sp_zero;
+  sp_carr_for(fixed, it) {
+    si_da_push(s.mem, mounts, fixed[it]);
+  }
+  si_da_for_value(node->deps, dep) {
+    spn_user_node_t* linked = spn_node_deref(dep);
+    spn_path_base_t base = { .kind = SPN_PATH_BASE_NODE, .node = linked->tag };
+    si_da_push(s.mem, mounts, ((spn_wasi_mount_t) {
+      .guest = sp_fmt_mem_cstr(s.mem, "/link/{}", sp_fmt_str(linked->tag)),
+      .host = si_tree_path(s.mem, &unit->units->ctx->roots, linked->unit->paths.roots, base, sp_str_lit("")),
+    }));
+  }
+  spn_err_t err = instantiate(unit, module, mounts, (u32)si_da_size(mounts), obs, script);
+  sp_mem_end_scratch(s);
+  return err;
 }
 
 void spn_wasm_script_close(spn_wasm_script_t* script) {

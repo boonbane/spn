@@ -689,6 +689,7 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
     spn_try(spn_dag_action_add_output(g, action, ctx->share));
   }
 
+  si_da(spn_dag_action_id_t) nodes = sp_zero;
   si_da_for_value(plan->nodes, node) {
     spn_pkg_unit_t* pkg = node->unit;
     spn_dag_artifact_id_t script = sp_zero;
@@ -706,6 +707,9 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
     hash_pin(&digest, &pkg->pin);
     spn_dag_hash_str(&digest, node->tag);
     spn_dag_hash_str(&digest, node->fn);
+    si_da_for_value(node->deps, dep) {
+      spn_dag_hash_str(&digest, spn_node_deref(dep)->tag);
+    }
 
     spn_path_base_t base = { .kind = SPN_PATH_BASE_NODE, .node = node->tag };
     si_user_node_t* ctx = sp_alloc_type(b->mem, si_user_node_t);
@@ -729,6 +733,15 @@ spn_err_t si_dag_build_lower(spn_dag_build_t* b, const spn_build_plan_t* plan) {
     si_dag_pkg_ids_t* pkg_ids = si_om_get(b->ids.packages, pkg);
     sp_assert(pkg_ids);
     si_da_push(b->mem, pkg_ids->nodes, ctx->tree);
+    si_da_push(b->mem, nodes, action);
+  }
+
+  si_da_for(plan->nodes, it) {
+    si_da_for_value(plan->nodes[it]->deps, dep) {
+      si_dag_pkg_ids_t* linked = si_om_get(b->ids.packages, dep.pkg);
+      sp_assert(linked);
+      spn_dag_action_add_order(g, nodes[it], linked->nodes[dep.index]);
+    }
   }
 
   si_da_for_value(plan->targets, target) {

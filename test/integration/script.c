@@ -62,6 +62,15 @@ static const command_test_t apis [] = {
     },
   },
   {
+    .name = "node_link_mount",
+    .project = "test/integration/fixtures/script/node_link_mount",
+    .args = { "build" },
+    .expect.files = {
+      { work_file("M/L/X"), .content = "A" },
+      { work_file("M/U/X"), .content = "U" },
+    },
+  },
+  {
     .name = "program_name_context",
     .project = "test/integration/fixtures/script/module_name_collision",
     .args = { "build" },
@@ -132,7 +141,7 @@ static const rebuild_test_t reruns [] = {
   {
     .name = "chained_nodes",
     .project = "test/integration/fixtures/script/chained_nodes",
-    .copy = { "a.txt", "a.change.txt" },
+    .copy = { "a.txt", "a.change.txt", "z.txt", "z.change.txt" },
     .first = {
       .args = { "build" },
       .expect.files = { { work_file("C/B/B.txt"), .content = "2" } },
@@ -144,6 +153,19 @@ static const rebuild_test_t reruns [] = {
           .args = { "build" },
           .expect = {
             .events = { { .event = SPN_EVENT_SCRIPT_USER_FN, .key = "tag", .value = "B" } },
+            .files = { { work_file("C/B/B.txt"), .content = "6" } },
+          },
+        },
+      },
+      {
+        .change.moves = { { .from = "z.change.txt", .to = "z.txt" } },
+        .command = {
+          .args = { "build" },
+          .expect = {
+            .events = {
+              { .event = SPN_EVENT_SCRIPT_USER_FN, .key = "tag", .value = "A" },
+              { .event = SPN_EVENT_SCRIPT_USER_FN, .key = "tag", .value = "B", .absent = true },
+            },
             .files = { { work_file("C/B/B.txt"), .content = "6" } },
           },
         },

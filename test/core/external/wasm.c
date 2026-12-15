@@ -92,7 +92,8 @@ sp_test_each(wasm_script, lifecycle, test_t, tests, .setup = spn_test_ctx_setup)
   spn_dag_obs_set_t obs = { .table = &table };
 
   spn_wasm_script_t script = sp_zero;
-  spn_err_t opened = si_wasm_script_open(&unit, module, work, &obs, &script);
+  spn_user_node_t node = { .unit = &unit, .tag = sp_str_lit("N") };
+  spn_err_t opened = si_wasm_script_open(&node, module, work, &obs, &script);
   sp_expect_eq(t, it->expect.open, opened);
   if (opened) {
     return SP_OK;

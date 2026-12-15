@@ -36,6 +36,11 @@ spn_node_t* spn_add_node(spn_config_t* config, const c8* tag) {
 
 spn_err_t spn_node_link(spn_node_t* from, spn_node_t* to) {
   spn_user_node_t* info = spn_node_deref(to->ref);
+  si_da_for_value(info->deps, dep) {
+    if (dep.pkg == from->ref.pkg && dep.index == from->ref.index) {
+      return SPN_OK;
+    }
+  }
   si_da_push(to->ref.pkg->units->mem, info->deps, from->ref);
   return SPN_OK;
 }
