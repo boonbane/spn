@@ -195,6 +195,7 @@ typedef struct {
   spn_err_t code;
   const c8* path;
   const c8* either;
+  const c8* value;
 } issue_t;
 
 typedef struct {
@@ -2252,14 +2253,14 @@ static const test_t tests [] = {
     .name = "validate_use_unknown",
     .manifest = "validate_use_unknown",
     .issues = {
-      { SPN_ERR_CODEGEN_INVALID, "bin[0].use[0]" },
+      { SPN_ERR_CODEGEN_USE_UNKNOWN, "bin[0].use[0]" },
     },
   },
   {
     .name = "validate_package_use_unknown",
     .manifest = "validate_package_use_unknown",
     .issues = {
-      { SPN_ERR_CODEGEN_INVALID, "package.use[0]" },
+      { SPN_ERR_CODEGEN_USE_UNKNOWN, "package.use[0]" },
     },
   },
   {
@@ -2280,14 +2281,21 @@ static const test_t tests [] = {
     .name = "validate_use_cxx_conflict",
     .manifest = "validate_use_cxx_conflict",
     .issues = {
-      { SPN_ERR_CODEGEN_INVALID, "bin[0].use[1]" },
+      { SPN_ERR_CODEGEN_USE_CONFLICT, "bin[0].use[1]", .either = "B", .value = "cxx.standard" },
     },
   },
   {
     .name = "validate_use_subsystem_conflict",
     .manifest = "validate_use_subsystem_conflict",
     .issues = {
-      { SPN_ERR_CODEGEN_INVALID, "bin[0].use[1]" },
+      { SPN_ERR_CODEGEN_USE_CONFLICT, "bin[0].use[1]", .either = "B", .value = "windows.subsystem" },
+    },
+  },
+  {
+    .name = "validate_use_conflicts_with_package_use",
+    .manifest = "validate_use_conflicts_with_package_use",
+    .issues = {
+      { SPN_ERR_CODEGEN_USE_CONFLICT, "bin[0].use[0]", .either = "B", .value = "cxx.standard" },
     },
   },
   {
@@ -2560,6 +2568,7 @@ sp_test_each(lower, cases, test_t, tests, .setup = spn_test_ctx_setup) {
       sp_must_eq(t, 1, (u32)sp_da_size(ctx.issues[i].choices));
       sp_expect_str_eq_c(t, ctx.issues[i].choices[0], it->issues[i].either);
     }
+    if (it->issues[i].value) sp_expect_str_eq_c(t, ctx.issues[i].value, it->issues[i].value);
   }
 
   // Package scalars

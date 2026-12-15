@@ -71,7 +71,7 @@ readme: false
 
 ## target_config
 
-Every field means what it does on a target. Entries of a list go ahead of the target's own, in `use` order. For `cxx` and `windows` the target's own value wins, and the configs a target uses must agree; `macos.min_os` is the highest of them all. A `[[lib]]` ignores `windows`, and also `link_flags` and `linker_script` unless `shared` is in its `kinds`.
+The fields of a target
 
 | Field | Type | Description |
 |---|---|---|

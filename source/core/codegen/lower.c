@@ -121,11 +121,20 @@ static scalars_t target_scalars(const spn_cg_target_t* cg) {
   };
 }
 
-static bool scalars_agree(const scalars_t* a, const scalars_t* b) {
-  return !opt_differs(a->cxx.standard, b->cxx.standard)
-    && !opt_differs(a->cxx.exceptions, b->cxx.exceptions)
-    && !opt_differs(a->cxx.rtti, b->cxx.rtti)
-    && !opt_differs(a->windows.subsystem, b->windows.subsystem);
+static const c8* scalars_conflict(const scalars_t* a, const scalars_t* b) {
+  if (opt_differs(a->cxx.standard, b->cxx.standard)) {
+    return "cxx.standard";
+  }
+  if (opt_differs(a->cxx.exceptions, b->cxx.exceptions)) {
+    return "cxx.exceptions";
+  }
+  if (opt_differs(a->cxx.rtti, b->cxx.rtti)) {
+    return "cxx.rtti";
+  }
+  if (opt_differs(a->windows.subsystem, b->windows.subsystem)) {
+    return "windows.subsystem";
+  }
+  return SP_NULLPTR;
 }
 
 static void merge_scalars(scalars_t* to, const scalars_t* from) {
@@ -572,6 +581,17 @@ static bool uses_config(const use_t* use, const config_t* config) {
   return false;
 }
 
+static void issue_use_conflict(spn_toml_loader_t* ctx, const config_t* config, const config_t* other, const c8* field) {
+  sp_da(sp_str_t) others = sp_da_new(ctx->mem, sp_str_t);
+  sp_da_push(others, other->name);
+  spn_toml_loader_issue_at_with(ctx, (spn_toml_issue_t) {
+    .code = SPN_ERR_CODEGEN_USE_CONFLICT,
+    .detail = config->name,
+    .value = sp_cstr_as_str(field),
+    .choices = others,
+  });
+}
+
 static use_t use_configs(spn_toml_loader_t* ctx, si_da(config_t) configs, const use_t* base, sp_da(sp_str_t) names) {
   use_t use = { .scalars = base->scalars };
   si_da_copy(ctx->mem, use.configs, base->configs);
@@ -580,13 +600,18 @@ static use_t use_configs(spn_toml_loader_t* ctx, si_da(config_t) configs, const 
     const config_t* config = find_config(configs, names[it]);
     spn_toml_loader_push_index(ctx, it);
     if (!config) {
-      spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_INVALID, names[it]);
+      spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_USE_UNKNOWN, names[it]);
     } else if (uses_config(&use, config)) {
       spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_DUPLICATE_KEY, names[it]);
     } else {
       scalars_t scalars = target_scalars(&config->cg);
-      if (!scalars_agree(&use.scalars, &scalars)) {
-        spn_toml_loader_issue_at(ctx, SPN_ERR_CODEGEN_INVALID, names[it]);
+      si_da_for(use.configs, ct) {
+        scalars_t other = target_scalars(&use.configs[ct]->cg);
+        const c8* field = scalars_conflict(&other, &scalars);
+        if (field) {
+          issue_use_conflict(ctx, config, use.configs[ct], field);
+          break;
+        }
       }
       merge_scalars(&use.scalars, &scalars);
       si_da_push(ctx->mem, use.configs, config);

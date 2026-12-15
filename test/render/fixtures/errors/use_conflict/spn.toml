@@ -1,0 +1,15 @@
+[package]
+name = "A"
+version = "0.1.0"
+use = ["B"]
+
+[config.B]
+cxx = { standard = "c++17" }
+
+[config.C]
+cxx = { standard = "c++14" }
+
+[[bin]]
+name = "A"
+source = ["main.c"]
+use = ["C"]
