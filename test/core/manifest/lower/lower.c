@@ -1313,20 +1313,13 @@ static const test_t tests [] = {
     .exes = {
       {
         .name = "B",
-        .source = { { "C.c", .node = "N" } },
+        .source = { { "C.c", .node = "N" }, { "G/*.c", .node = "N", .kind = SPN_SOURCE_GLOB } },
         .include = { { "I", .node = "N" }, { "", .node = "M" } },
         .embed = {
           { "E.txt", .dest = "E.txt", .node = "N" },
           { "D", .dest = "D", .node = "M", .dir = true },
         },
       }
-    }
-  },
-  {
-    .name = "validate_node_glob",
-    .manifest = "validate_node_glob",
-    .issues = {
-      { SPN_ERR_CODEGEN_INVALID, "bin[0].source[1].path" },
     }
   },
   {

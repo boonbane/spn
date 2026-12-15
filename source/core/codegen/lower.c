@@ -1487,9 +1487,6 @@ static void validate_settings_nodes(spn_toml_loader_t* ctx, const cg_settings_t*
     const spn_cg_source_entry_t* source = &cg->source[it];
     spn_toml_loader_push_index(ctx, it);
     validate_node(ctx, !sp_opt_is_null(source->tree), source->node);
-    if (!sp_str_empty(source->node) && !sp_glob_parse_meta(source->path).literal) {
-      spn_toml_loader_issue(ctx, SPN_ERR_CODEGEN_INVALID, "path");
-    }
     spn_toml_loader_pop(ctx);
   }
   spn_toml_loader_pop(ctx);
