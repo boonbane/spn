@@ -190,6 +190,12 @@ typedef enum {
 } spn_node_failure_t;
 
 typedef enum {
+  SPN_EMBED_FAILURE_READ,
+  SPN_EMBED_FAILURE_GLOB,
+  SPN_EMBED_FAILURE_WRITE,
+} spn_embed_failure_t;
+
+typedef enum {
   SPN_FILE_LOCK_REPO,
   SPN_FILE_LOCK_TOOLCHAIN,
 } spn_file_lock_t;

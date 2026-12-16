@@ -658,12 +658,14 @@ sp_test_each(pkg_eval, target_embeds, embed_test_t, embed_tests, .setup = spn_te
       break;
     }
     si_da_push(mem, exe->embed, ((spn_gated_embed_t) {
-      .kind = SPN_EMBED_DIR,
-      .path = sp_cstr_as_str(it->embeds[et].dest),
-      .base = { .tree = SPN_TREE_SOURCE },
+      .source = {
+        .kind = SPN_SOURCE_GLOB,
+        .path = sp_cstr_as_str(it->embeds[et].dest),
+        .base = { .tree = SPN_TREE_SOURCE },
+        .when = make_when(mem, it->embeds[et].when, sp_carr_len(it->embeds[et].when)),
+      },
       .dest = sp_cstr_as_str(it->embeds[et].dest),
       .types = { .data = sp_str_lit("u8"), .size = sp_str_lit("u64") },
-      .when = make_when(mem, it->embeds[et].when, sp_carr_len(it->embeds[et].when)),
     }));
   }
 
@@ -677,8 +679,8 @@ sp_test_each(pkg_eval, target_embeds, embed_test_t, embed_tests, .setup = spn_te
   sp_must_eq(t, expected, (u32)si_da_size(target->embed));
   sp_for(et, expected) {
     sp_expect_str_eq_c(t, target->embed[et].dest, it->expect[et]);
-    sp_expect_str_eq_c(t, target->embed[et].path.sub, it->expect[et]);
-    sp_expect_eq(t, (u32)SPN_EMBED_DIR, (u32)target->embed[et].kind);
+    sp_expect_str_eq_c(t, target->embed[et].source.path.sub, it->expect[et]);
+    sp_expect_eq(t, (u32)SPN_SOURCE_GLOB, (u32)target->embed[et].source.kind);
     sp_expect_str_eq_c(t, target->embed[et].types.data, "u8");
     sp_expect_str_eq_c(t, target->embed[et].types.size, "u64");
   }
@@ -714,9 +716,11 @@ sp_test_each(pkg_eval, bases, base_test_t, base_tests, .setup = spn_test_ctx_set
   spn_path_base_t base = it->node
     ? (spn_path_base_t) { .kind = SPN_PATH_BASE_NODE, .node = sp_cstr_as_str(it->node) }
     : (spn_path_base_t) { .tree = SPN_TREE_SOURCE };
-  si_da_push(mem, exe->source, ((spn_gated_source_t) { .kind = SPN_SOURCE_FILE, .path = path, .base = base }));
+  si_da(sp_str_t) exclude = sp_zero;
+  si_da_push(mem, exclude, path);
+  si_da_push(mem, exe->source, ((spn_gated_source_t) { .kind = SPN_SOURCE_FILE, .path = path, .exclude = exclude, .base = base }));
   si_da_push(mem, exe->include, ((spn_gated_path_t) { .path = path, .base = base }));
-  si_da_push(mem, exe->embed, ((spn_gated_embed_t) { .kind = SPN_EMBED_FILE, .path = path, .base = base, .dest = sp_str_lit("E") }));
+  si_da_push(mem, exe->embed, ((spn_gated_embed_t) { .source = { .kind = SPN_SOURCE_FILE, .path = path, .base = base }, .dest = sp_str_lit("E") }));
   si_da_push(mem, manifest.include, ((spn_gated_path_t) { .path = path, .base = base }));
   si_da_push(mem, manifest.publish.entries, ((spn_gated_publish_t) { .source = { .kind = SPN_SOURCE_FILE, .path = path, .base = base } }));
 
@@ -732,10 +736,12 @@ sp_test_each(pkg_eval, bases, base_test_t, base_tests, .setup = spn_test_ctx_set
 
   sp_must_eq(t, 1, (u32)si_da_size(target->source));
   sp_try(expect_base(t, target->source[0].base, it->node));
+  sp_must_eq(t, 1, (u32)si_da_size(target->source[0].exclude));
+  sp_expect(t, spn_path_equal(target->source[0].exclude[0], target->source[0].path));
   sp_must_eq(t, 1, (u32)si_da_size(target->include));
   sp_try(expect_base(t, target->include[0].base, it->node));
   sp_must_eq(t, 1, (u32)si_da_size(target->embed));
-  sp_try(expect_base(t, target->embed[0].base, it->node));
+  sp_try(expect_base(t, target->embed[0].source.base, it->node));
   sp_must_eq(t, 1, (u32)si_da_size(pkg.include));
   sp_try(expect_base(t, pkg.include[0].base, it->node));
   sp_must_eq(t, 1, (u32)si_da_size(pkg.publish.entries));

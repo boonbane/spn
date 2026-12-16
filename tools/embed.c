@@ -1,6 +1,7 @@
 #define SP_IMPLEMENTATION
 #include "sp.h"
 #include "sp/sp_cli.h"
+#include "sp/sp_glob.h"
 #include "sp_elf/sp_elf.h"
 #include "coff/coff.h"
 #include "macho/macho.h"
@@ -21,6 +22,7 @@ typedef struct {
   const c8* header;
   const c8* format;
   const c8* arch;
+  const c8* exclude;
 } embed_t;
 
 typedef struct {
@@ -226,6 +228,14 @@ sp_cli_result_t embed_run(sp_cli_t* cli) {
     }
   }
 
+  sp_glob_t* exclude = SP_NULLPTR;
+  if (embed->exclude) {
+    exclude = sp_glob_new(mem, embed->exclude);
+    if (!exclude) {
+      return sp_cli_set_error(cli, sp_fmt(mem, "invalid exclude {.red}", sp_fmt_cstr(embed->exclude)).value);
+    }
+  }
+
   embed_obj_t obj = embed_obj_new(mem, format, arch);
 
   sp_da(embed_entry_t) entries = SP_NULLPTR;
@@ -252,9 +262,13 @@ sp_cli_result_t embed_run(sp_cli_t* cli) {
       sp_fs_it_t walk = sp_fs_it(mem, dir);
       sp_fs_it_entry_t ent = sp_zero;
       while (embedded == SP_CLI_OK && sp_fs_it_next(&walk, &ent)) {
-        if (ent.kind == SP_FS_KIND_DIR) continue;
         sp_str_t rel = sp_str_copy(mem, ent.path);
         sp_str_t embed_path = sp_str_empty(dest) ? rel : sp_fs_join_path(mem, dest, rel);
+        if (exclude && sp_glob_match(exclude, embed_path)) {
+          sp_fs_it_skip(&walk);
+          continue;
+        }
+        if (ent.kind == SP_FS_KIND_DIR) continue;
         embedded = embed_one(cli, mem, &obj, &entries, sp_fs_join_path(mem, src, rel), embed_path);
       }
       sp_err_t walked = walk.err;
@@ -353,6 +367,13 @@ s32 embed_main(s32 num_args, const c8** args) {
         .summary = "Architecture to write: x86_64 or aarch64 (defaults to the host)",
         .placeholder = "arch",
         .ptr = &embed.arch,
+      },
+      {
+        .name = "exclude",
+        .kind = SP_CLI_OPT_CSTR,
+        .summary = "Glob over embedded paths; a file or directory it matches is left out",
+        .placeholder = "glob",
+        .ptr = &embed.exclude,
       },
     },
     .args = {

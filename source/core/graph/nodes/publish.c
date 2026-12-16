@@ -20,7 +20,7 @@ static spn_err_t publish_source(sp_mem_t mem, const si_dag_ctx_t* c, spn_path_t 
     }
     case SPN_SOURCE_GLOB: {
       spn_dag_glob_result_t glob = sp_zero;
-      spn_err_t err = spn_dag_glob(mem, roots, publish->source.path, &glob);
+      spn_err_t err = si_dag_glob(mem, roots, publish->source.path, publish->source.exclude, &glob);
       si_da_for(glob.obs, it) {
         si_dag_observe(c, glob.obs[it]);
       }

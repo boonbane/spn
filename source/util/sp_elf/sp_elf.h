@@ -272,7 +272,7 @@ u64 sp_elf_append_aligned(sp_elf_t* elf, u32 section, const void* data, u64 size
   u64 head = sp_da_size(sec->data);
   u64 offset = sp_align_offset(head, align);
   u64 total = offset + size;
-  sp_da_reserve(sec->data, total);
+  *sp_da_vp(sec->data) = sp_da_grow(sec->data, total - head);
   sp_da_head(sec->data)->size = total;
   sp_mem_zero(sec->data + head, offset - head);
   if (data) {

@@ -4,6 +4,7 @@
 #include "unit/types.h"
 #include "target/types.h"
 
+#include "dag/glob.h"
 #include "dag/node.h"
 #include "external/cc.h"
 #include "event/event.h"
@@ -15,9 +16,27 @@
 #include "triple/triple.h"
 #include "unit/unit.h"
 
+static spn_err_t embed_file(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* embed, spn_cc_embed_ctx_t* embedder, spn_embed_types_t types, spn_path_t path, sp_str_t dest) {
+  sp_str_t content = sp_zero;
+  if (sp_fs_read_at(embedder->mem, spn_path_at(c->roots, path), &content) != SP_OK) {
+    spn_event_buffer_push(spn.events, (spn_event_t) {
+      .kind = SPN_EVENT_EMBED_FAILED,
+      .embed_failed = { .subject = embed->subject, .path = spn_path_copy(spn.events->mem, path), .reason = SPN_EMBED_FAILURE_READ },
+    });
+    return SPN_ERR_DAG_ACTION;
+  }
+
+  sp_mem_buffer_t data = {
+    .data = (u8*)(uintptr_t)content.data,
+    .len = content.len,
+    .capacity = content.len,
+  };
+  spn_cc_embed_ctx_add(embedder, data, spn_cc_symbol_from_embedded_file(mem, dest), dest, types.data, types.size);
+  return SPN_OK;
+}
+
 static spn_err_t embed_files(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* embed, spn_cc_embed_ctx_t* embedder) {
   si_target_t* eval = embed->unit->target;
-  const spn_path_roots_t* roots = c->roots;
 
   spn_event_buffer_push(spn.events, (spn_event_t) {
     .kind = SPN_EVENT_EMBED_START,
@@ -38,76 +57,27 @@ static spn_err_t embed_files(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* em
       types.size = sp_str_lit("unsigned long long");
     }
 
-    switch (entry.kind) {
-      case SPN_EMBED_FILE: {
-        si_dag_observe(c, (spn_dag_obs_t) { .kind = SPN_DAG_OBS_FILE, .path = entry.path });
-        sp_str_t content = sp_zero;
-        if (sp_fs_read_at(embedder->mem, spn_path_at(roots, entry.path), &content) != SP_OK) {
-          spn_event_buffer_push(spn.events, (spn_event_t) {
-            .kind = SPN_EVENT_EMBED_FAILED,
-            .embed_failed = { .subject = embed->subject, .path = entry.path, .error = sp_str_lit("file not found") },
-          });
-          return SPN_ERR_DAG_ACTION;
-        }
-
-        sp_mem_buffer_t data = {
-          .data = (u8*)(uintptr_t)content.data,
-          .len = content.len,
-          .capacity = content.len,
-        };
-        spn_cc_embed_ctx_add(embedder, data, spn_cc_symbol_from_embedded_file(mem, entry.dest), entry.dest, types.data, types.size);
+    switch (entry.source.kind) {
+      case SPN_SOURCE_FILE: {
+        si_dag_observe(c, (spn_dag_obs_t) { .kind = SPN_DAG_OBS_FILE, .path = entry.source.path });
+        spn_try(embed_file(mem, c, embed, embedder, types, entry.source.path, entry.dest));
         break;
       }
-      case SPN_EMBED_DIR: {
-        spn_path_t root = entry.path;
-        si_dag_observe(c, (spn_dag_obs_t) { .kind = SPN_DAG_OBS_ENUMERATION, .path = root });
-        sp_sys_dir_t dir = sp_zero;
-        sp_err_t err = sp_fs_open_dir_at(spn_path_at(roots, root), &dir);
-        if (err == SP_ERR_SYS_NOT_FOUND) {
-          break;
-        }
-        if (!err) {
-          sp_fs_it_t walk = sp_fs_it(mem, dir);
-          sp_fs_it_entry_t child = sp_zero;
-          while (sp_fs_it_next(&walk, &child)) {
-            sp_str_t rel = child.path;
-            if (child.kind == SP_FS_KIND_DIR) {
-              si_dag_observe(c, (spn_dag_obs_t) { .kind = SPN_DAG_OBS_ENUMERATION, .path = spn_path_join(mem, root, rel) });
-              continue;
-            }
-            if (child.kind != SP_FS_KIND_FILE) {
-              continue;
-            }
-            spn_path_t file = spn_path_join(mem, root, rel);
-            si_dag_observe(c, (spn_dag_obs_t) { .kind = SPN_DAG_OBS_FILE, .path = file });
-            sp_str_t content = sp_zero;
-            if (sp_fs_read_at(embedder->mem, child.at, &content) != SP_OK) {
-              spn_event_buffer_push(spn.events, (spn_event_t) {
-                .kind = SPN_EVENT_EMBED_FAILED,
-                .embed_failed = { .subject = embed->subject, .path = spn_path_copy(spn.events->mem, file), .error = sp_str_lit("file not found") },
-              });
-              sp_fs_it_deinit(&walk);
-              sp_fs_close_dir(dir);
-              return SPN_ERR_DAG_ACTION;
-            }
-            sp_mem_buffer_t entry_data = {
-              .data = (u8*)(uintptr_t)content.data,
-              .len = content.len,
-              .capacity = content.len,
-            };
-            sp_str_t dest = sp_fs_join_path(mem, entry.dest, rel);
-            spn_cc_embed_ctx_add(embedder, entry_data, spn_cc_symbol_from_embedded_file(mem, dest), dest, types.data, types.size);
-          }
-          sp_fs_it_deinit(&walk);
-          sp_fs_close_dir(dir);
-          err = walk.err;
+      case SPN_SOURCE_GLOB: {
+        spn_dag_glob_result_t glob = sp_zero;
+        spn_err_t err = si_dag_glob(mem, c->roots, entry.source.path, entry.source.exclude, &glob);
+        si_da_for_value(glob.obs, obs) {
+          si_dag_observe(c, obs);
         }
         if (err) {
           spn_event_buffer_push(spn.events, (spn_event_t) {
             .kind = SPN_EVENT_EMBED_FAILED,
-            .embed_failed = { .subject = embed->subject, .path = root, .error = sp_str_lit("file not found") },
+            .embed_failed = { .subject = embed->subject, .path = entry.source.path, .reason = SPN_EMBED_FAILURE_GLOB },
           });
           return SPN_ERR_DAG_ACTION;
+        }
+        si_da_for_value(glob.matches, match) {
+          spn_try(embed_file(mem, c, embed, embedder, types, match.path, sp_fs_join_path(mem, entry.dest, match.rel)));
         }
         break;
       }
@@ -117,7 +87,7 @@ static spn_err_t embed_files(sp_mem_t mem, const si_dag_ctx_t* c, si_embed_t* em
   if (spn_cc_embed_ctx_write(embedder, si_dag_output_at(c, embed->object), si_dag_output_at(c, embed->header))) {
     spn_event_buffer_push(spn.events, (spn_event_t) {
       .kind = SPN_EVENT_EMBED_FAILED,
-      .embed_failed = { .subject = embed->subject, .error = sp_str_lit("embed write failed") },
+      .embed_failed = { .subject = embed->subject, .reason = SPN_EMBED_FAILURE_WRITE },
     });
     return SPN_ERR_DAG_ACTION;
   }

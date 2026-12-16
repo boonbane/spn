@@ -64,8 +64,10 @@ sp_test_each(unit_nodes, plan, test_t, tests, .setup = spn_test_ctx_setup, .tear
     }
     case USE_EMBED: {
       spn_target_add_embed(mem, target, (spn_embed_t) {
-        .path = si_tree_path(mem, &u->ctx.roots, pkg->paths.roots, node, sp_str_lit("E.txt")),
-        .base = node,
+        .source = {
+          .path = si_tree_path(mem, &u->ctx.roots, pkg->paths.roots, node, sp_str_lit("E.txt")),
+          .base = node,
+        },
         .dest = sp_str_lit("E.txt"),
       });
       break;

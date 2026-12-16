@@ -23,6 +23,8 @@ typedef struct {
   const c8* dirs [DAG_TEST_MAX_INPUTS];
   const c8* nested_root;
   const c8* pattern;
+  const c8* exclude [DAG_TEST_MAX_INPUTS];
+  const c8* nested_exclude [DAG_TEST_MAX_INPUTS];
   expect_t expect;
 } test_t;
 
@@ -78,6 +80,83 @@ static const test_t tests [] = {
     .expect = {
       .enums = { { "A", "" }, { "A/B", "" } },
       .matches = { { "A/B/X.c", "B/X.c" }, { "A/Y.c", "Y.c" } },
+    }
+  },
+  {
+    .name = "flat_pattern_skips_subdirs",
+    .files = { "A/Z.c", "A/B/Y.c", "A/X.h" },
+    .pattern = "A/*.c",
+    .expect = {
+      .enums = { { "A", "*.c" } },
+      .matches = { { "A/Z.c", "Z.c" } },
+    }
+  },
+  {
+    .name = "root_build_not_entered",
+    .files = { "X.c", "A/Y.c", "build/Z.c" },
+    .pattern = "**/*.c",
+    .expect = {
+      .enums = { { "", "*.c" }, { "A", "*.c" } },
+      .matches = { { "A/Y.c", "A/Y.c" }, { "X.c", "X.c" } },
+    }
+  },
+  {
+    .name = "nested_build_entered",
+    .files = { "A/build/Z.c" },
+    .pattern = "A/**/*.c",
+    .expect = {
+      .enums = { { "A", "*.c" }, { "A/build", "*.c" } },
+      .matches = { { "A/build/Z.c", "build/Z.c" } },
+    }
+  },
+  {
+    .name = "exclude_file",
+    .files = { "A/X.h", "A/Y.h" },
+    .pattern = "A/*.h",
+    .exclude = { "A/Y.h" },
+    .expect = {
+      .enums = { { "A", "*.h" } },
+      .matches = { { "A/X.h", "X.h" } },
+    }
+  },
+  {
+    .name = "exclude_glob",
+    .files = { "A/X.h", "A/Y.c", "A/B/Z.c" },
+    .pattern = "A/**",
+    .exclude = { "**/*.c" },
+    .expect = {
+      .enums = { { "A", "**" }, { "A/B", "**" } },
+      .matches = { { "A/X.h", "X.h" } },
+    }
+  },
+  {
+    .name = "exclude_prunes_directory",
+    .files = { "A/X.h", "A/B/Y.h", "A/C/B/Z.h" },
+    .pattern = "A/**/*.h",
+    .exclude = { "**/B" },
+    .expect = {
+      .enums = { { "A", "*.h" }, { "A/C", "*.h" } },
+      .matches = { { "A/X.h", "X.h" } },
+    }
+  },
+  {
+    .name = "exclude_under_another_root",
+    .files = { "A/X.h", "A/Y.h" },
+    .nested_root = "A",
+    .pattern = "A/*.h",
+    .nested_exclude = { "Y.h" },
+    .expect = {
+      .enums = { { "A", "*.h" } },
+      .matches = { { "A/X.h", "X.h" } },
+    }
+  },
+  {
+    .name = "invalid_exclude_fails",
+    .files = { "X.h" },
+    .pattern = "*.h",
+    .exclude = { "[" },
+    .expect = {
+      .err = SPN_ERR_DAG_GLOB,
     }
   },
   {
@@ -143,9 +222,23 @@ sp_test_each(dag_glob, observe, test_t, tests) {
     spn_path_roots_set(&storage, mem, SPN_PATH_ROOT_STORAGE, sp_path_join(mem, sandbox, sp_cstr_as_str(it->nested_root)));
   }
 
+  si_da(spn_path_t) exclude = sp_zero;
+  sp_carr_for(it->exclude, xt) {
+    if (!it->exclude[xt]) {
+      break;
+    }
+    si_da_push(mem, exclude, ((spn_path_t) { .root = SPN_PATH_ROOT_PROJECT, .sub = sp_cstr_as_str(it->exclude[xt]) }));
+  }
+  sp_carr_for(it->nested_exclude, xt) {
+    if (!it->nested_exclude[xt]) {
+      break;
+    }
+    si_da_push(mem, exclude, ((spn_path_t) { .root = SPN_PATH_ROOT_STORAGE, .sub = sp_cstr_as_str(it->nested_exclude[xt]) }));
+  }
+
   spn_dag_glob_result_t glob = sp_zero;
   spn_path_t pattern = { .root = SPN_PATH_ROOT_PROJECT, .sub = sp_cstr_as_str(it->pattern) };
-  spn_err_t err = spn_dag_glob(mem, roots, pattern, &glob);
+  spn_err_t err = si_dag_glob(mem, roots, pattern, exclude, &glob);
   sp_expect_eq(t, it->expect.err, err);
   if (err) {
     return SP_OK;
@@ -205,91 +298,5 @@ sp_test_each(dag_glob, observe, test_t, tests) {
     sp_expect_eq(t, SPN_PATH_ROOT_PROJECT, file_obs[mt].root);
   }
 
-  return SP_OK;
-}
-
-typedef struct {
-  const c8* name;
-  const c8* files [DAG_TEST_MAX_INPUTS];
-  const c8* pattern;
-  const c8* expect [DAG_TEST_MAX_INPUTS];
-} iterate_test_t;
-
-static const iterate_test_t iterate_tests [] = {
-  {
-    .name = "recursive_pattern_yields_every_match",
-    .files = { "A/Z.c", "A/B/Y.c", "A/B.c", "A/C/X.c" },
-    .pattern = "A/**/*.c",
-    .expect = { "A/B.c", "A/B/Y.c", "A/C/X.c", "A/Z.c" },
-  },
-  {
-    .name = "root_build_not_entered",
-    .files = { "X.c", "A/Y.c", "build/Z.c" },
-    .pattern = "**/*.c",
-    .expect = { "A/Y.c", "X.c" },
-  },
-  {
-    .name = "nested_build_entered",
-    .files = { "A/build/Z.c" },
-    .pattern = "A/**/*.c",
-    .expect = { "A/build/Z.c" },
-  },
-  {
-    .name = "flat_pattern_skips_subdirs",
-    .files = { "A/Z.c", "A/B/Y.c", "A/X.h" },
-    .pattern = "A/*.c",
-    .expect = { "A/Z.c" },
-  },
-  {
-    .name = "missing_dir_yields_nothing",
-    .files = { "X.c" },
-    .pattern = "B/*.c",
-  },
-  {
-    .name = "alternates_may_span_directories",
-    .files = { "A/B/X.c", "A/Y.c", "A/Z.c" },
-    .pattern = "A/{B/X,Y}.c",
-    .expect = { "A/B/X.c", "A/Y.c" },
-  },
-};
-
-static s32 path_order(const void* a, const void* b) {
-  return sp_str_compare_alphabetical(*(const sp_str_t*)a, *(const sp_str_t*)b);
-}
-
-sp_test_each(dag_glob, iterate, iterate_test_t, iterate_tests) {
-  sp_mem_t mem = sp_test_arena(t);
-  sp_path_t sandbox = sp_path_join(mem, sp_test_dir(t), sp_str_lit("R"));
-  sp_must_ok(t, sp_fs_create_dir_at(sandbox));
-
-  spn_path_roots_t roots = sp_zero;
-  spn_path_roots_set(&roots, mem, SPN_PATH_ROOT_PROJECT, sandbox);
-
-  sp_carr_for(it->files, ft) {
-    if (!it->files[ft]) {
-      break;
-    }
-    dag_test_create(sp_path_join(mem, sandbox, sp_cstr_as_str(it->files[ft])), sp_str_lit("S"));
-  }
-
-  u32 count = 0;
-  sp_carr_detect_len(it->expect, count, it->expect[count]);
-
-  sp_da(sp_str_t) seen = sp_da_new(mem, sp_str_t);
-  spn_path_t pattern = { .root = SPN_PATH_ROOT_PROJECT, .sub = sp_cstr_as_str(it->pattern) };
-  spn_dag_glob_it_t glob = spn_dag_glob_it_new(mem, &roots, pattern);
-  while (spn_dag_glob_it_next(&glob)) {
-    if (glob.entry.kind != SP_FS_KIND_DIR) {
-      sp_da_push(seen, spn_path_join(mem, glob.base, glob.entry.rel).sub);
-    }
-  }
-  spn_dag_glob_it_deinit(&glob);
-  sp_expect_eq(t, SPN_OK, glob.err);
-  sp_da_sort(seen, path_order);
-
-  sp_must_eq(t, count, (u32)sp_da_size(seen));
-  sp_for(st, count) {
-    sp_expect_str_eq_c(t, seen[st], it->expect[st]);
-  }
   return SP_OK;
 }

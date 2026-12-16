@@ -1,0 +1,8 @@
+[package]
+name = "A"
+version = "0.1.0"
+
+[[bin]]
+name = "main"
+source = ["main.c", { path = "src/*.c", exclude = ["src/B.c"] }]
+embed = [{ path = "data/**", exclude = ["**/B"] }]

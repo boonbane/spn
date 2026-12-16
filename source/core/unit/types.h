@@ -123,6 +123,7 @@ typedef struct {
 
 typedef struct {
   spn_path_t path;
+  si_da(spn_path_t) exclude;
   spn_path_base_t base;
   spn_lang_t lang;
 } si_node_glob_t;

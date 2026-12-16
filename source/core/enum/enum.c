@@ -252,6 +252,15 @@ sp_str_t spn_node_failure_to_str(spn_node_failure_t failure) {
   SP_UNREACHABLE_RETURN(sp_str_lit(""));
 }
 
+sp_str_t spn_embed_failure_to_str(spn_embed_failure_t failure) {
+  switch (failure) {
+    case SPN_EMBED_FAILURE_READ:  return sp_str_lit("read");
+    case SPN_EMBED_FAILURE_GLOB:  return sp_str_lit("glob");
+    case SPN_EMBED_FAILURE_WRITE: return sp_str_lit("write");
+  }
+  SP_UNREACHABLE_RETURN(sp_str_lit(""));
+}
+
 sp_str_t spn_file_lock_to_str(spn_file_lock_t lock) {
   switch (lock) {
     case SPN_FILE_LOCK_REPO:      return sp_str_lit("repo");

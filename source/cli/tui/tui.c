@@ -2113,10 +2113,21 @@ static sp_str_t render_event_detail(spn_tui_t* tui, sp_mem_t mem, spn_event_t* e
       break;
     }
     case SPN_EVENT_EMBED_FAILED: {
-      sp_tty_fmt(&w, "{}: {}",
-        sp_fmt_str(contextual_path(mem, event->embed_failed.path)),
-        sp_fmt_str(event->embed_failed.error)
-      );
+      sp_str_t path = contextual_path(mem, event->embed_failed.path);
+      switch (event->embed_failed.reason) {
+        case SPN_EMBED_FAILURE_READ: {
+          sp_tty_fmt(&w, "{.cyan} could not be read", sp_fmt_str(path));
+          break;
+        }
+        case SPN_EMBED_FAILURE_GLOB: {
+          sp_tty_fmt(&w, "{.cyan} could not be expanded", sp_fmt_str(path));
+          break;
+        }
+        case SPN_EMBED_FAILURE_WRITE: {
+          sp_tty_fmt(&w, "could not write the embedded files");
+          break;
+        }
+      }
       break;
     }
     case SPN_EVENT_BUILD_FAILED: {

@@ -14,33 +14,6 @@
 #include "when/types.h"
 
 typedef enum {
-  SPN_EMBED_FILE,
-  SPN_EMBED_DIR,
-} spn_embed_kind_t;
-
-typedef struct {
-  sp_str_t data;
-  sp_str_t size;
-} spn_embed_types_t;
-
-typedef struct {
-  spn_embed_kind_t kind;
-  spn_path_t path;
-  spn_path_base_t base;
-  sp_str_t dest;
-  spn_embed_types_t types;
-} spn_embed_t;
-
-typedef struct {
-  spn_embed_kind_t kind;
-  sp_str_t path;
-  spn_path_base_t base;
-  sp_str_t dest;
-  spn_embed_types_t types;
-  spn_when_t when;
-} spn_gated_embed_t;
-
-typedef enum {
   SPN_SOURCE_FILE,
   SPN_SOURCE_GLOB,
 } spn_source_kind_t;
@@ -48,6 +21,7 @@ typedef enum {
 typedef struct {
   spn_source_kind_t kind;
   spn_path_t path;
+  si_da(spn_path_t) exclude;
   spn_path_base_t base;
 } spn_source_t;
 
@@ -59,9 +33,27 @@ typedef struct {
 typedef struct {
   spn_source_kind_t kind;
   sp_str_t path;
+  si_da(sp_str_t) exclude;
   spn_path_base_t base;
   spn_when_t when;
 } spn_gated_source_t;
+
+typedef struct {
+  sp_str_t data;
+  sp_str_t size;
+} spn_embed_types_t;
+
+typedef struct {
+  spn_source_t source;
+  sp_str_t dest;
+  spn_embed_types_t types;
+} spn_embed_t;
+
+typedef struct {
+  spn_gated_source_t source;
+  sp_str_t dest;
+  spn_embed_types_t types;
+} spn_gated_embed_t;
 
 typedef struct {
   sp_intern_str_t name;

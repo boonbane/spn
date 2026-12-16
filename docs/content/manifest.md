@@ -187,6 +187,7 @@ Copies metaprogram outputs into the project after a successful build.
 | `path` | `string` | yes | | Relative, with no `..` segments. In `source` it may be a glob, where `*` matches within one directory and `**` at any depth |
 | `tree` | `manifest` \| `source` | | `source` | |
 | `node` | `string` | | | Tag of the build script node that writes `path`. `path` is then relative to that node's directory, and `tree` isn't allowed |
+| `exclude` | `string[]` | | | Globs, written like `path`, for what a glob `path` leaves out. One that matches a directory leaves out everything under it. Only allowed when `path` is a glob |
 | `when` | [`when`](#extern-types) | | | |
 
 ## value_entry
@@ -263,13 +264,14 @@ A prebuilt shared library. At most one entry may match a build.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `path` | `string` | yes | | |
+| `path` | `string` | yes | | A file or a glob |
 | `tree` | `manifest` \| `source` | | `source` | |
 | `node` | `string` | | | Tag of the build script node that writes `path`. `path` is then relative to that node's directory, and `tree` isn't allowed |
-| `dir` | `bool` | | `false` | Embed every file under `path` |
-| `dest` | `string` | | | Path the file is embedded as, which also names its symbol. Defaults to `path` |
+| `dir` | `bool` | | `false` | Embed every file under `path`, as the glob `path/**` does |
+| `dest` | `string` | | | Path the file is embedded as, which also names its symbol. Defaults to `path`. For a glob it's a directory instead: a match keeps its path below the glob's fixed prefix, and the default is that prefix |
 | `data_type` | `string` | | `unsigned char` | C type of the array's elements |
 | `size_type` | `string` | | `unsigned long long` | C type of the size symbol |
+| `exclude` | `string[]` | | | Globs, written like `path`, for what a glob `path` leaves out. One that matches a directory leaves out everything under it. Only allowed when `path` is a glob or `dir` is set |
 | `when` | [`when`](#extern-types) | | | |
 
 ## cxx_options
@@ -355,6 +357,7 @@ A prebuilt shared library. At most one entry may match a build.
 | `tree` | `manifest` \| `source` | | `source` | |
 | `node` | `string` | | | Tag of the build script node that writes `from`. `from` is then relative to that node's directory, and `tree` isn't allowed |
 | `to` | `string` | | | Subdirectory to copy into. A file keeps its name, and a glob match keeps its path below the glob's fixed prefix |
+| `exclude` | `string[]` | | | Globs, written like `from`, for what a glob `from` leaves out. One that matches a directory leaves out everything under it. Only allowed when `from` is a glob |
 | `when` | [`when`](#extern-types) | | | |
 
 ## toolchain_exceptions

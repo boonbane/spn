@@ -52,6 +52,13 @@ sp_test_each(glob, rebuild, rebuild_test_t, rebuilds) {
 
 static const command_test_t commands [] = {
   {
+    .name = "exclude_leaves_out_sources_and_embeds",
+    .project = "test/integration/fixtures/glob/exclude",
+    .copy = { "src", "data" },
+    .args = { "build" },
+    .expect.exists = { exe("main") },
+  },
+  {
     .name = "source_glob_matches_nothing",
     .project = "test/integration/fixtures/glob/empty",
     .args = { "build" },

@@ -1,0 +1,14 @@
+[package]
+name = "p"
+version = "1.0.0"
+publish.include = [{ from = "a.h", exclude = ["b.h"] }]
+
+[[bin]]
+name = "t"
+source = [
+  { path = "a.c", exclude = ["b.c"] },
+  { path = "src/*.c", exclude = ["[x", "../y.c"] },
+]
+include = [{ path = "inc", exclude = ["x"] }]
+linker_script = [{ path = "l.ld", exclude = ["x"] }]
+embed = [{ path = "e.txt", exclude = ["x"] }]
