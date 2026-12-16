@@ -45,14 +45,14 @@ static s32 op_thread(void* data) {
           case SPN_OP_SYNC_INDEXES:  op->result.err = si_op_sync_indexes(op); break;
           case SPN_OP_ADD_INDEX:     op->result.err = si_op_add_index(op); break;
           case SPN_OP_SCAFFOLD:      op->result.err = spn_op_scaffold(op); break;
-          case SPN_OP_BUILD:         op->result.err = spn_op_build(op); break;
+          case SPN_OP_BUILD:         op->result.err = si_op_build(op); break;
           case SPN_OP_TEST:          op->result.err = spn_op_test(op); break;
           case SPN_OP_CLEAN:         op->result.err = spn_op_clean(op); break;
           case SPN_OP_CLEAN_CACHE:   op->result.err = spn_op_clean_cache(op); break;
           case SPN_OP_CLEAN_PROFILE: op->result.err = spn_op_clean_profile(op); break;
           case SPN_OP_ENV:           op->result.err = spn_op_env(op); break;
           case SPN_OP_SOURCE_PATH:   op->result.err = spn_op_source_path(op); break;
-          case SPN_OP_TOOL_PATH:     op->result.err = spn_op_tool_path(op); break;
+          case SPN_OP_TOOL_PATH:     op->result.err = si_op_tool_path(op); break;
           case SPN_OP_UPDATE:        op->result.err = spn_op_update(op); break;
         }
       }

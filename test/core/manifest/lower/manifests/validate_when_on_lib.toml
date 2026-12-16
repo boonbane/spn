@@ -1,0 +1,8 @@
+[package]
+name = "P"
+version = "1.0.0"
+
+[[lib]]
+name = "A"
+when = { os = "linux" }
+source = ["a.c"]

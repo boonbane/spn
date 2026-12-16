@@ -1,0 +1,12 @@
+[package]
+name = "A"
+version = "0.1.0"
+
+[[bin]]
+name = "B"
+source = ["main.c"]
+
+[[bin]]
+name = "C"
+when = { os = "freestanding" }
+source = ["main.c"]

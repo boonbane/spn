@@ -517,6 +517,13 @@
         "name": { "type": "string" }
       },
       "optionalProperties": {
+        "when": {
+          "metadata": {
+            "extern": "when",
+            "include": "when/types.h",
+            "doc": "Not allowed on `[[lib]]`. The target is part of a build only where this holds"
+          }
+        },
         "kinds": {
           "elements": { "type": "string" },
           "metadata": {
