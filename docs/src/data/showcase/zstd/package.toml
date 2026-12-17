@@ -1,8 +1,6 @@
 [package]
 name = "zstd"
 version = "1.6.0"
-author = "facebook"
-maintainer = "tspader"
 define = [
   { value = "ZSTD_LEGACY_SUPPORT=1", when = { legacy = "v1" } },
   { value = "ZSTD_LEGACY_SUPPORT=2", when = { legacy = "v2" } },
@@ -70,9 +68,38 @@ default = [
   { value = true },
 ]
 
+[config.examples]
+define = [{ value = "_DEFAULT_SOURCE", when = { os = "linux" } }]
+deps = ["zstd"]
+
+[config.minify]
+when = { minify = true }
+define = [
+  "HUF_FORCE_DECOMPRESS_X1",
+  "ZSTD_FORCE_DECOMPRESS_SEQUENCES_SHORT",
+  "ZSTD_NO_INLINE",
+  "ZSTD_STRIP_ERROR_STRINGS",
+  "DYNAMIC_BMI2=0",
+]
+flags = [
+  { value = "-fno-stack-protector", when = { abi = { not = "msvc" } } },
+  { value = "-fomit-frame-pointer", when = { abi = { not = "msvc" } } },
+  { value = "-fno-ident", when = { abi = { not = "msvc" } } },
+]
+
+[config.bench]
+when = { bench = true }
+source = [
+  "programs/benchfn.c",
+  "programs/benchzstd.c",
+  "programs/datagen.c",
+  "programs/lorem.c",
+]
+
 [[lib]]
 name = "zstd"
 kinds = ["static", "shared"]
+use = ["minify"]
 source = [
   "lib/common/*.c",
   { path = "lib/compress/*.c", when = { compression = true } },
@@ -86,31 +113,18 @@ source = [
 ]
 define = [
   { value = "ZSTD_DISABLE_ASM", when = { asm = false } },
-  { value = "HUF_FORCE_DECOMPRESS_X1", when = { minify = true } },
-  { value = "ZSTD_FORCE_DECOMPRESS_SEQUENCES_SHORT", when = { minify = true } },
-  { value = "ZSTD_NO_INLINE", when = { minify = true } },
-  { value = "ZSTD_STRIP_ERROR_STRINGS", when = { minify = true } },
-  { value = "DYNAMIC_BMI2=0", when = { minify = true } },
   { value = "_CRT_SECURE_NO_WARNINGS", when = { abi = "msvc" } },
-]
-flags = [
-  { value = "-fno-stack-protector", when = { minify = true, abi = { not = "msvc" } } },
-  { value = "-fomit-frame-pointer", when = { minify = true, abi = { not = "msvc" } } },
-  { value = "-fno-ident", when = { minify = true, abi = { not = "msvc" } } },
 ]
 
 [[bin]]
 name = "zstd"
+use = ["bench"]
 source = [
   "programs/zstdcli.c",
   "programs/util.c",
   "programs/timefn.c",
   "programs/fileio.c",
   "programs/fileio_asyncio.c",
-  { path = "programs/benchfn.c", when = { bench = true } },
-  { path = "programs/benchzstd.c", when = { bench = true } },
-  { path = "programs/datagen.c", when = { bench = true } },
-  { path = "programs/lorem.c", when = { bench = true } },
   { path = "programs/zstdcli_trace.c", when = { trace = true } },
   { path = "programs/dibio.c", when = { dictbuilder = true } },
 ]
@@ -130,57 +144,48 @@ deps = ["zstd"]
 
 [[example]]
 name = "simple_compression"
+use = ["examples"]
 source = ["examples/simple_compression.c"]
-define = [{ value = "_DEFAULT_SOURCE", when = { os = "linux" } }]
-deps = ["zstd"]
 
 [[example]]
 name = "simple_decompression"
+use = ["examples"]
 source = ["examples/simple_decompression.c"]
-define = [{ value = "_DEFAULT_SOURCE", when = { os = "linux" } }]
-deps = ["zstd"]
 
 [[example]]
 name = "multiple_simple_compression"
+use = ["examples"]
 source = ["examples/multiple_simple_compression.c"]
-define = [{ value = "_DEFAULT_SOURCE", when = { os = "linux" } }]
-deps = ["zstd"]
 
 [[example]]
 name = "dictionary_compression"
+use = ["examples"]
 source = ["examples/dictionary_compression.c"]
-define = [{ value = "_DEFAULT_SOURCE", when = { os = "linux" } }]
-deps = ["zstd"]
 
 [[example]]
 name = "dictionary_decompression"
+use = ["examples"]
 source = ["examples/dictionary_decompression.c"]
-define = [{ value = "_DEFAULT_SOURCE", when = { os = "linux" } }]
-deps = ["zstd"]
 
 [[example]]
 name = "streaming_compression"
+use = ["examples"]
 source = ["examples/streaming_compression.c"]
-define = [{ value = "_DEFAULT_SOURCE", when = { os = "linux" } }]
-deps = ["zstd"]
 
 [[example]]
 name = "streaming_decompression"
+use = ["examples"]
 source = ["examples/streaming_decompression.c"]
-define = [{ value = "_DEFAULT_SOURCE", when = { os = "linux" } }]
-deps = ["zstd"]
 
 [[example]]
 name = "multiple_streaming_compression"
+use = ["examples"]
 source = ["examples/multiple_streaming_compression.c"]
-define = [{ value = "_DEFAULT_SOURCE", when = { os = "linux" } }]
-deps = ["zstd"]
 
 [[example]]
 name = "streaming_memory_usage"
+use = ["examples"]
 source = ["examples/streaming_memory_usage.c"]
-define = [{ value = "_DEFAULT_SOURCE", when = { os = "linux" } }]
-deps = ["zstd"]
 
 [package.publish]
 include = [

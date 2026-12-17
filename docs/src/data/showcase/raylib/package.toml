@@ -1,8 +1,6 @@
 [package]
 name = "raylib"
 version = "6.0.0"
-author = "raysan5"
-maintainer = "tspader"
 system_deps = [
   { lib = "m", when = { os = "linux" } },
   { lib = "pthread", when = { os = "linux" } },

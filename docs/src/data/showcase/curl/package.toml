@@ -1,21 +1,12 @@
 [package]
 name = "curl"
 version = "8.19.0"
-author = "curl"
-maintainer = "tspader"
 include = ["include"]
+use = ["windows", "posix", "macos_idn"]
 define = [
   "USE_IPV6",
   "CURL_DISABLE_LDAP",
   "CURL_DISABLE_LDAPS",
-  { value = "USE_UNIX_SOCKETS", when = { os = { not = "windows" } } },
-  { value = "USE_THREADS_POSIX", when = { os = { not = "windows" } } },
-  { value = "USE_WINDOWS_SSPI", when = { os = "windows" } },
-  { value = "USE_SCHANNEL", when = { os = "windows", tls = true } },
-  { value = "USE_MBEDTLS", when = { os = { not = "windows" }, tls = true } },
-  { value = "HAVE_MBEDTLS_DES_CRYPT_ECB", when = { os = { not = "windows" }, tls = true } },
-  { value = "USE_WIN32_IDN", when = { os = "windows", idn = true } },
-  { value = "USE_APPLE_IDN", when = { os = "macos", idn = true } },
   { value = "CURL_DISABLE_FTP", when = { ftp = false } },
   { value = "CURL_DISABLE_FILE", when = { file = false } },
   { value = "CURL_DISABLE_DICT", when = { dict = false } },
@@ -41,18 +32,7 @@ define = [
   { value = "CURL_DISABLE_FORM_API", when = { mime = false } },
   { value = "CURL_DISABLE_VERBOSE_STRINGS", when = { verbose_strings = false } },
 ]
-system_deps = [
-  { lib = "pthread", when = { os = "linux" } },
-  { lib = "ws2_32", when = { os = "windows" } },
-  { lib = "iphlpapi", when = { os = "windows" } },
-  { lib = "bcrypt", when = { os = "windows" } },
-  { lib = "advapi32", when = { os = "windows" } },
-  { lib = "crypt32", when = { os = "windows" } },
-  { lib = "secur32", when = { os = "windows" } },
-  { lib = "normaliz", when = { os = "windows", idn = true } },
-  { lib = "icucore", when = { os = "macos", idn = true } },
-  { lib = "iconv", when = { os = "macos", idn = true } },
-]
+system_deps = [{ lib = "pthread", when = { os = "linux" } }]
 
 [package.upstream]
 url = "https://github.com/curl/curl.git"
@@ -163,15 +143,49 @@ default = true
 type = "bool"
 default = true
 
-[[lib]]
-name = "curl"
-kinds = ["static"]
+[config.windows]
+when = { os = "windows" }
+define = [
+  "USE_WINDOWS_SSPI",
+  { value = "USE_SCHANNEL", when = { tls = true } },
+  { value = "USE_WIN32_IDN", when = { idn = true } },
+]
+system_deps = [
+  "ws2_32",
+  "iphlpapi",
+  "bcrypt",
+  "advapi32",
+  "crypt32",
+  "secur32",
+  { lib = "normaliz", when = { idn = true } },
+]
+
+[config.posix]
+when = { os = { not = "windows" } }
+define = [
+  "USE_UNIX_SOCKETS",
+  "USE_THREADS_POSIX",
+  { value = "USE_MBEDTLS", when = { tls = true } },
+  { value = "HAVE_MBEDTLS_DES_CRYPT_ECB", when = { tls = true } },
+]
+
+[config.macos_idn]
+when = { os = "macos", idn = true }
+define = ["USE_APPLE_IDN"]
+system_deps = ["icucore", "iconv"]
+
+[config.internal]
 include = ["lib", { path = "config", tree = "manifest" }]
 define = [
-  "BUILDING_LIBCURL",
   "HAVE_CONFIG_H",
   { value = "_GNU_SOURCE", when = { os = "linux" } },
 ]
+
+[[lib]]
+name = "curl"
+kinds = ["static"]
+use = ["internal"]
+define = ["BUILDING_LIBCURL"]
 source = [
   "lib/*.c",
   "lib/curlx/*.c",
@@ -187,11 +201,8 @@ system_deps = [
 
 [[bin]]
 name = "curl"
-include = ["lib", "src", { path = "config", tree = "manifest" }]
-define = [
-  "HAVE_CONFIG_H",
-  { value = "_GNU_SOURCE", when = { os = "linux" } },
-]
+use = ["internal"]
+include = ["src"]
 source = [
   "src/tool_*.c",
   "src/config2setopts.c",

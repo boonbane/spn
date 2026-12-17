@@ -1,8 +1,6 @@
 [package]
 name = "stb"
 version = "2.15.0"
-author = "nothings"
-maintainer = "tspader"
 
 [package.upstream]
 url = "https://github.com/nothings/stb.git"

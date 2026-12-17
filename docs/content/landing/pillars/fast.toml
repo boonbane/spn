@@ -3,8 +3,15 @@ name = "hello"
 version = "0.1.0"
 
 [[bin]]
-name   = "hello"
-source = ["main.c", "util/*.c"]
+name = "hello"
+source = ["main.c"]
+
+[[index]]
+name = "spam"
+url = "https://github.com/boonbane/spam.git"
 
 [deps.package]
-sqlite = "3.51.0"
+curl = "8.19.0"
+
+[profile.default.deps.curl]
+options = { tls = true }

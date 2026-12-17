@@ -1,11 +1,11 @@
 ---
 import { getCollection, getEntry, render } from 'astro:content'
+import Button from '@spn/docs/components/Button.astro'
 import Discord from '@spn/docs/components/Discord.astro'
 import Footer from '@spn/docs/components/Footer.astro'
 import Install from '@spn/docs/components/Install.astro'
 import Nav from '@spn/docs/components/Nav.astro'
 import Pillar from '@spn/docs/components/Pillar.astro'
-import Reel from '@spn/docs/components/Reel.astro'
 import Showcase from '@spn/docs/components/Showcase.astro'
 import Subscribe from '@spn/docs/components/Subscribe.astro'
 import Shell from '@spn/docs/layouts/Shell.astro'
@@ -27,13 +27,17 @@ const pillars = await Promise.all(entries.map(async (entry) => ({ ...entry.data,
     <div class="hero-copy prose"><Hero /></div>
     <div class="actions">
       <Install />
+      <p class="fine">Read <a class="link" href="/docs/quickstart#installer-source-code">what the installer does</a> before you run it.</p>
+      <div class="buttons">
+        <Button href="/docs/quickstart" primary arrow>Quickstart</Button>
+        <Button href="https://spader.zone/spn" arrow>Announcement</Button>
+      </div>
     </div>
-    <Reel />
   </section>
 
   <main class="container">
-    {pillars.map(({ title, head, code, Content }) => (
-      <Pillar title={title} head={head} code={code}><Content /></Pillar>
+    {pillars.map(({ title, head, code, docs, Content }) => (
+      <Pillar title={title} head={head} code={code} docs={docs.id}><Content /></Pillar>
     ))}
 
     <Showcase />

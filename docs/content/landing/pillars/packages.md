@@ -2,6 +2,7 @@
 title: A package manager built for C and C++
 head: spn.toml
 code: packages.toml
+docs: indexes
 order: 4
 ---
 C does not have a package culture. Instead of forcing a central registry, `spn` provides simple primitives you can use to publish and consume code.

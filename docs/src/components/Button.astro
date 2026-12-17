@@ -1,0 +1,43 @@
+---
+interface Props {
+  href: string
+  primary?: boolean
+  arrow?: boolean
+}
+
+const { href, primary = false, arrow = false } = Astro.props
+---
+
+<a class:list={['button', { primary }]} href={href}>
+  <slot />
+  {arrow && <span aria-hidden="true">→</span>}
+</a>
+
+<style>
+  .button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-4);
+    padding: var(--s-4) var(--s-6);
+    background: var(--bg-inset);
+    border: var(--border-strong);
+    border-radius: var(--r-md);
+    font-weight: var(--weight-bold);
+    white-space: nowrap;
+
+    &:hover {
+      border-color: var(--line-hover);
+    }
+  }
+
+  .primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+
+    &:hover {
+      background: var(--accent-bright);
+      border-color: var(--accent-bright);
+    }
+  }
+</style>

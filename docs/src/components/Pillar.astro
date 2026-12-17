@@ -1,6 +1,7 @@
 ---
 import { Code } from 'astro:components'
 import type { BuiltinLanguage } from 'shiki'
+import Button from '@spn/docs/components/Button.astro'
 import { codeBlock } from '@spn/docs/lib/code'
 import { theme } from '@spn/docs/lib/theme'
 
@@ -8,21 +9,27 @@ interface Props {
   title: string
   head: string
   code: string
+  docs: string
 }
 
 const DIR = '/content/landing/pillars'
 const files = import.meta.glob<string>(['/content/landing/pillars/*', '!/content/landing/pillars/*.md'], { query: '?raw', import: 'default', eager: true })
 
-const { title, head, code } = Astro.props
+const { title, head, code, docs } = Astro.props
 const source = files[`${DIR}/${code}`]
 if (source === undefined) throw new Error(`pillar code ${code} missing from ${DIR}`)
 const lang = code.split('.').pop() as BuiltinLanguage
+const [intro, steps] = (await Astro.slots.render('default')).split('<hr>')
 ---
 
 <section class="pillar">
-  <div>
-    <h2>{title}</h2>
-    <div class="prose"><slot /></div>
+  <div class="text">
+    <div class="intro">
+      <h2>{title}</h2>
+      <div class="prose" set:html={intro} />
+    </div>
+    {steps && <div class="steps prose" set:html={steps} />}
+    <div class="more"><Button href={`/docs/${docs}`} arrow>Read the docs</Button></div>
   </div>
   <div class="code">
     <div class="code-head">{head}</div>
@@ -40,6 +47,33 @@ const lang = code.split('.').pop() as BuiltinLanguage
     @media (max-width: 56.25rem) {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--s-8);
+    }
+  }
+
+  .text {
+    @media (max-width: 56.25rem) {
+      display: contents;
+    }
+  }
+
+  .steps {
+    @media (max-width: 56.25rem) {
+      order: 1;
+    }
+  }
+
+  .steps > :global(:first-child) {
+    @media (max-width: 56.25rem) {
+      margin-top: 0;
+    }
+  }
+
+  .more {
+    margin-top: var(--s-6);
+
+    @media (max-width: 56.25rem) {
+      order: 1;
+      margin-top: 0;
     }
   }
 

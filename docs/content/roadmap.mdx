@@ -31,6 +31,11 @@ The reason we do this is pretty basic: Producing a *wrong* result is unacceptabl
 - Build `main`, check out a branch, build, check out `main` again, build. That's a cache hit. This is *the* place where simple traditional local caches fall flat.
 
 
+## Metaprograms
+
+Today, metaprograms are special cased at one per program. You cannot write a metaprogram which writes some source code that's then compiled into another metaprogram. This may sound like an insane thing to do, but it's common in compilers and programming languages which use a small program to bootstrap their build, and it's the difference between e.g. LLVM's being one rather simple package versus two bootstrapping packages and one rather simple package. And, yes, `spn` can build LLVM!
+
+
 ## WAMR
 
 `spn` uses [WebAssembly Micro Runtime](https://github.com/wasm-micro-runtime/wasm-micro-runtime) as its WASM host. It's the only runtime I found that was capable of being compiled straightforwardly, built to be embedded, and had enough cross platform WASI P1 support.
@@ -46,7 +51,7 @@ Finally, if it isn't clear, `spn` is an alpha. Please don't point it at arbitrar
 
 ## Determinism
 
-As it turns out, it is *extremely* hard to get every compiler to produce deterministic outputs for a given input. The bad news is that Bazel and Nix have spent literally a decade on this problem; there is fundamental complexity.
+It is hard to get compilers to produce deterministic outputs. The bad news is that Bazel and Nix have spent literally a decade on this problem; there is fundamental complexity.
 
 The good news is that Bazel and Nix have spent literally a decade on this problem. There's a massive amount of prior art, and in general the problems are extremely broad but tractable. I've done *extensive* research on what needs to happen to make arbitrary toolchains deterministic, and it mostly comes down to perhaps 40 or 50 different flags, definitions, or other let's call them *tricks* across the common toolchains.
 
@@ -75,11 +80,12 @@ Part of why companies give up is because, to be frank, the existing offerings ar
 
 I would love to rewrite the resolver and provide the gaps that a real package manager is missing -- peer dependencies, more nuanced feature enablement, to name a few -- but the core of the product is about rock solid builds and that must take priority.
 
+
 ## CMake / autoconf / whatever integration
 
 I am pretty sure that spn can run, verbatim, at worst simple autoconf builds and at best entire cmake builds, inside a WASM module. I have a demo which does exactly that for autoconf, by compiling a shell to WASM and providing a ~busybox, all of which of course we hook into and use to produce data to bootstrap an spn manifest rather than actually execute a build.
 
-I suspect that it's possible to do something similar for CMake, either by compiling the actual source or by handwriting an interpreter for some subset. If this sounds insane, it's probably because it is. What am I getting at here? Well, it's not that you should sit on your hands and expect `spn` to speak CMake natively any time soon.
+I suspect that it's possible to do something similar for CMake, either by compiling the actual source or by handwriting an interpreter for some subset. If this sounds insane, it's probably because it is. What am I getting at here? Well, it's not that you should sit on your hands and expect `spn` to speak CMake natively any time soon. (Although, am I working on a bug-for-bug CMake bytecode and VM? Yes, yes I am, because I hate myself)
 
 Instead, what I'm getting at is: Tell me what you need! If you're interested in `spn`, but it's missing some feature or interop, telling me is the best way to see that it gets built. The base of this system, arbitrary C programs executed in a sandbox, is extremely powerful, and WASM is mature enough that there's very little that *can't* run inside it. There's simply too much work to be done to explore these avenues without a prior that folks want it.
 

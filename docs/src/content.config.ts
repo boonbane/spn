@@ -1,6 +1,6 @@
 import { glob } from 'astro/loaders'
 import { z } from 'astro/zod'
-import { defineCollection } from 'astro:content'
+import { defineCollection, reference } from 'astro:content'
 import { Page } from '@spn/docs/lib/page'
 
 const Landing = z.object({
@@ -12,6 +12,7 @@ const Pillar = z.object({
   title: z.string(),
   head: z.string(),
   code: z.string(),
+  docs: reference('docs'),
   order: z.number(),
 })
 

@@ -34,9 +34,7 @@ type = "bool"
 default = false
 define = "MBEDTLS_PSA_P256M_DRIVER_ENABLED"
 
-[[lib]]
-name = "mbedtls"
-kinds = ["static"]
+[config.internal]
 include = [
   "include",
   "library",
@@ -44,6 +42,31 @@ include = [
   { path = "3rdparty/everest/include", when = { everest = true } },
 ]
 define = [{ value = "WIN32_LEAN_AND_MEAN", when = { os = "windows" } }]
+
+[config.everest]
+when = { everest = true }
+include = [
+  "3rdparty/everest/include/everest",
+  "3rdparty/everest/include/everest/kremlib",
+]
+source = [
+  "3rdparty/everest/library/everest.c",
+  "3rdparty/everest/library/x25519.c",
+  "3rdparty/everest/library/Hacl_Curve25519_joined.c",
+]
+
+[config.p256m]
+when = { p256m = true }
+include = ["3rdparty/p256-m", "3rdparty/p256-m/p256-m"]
+source = [
+  "3rdparty/p256-m/p256-m_driver_entrypoints.c",
+  "3rdparty/p256-m/p256-m/p256-m.c",
+]
+
+[[lib]]
+name = "mbedtls"
+kinds = ["static"]
+use = ["internal"]
 source = [
   "library/debug.c",
   "library/mps_reader.c",
@@ -69,13 +92,7 @@ deps = ["mbedx509"]
 [[lib]]
 name = "mbedx509"
 kinds = ["static"]
-include = [
-  "include",
-  "library",
-  { path = "config", tree = "manifest" },
-  { path = "3rdparty/everest/include", when = { everest = true } },
-]
-define = [{ value = "WIN32_LEAN_AND_MEAN", when = { os = "windows" } }]
+use = ["internal"]
 source = [
   "library/pkcs7.c",
   "library/x509.c",
@@ -92,17 +109,7 @@ deps = ["mbedcrypto"]
 [[lib]]
 name = "mbedcrypto"
 kinds = ["static"]
-include = [
-  "include",
-  "library",
-  { path = "3rdparty/everest/include", when = { everest = true } },
-  { path = "3rdparty/everest/include/everest", when = { everest = true } },
-  { path = "3rdparty/everest/include/everest/kremlib", when = { everest = true } },
-  { path = "3rdparty/p256-m", when = { p256m = true } },
-  { path = "3rdparty/p256-m/p256-m", when = { p256m = true } },
-  { path = "config", tree = "manifest" },
-]
-define = [{ value = "WIN32_LEAN_AND_MEAN", when = { os = "windows" } }]
+use = ["internal", "everest", "p256m"]
 source = [
   "library/aes.c",
   "library/aesni.c",
@@ -186,11 +193,6 @@ source = [
   "library/timing.c",
   "library/version.c",
   "library/version_features.c",
-  { path = "3rdparty/everest/library/everest.c", when = { everest = true } },
-  { path = "3rdparty/everest/library/x25519.c", when = { everest = true } },
-  { path = "3rdparty/everest/library/Hacl_Curve25519_joined.c", when = { everest = true } },
-  { path = "3rdparty/p256-m/p256-m_driver_entrypoints.c", when = { p256m = true } },
-  { path = "3rdparty/p256-m/p256-m/p256-m.c", when = { p256m = true } },
 ]
 system_deps = [
   { lib = "pthread", when = { threading = true } },
